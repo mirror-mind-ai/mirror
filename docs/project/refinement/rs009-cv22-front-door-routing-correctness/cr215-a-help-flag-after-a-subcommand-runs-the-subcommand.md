@@ -180,8 +180,23 @@ Code:
 
 ## Outcome
 
-Implemented on `main`, 2026-11-13 (`e6dca9e7`). Validated by the Navigator on 2026-11-13;
-awaiting the debt decision.
+Implemented on `main`, 2026-11-13 (`e6dca9e7`). Validated by the Navigator on 2026-11-13.
+Shipped in [v0.44.1](../../../releases/v0.44.1.md) with PR #60.
+
+**Debt Review, 2026-11-30.** One finding. The usage lines are written by hand, apart from
+`build`'s, and the test that guards them catches only a line naming an option its route no
+longer reads. It does not catch a route that gains an option its line leaves out, and it
+reads a family's files, not a subcommand's code. The repayment is for each command to
+declare its options once, as `build` does, so its parser and its usage line read the same
+spec: a change to every parser, larger than this CR. **Decision: defer**, by the Navigator.
+Revisit when a usage line is found wrong, or when a parser is rewritten for another reason.
+
+Two things seen along the way are not this CR's debt and were not captured: CI's
+`MIRROR_TEST_FRONT_DOOR_DELAY_MS` test, timed in milliseconds, failed three times between
+2026-11-03 and 2026-11-13; and `mode activate` takes any word as a mode name.
+
+**Done on 2026-11-30.** [CR109](cr109-mirror-log-help-records-help-and-renames-the-conversation.md)
+closes with it.
 
 - **The rule.** `helpDecisionFor` in `ts/src/frontDoor/routing.ts`, called by
   `routeMemoryCommand` after the retired match. It reads each family's subcommands from

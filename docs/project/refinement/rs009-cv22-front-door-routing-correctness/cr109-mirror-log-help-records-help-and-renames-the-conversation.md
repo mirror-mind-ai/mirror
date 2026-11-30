@@ -44,6 +44,11 @@ Not planned. Captured without selecting; Current Focus unchanged. Captured on
 2026-09-27 by the Navigator's decision after the Workbench inspection that
 followed the Ariad trust floor, outside the floor.
 
+On 2026-11-13 the Navigator decided this CR closes with
+[CR215](cr215-a-help-flag-after-a-subcommand-runs-the-subcommand.md), the class it is one
+instance of: a help flag after any command answers usage and runs nothing. CR215's plan
+took this CR's other half too, the refusal of an option-shaped summary.
+
 ## Evidence
 
 Reproduced on 2026-09-27 in an isolated home, with no `.env` loaded:
@@ -81,4 +86,16 @@ did not hold across sessions: the refusal belongs in the command.
 
 ## Outcome
 
-Open.
+Done on 2026-11-30 with [CR215](cr215-a-help-flag-after-a-subcommand-runs-the-subcommand.md):
+`e6dca9e7` on `main`, shipped in [v0.44.1](../../../releases/v0.44.1.md). Driver
+@viniciusteles, Delivery `main`.
+
+- `mirror log --help` prints `usage: mirror log <summary> [--session-id ID] [--mirror-home
+  PATH]`, exit 0. Routing answers it before the route runs, so nothing is written and no
+  conversation is renamed.
+- `mirror log --<anything>` is refused, exit 2, before the database opens, so not even the
+  pre-write backup is taken (`mirrorLogSummaryRefusal` in
+  `ts/src/frontDoor/mirrorModeRoute.ts`). The check is `looksLikeAnOption` in
+  `ts/src/frontDoor/args.ts`, the one `journey update` has used since CR073.
+- `ts/test/frontDoor/commandHelp.test.ts` runs both against a scratch home and finds every
+  file in it unchanged.
