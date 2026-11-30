@@ -325,6 +325,100 @@ scratch home and a copy of a real one.
   move `DESKTOP_API_VERSION`.
 - CR202 does not reproduce as described: report it before fixing anything.
 
+## Decisions Taken At Approval
+
+Approved by the Navigator on 2026-11-30, with amendments 1 to 8 of the
+[plan review](evidence/2026-11-07-plan-review.md) folded, and a ninth from the
+Navigator's answer to the review's first question. Where this section and a section
+above differ, this section governs.
+
+**The Navigator's answers:**
+
+- **The split stands** (decision 1). DS11's candidate table carries this story under
+  its own title, and US2, A Journey Can Be Renamed Without Losing a Record.
+- **Decisions 2 to 4 stand**, with the amendments below.
+- **The `runtime diagnose` finding is built in this story** (amendment 9), not captured
+  as a Change Request.
+
+**The amendments:**
+
+1. **The inventory is closed-world** (amends Scope 1 to 3).
+   - Every table in the schema has a decision, and "names no journey" is a decision.
+     The inventory test is a set difference against
+     `ts/src/db/schemaInventorySnapshot.ts`: a table in the schema and not in the
+     inventory fails, whatever its shape.
+   - The column heuristics of Scope item 2 stay as a second check: that a listed
+     decision is still true of the table's columns.
+   - The inventory gains a third category, a journey named inside JSON:
+     `active_journey` in the operating-mode row and in per-session metadata, and
+     `identity.metadata.parent_journey`. No schema scan can see these. The residue
+     test is their only guard, and US2 reads them too.
+   - Closed sessions' metadata is kept as history. The residue test excludes
+     `runtime_sessions.metadata` only for rows with `active = 0`.
+2. **Deletion also clears the mode row** (amends Scope 5 and 6).
+   - When `active_journey` in `__global_operating_mode__` names the deleted journey,
+     the deletion clears it. Otherwise the status line would show Builder Mode active
+     for a journey that does not exist.
+   - The preview and the digest cover the mode row as they cover the default row.
+   - In `deleteRecords`, the two `UPDATE`s, on the default row and on the mode row, run
+     before `DELETE FROM runtime_sessions WHERE journey = ?`. A test holds that order,
+     not a comment.
+3. **The seam between the front door and the Desktop calls** (amends the
+   Implementation Contract).
+   - The CLI verbs never run inside `withLiveWriteDb`. It opens the live-write
+     connection and the Desktop call opens its own: two writers on one file.
+   - Each verb resolves the path with `resolveDbPathForCli`, runs
+     `ensureDatabaseReadyForCli`, then calls the Desktop function with the path.
+   - One `renderJourneyRefusal(error)` in `ts/src/frontDoor/render/` maps each
+     `JourneyCallRejectedError` reason to its one line. It is tested once and used by
+     all three verbs. The preview's text form is a second renderer in the same place.
+     No formatting in `cli.ts`.
+   - The CLI deletes only through `previewJourneyDeletion` and
+     `deleteJourneyWithRecords`. `deleteJourney` stays for Desktop and is not a second
+     CLI path.
+4. **The verbs, as a person meets them** (amends Scope 7 to 9 and the Acceptance
+   Behavior).
+   - `--name` is optional and defaults from the slug: `kobana` becomes `Kobana`. The
+     description stays required, and the refusal for a short one names the minimum: "a
+     description has at least 20 characters".
+   - `create` prints the next step: the `set-path` line for a journey with no path, the
+     `build load` line for one with a path.
+   - The preview puts rule 3 in plain words, for example: "3 memories of other journeys
+     came from these conversations; they stay, and stop pointing at the deleted
+     conversation".
+   - `move` to the parent the journey already has is a no-op: exit 0, one line saying
+     so, nothing written.
+5. **`delete` is a Navigator stop in the `mm-journey` skill** (amends Scope 13). After
+   the preview, the Driver stops and waits for the Navigator's word before running the
+   printed command. The skill names the stop in the language the Builder skill uses for
+   its gates. If a skill contract test covers `mm-journey`, it tests the stop.
+6. **REFERENCE's `Data at rest` names the deletion backup** (amends Scope 12). Beside
+   the new deletion section, it says that every confirmed deletion leaves a complete
+   copy of the database in `backups/`, gives the file name pattern, and says that the
+   core never removes it: removing it is the person's act.
+7. **The test guide** (amends the Validation Route). [test-guide.md](test-guide.md)
+   carries:
+   - a residue slug that cannot occur in prose, `zq-residue-7f3a`;
+   - "text column" defined as every column of TEXT affinity plus JSON, skipping BLOBs
+     and the FTS shadow tables, with the hit list asserted equal to the inventory's
+     history list exactly;
+   - the count query for route 2;
+   - the isolation lines for both routes;
+   - three scenarios: a deleted journey's `project_path` folder is untouched, `move` to
+     the current parent, and the status line and `welcome` after the default journey
+     is deleted;
+   - after every refusal, `backups/` holds the same files as before.
+8. **A note to the Desktop journey** (adds to Scope, docs and records). The preview
+   gains kinds Desktop 0.3 does not render: bindings, descriptors, and the default and
+   mode rows. Until Desktop updates, a Desktop user confirms a deletion whose preview
+   omits them. The core cannot fix that. It is recorded for the Desktop journey as a
+   note it can act on, and in this story's Done.
+9. **`runtime diagnose` reports orphaned journey references** (adds to Scope). One
+   finding, `orphaned_journey_reference`, for a binding or a descriptor whose journey
+   has no identity row. It is a read. It names the residue of deletions made before
+   this version and of any future writer that forgets; cleaning that residue stays a
+   non-goal. Tests first, in the first commit slice.
+
 ## Approval Gate
 
 - active checkpoint: `after_plan`

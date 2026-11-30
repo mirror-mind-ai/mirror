@@ -92,7 +92,7 @@ descriptors, and the default journey. The docs these change. See [plan.md](plan.
 
 ## Out Of Scope
 
-- Renaming a journey: proposed as CV9.DS11.US2 (see the plan's first decision).
+- Renaming a journey: CV9.DS11.US2 (the plan's first decision, accepted at approval).
 - `journey set-path`, which already re-points a journey at a folder, is unchanged.
 - The Navigator's reorganization of his own home, which validates DS11 after rename
   exists.
