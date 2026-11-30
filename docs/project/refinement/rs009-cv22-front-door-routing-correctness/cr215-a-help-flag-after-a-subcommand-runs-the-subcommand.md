@@ -192,7 +192,7 @@ spec: a change to every parser, larger than this CR. **Decision: defer**, by the
 Revisit when a usage line is found wrong, or when a parser is rewritten for another reason.
 
 Two things seen along the way are not this CR's debt. The Navigator had them captured on
-2026-11-30: [CR220](../rs010-cv22-oracle-and-port-hygiene/cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md), a CI test that races a 40 ms timer, and
+2026-11-30: [CR220](../rs010-cv22-oracle-and-port-hygiene/cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md), two tests that fail CI intermittently, and
 [CR221](../rs010-cv22-oracle-and-port-hygiene/cr221-mode-activate-takes-any-word-as-a-mode.md), `mode activate` taking any word as a mode.
 
 **Done on 2026-11-30.** [CR109](cr109-mirror-log-help-records-help-and-renames-the-conversation.md)
