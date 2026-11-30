@@ -153,3 +153,5 @@ evidence stays honest as both cores move.
 - [CR217 · A host cannot read a Journey's content whole, only its collapsed description](cr217-a-host-cannot-read-a-journeys-content-whole.md)
 - [CR218 · A host cannot list a Journey's memories, so it reads the `memories` table itself](cr218-a-host-cannot-list-a-journeys-memories.md)
 - [CR219 · A memory that no longer holds cannot be forgotten, only buried with its whole Journey](cr219-a-memory-cannot-be-forgotten.md)
+- [CR220 · The `MIRROR_TEST_FRONT_DOOR_DELAY_MS` test races a 40 ms timer against the runner, and fails CI when the runner is slow](cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md)
+- [CR221 · `mode activate` takes any word as a mode, and the doorman reads one it does not know as not Mirror Mode](cr221-mode-activate-takes-any-word-as-a-mode.md)

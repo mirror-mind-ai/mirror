@@ -191,9 +191,9 @@ declare its options once, as `build` does, so its parser and its usage line read
 spec: a change to every parser, larger than this CR. **Decision: defer**, by the Navigator.
 Revisit when a usage line is found wrong, or when a parser is rewritten for another reason.
 
-Two things seen along the way are not this CR's debt and were not captured: CI's
-`MIRROR_TEST_FRONT_DOOR_DELAY_MS` test, timed in milliseconds, failed three times between
-2026-11-03 and 2026-11-13; and `mode activate` takes any word as a mode name.
+Two things seen along the way are not this CR's debt. The Navigator had them captured on
+2026-11-30: [CR220](../rs010-cv22-oracle-and-port-hygiene/cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md), a CI test that races a 40 ms timer, and
+[CR221](../rs010-cv22-oracle-and-port-hygiene/cr221-mode-activate-takes-any-word-as-a-mode.md), `mode activate` taking any word as a mode.
 
 **Done on 2026-11-30.** [CR109](cr109-mirror-log-help-records-help-and-renames-the-conversation.md)
 closes with it.
