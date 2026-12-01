@@ -1,0 +1,62 @@
+[< RS010](index.md) · [Canonical status](../index.md#change-requests)
+
+# CR224 · No test holds the `mm-journey` skill's stop after a deletion's preview
+
+## Problem
+
+`mirror journey delete <slug>` is confirmed by the preview's digest, in two runs
+(CV9.DS11.US1). The digest stops a blind delete: nobody can delete what was not shown. It
+does not stop an agent that runs the preview and then the printed command in one turn,
+because the agent holds both.
+
+The control for that is in the `mm-journey` skill: after the preview it ends the turn, and
+runs the printed command only on a later turn in which the person confirms. That control
+is prose, in three copies:
+
+- `.pi/skills/mm-journey/SKILL.md`, which Codex reads through its link;
+- `.claude/skills/mm-journey/SKILL.md`, a separately authored body;
+- `plugins/mirror-mind/skills/mm-journey/SKILL.md`, generated from the Claude Code body.
+
+Nothing tests it. `mirrorSkillContract.test.ts` holds the `mm-mirror` skill's contract
+only. The skill command parity check compares which entry points each copy reaches, not
+what the copies say. So an edit can drop the stop from one body, or reword it into
+"confirm, then delete", with every check green.
+
+## Expected Behavior
+
+- A test fails when any copy of `mm-journey` shows the deletion without the stop: the
+  preview first, the turn ended, the printed command only on the person's confirmation,
+  and no digest written by the agent.
+- Whether `mm-journey` should have one body instead of two, as `mm-build` does since
+  CR102, is for the plan. One body would leave one place to hold.
+
+## Impact
+
+The deletion keeps a backup of the whole database, so a journey deleted without the
+person's eyes on the preview can be restored by hand. The cost is the one thing the
+two-run design exists to prevent, and it would be silent: a wrong deletion that the
+transcript shows as previewed and confirmed.
+
+## Plan Or Decision
+
+Captured, unassigned, 2026-12-01, at the Navigator's direction, from
+[CV9.DS11.US1](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md)'s
+Debt Review. The story's plan review asked for the test only "if a skill contract test
+covers `mm-journey`", and none does. Current Focus unchanged.
+
+Not planned.
+
+## Evidence
+
+Read on 2026-12-01, at `04de3b3b`:
+
+- The three skill copies above, each with "Delete a journey" and its step 2, "Stop".
+- `ts/test/scripts/mirrorSkillContract.test.ts`: its `SKILL_COPIES` are the three copies
+  of `mm-mirror`.
+- `ts/src/guards/piSourcedSkills.ts`: `PI_SOURCED_SKILLS` is `["mm-build"]`.
+- The story's [plan review](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/evidence/2026-11-07-plan-review.md),
+  the security engineer's first finding.
+
+## Outcome
+
+Open.

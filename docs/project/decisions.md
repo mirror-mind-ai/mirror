@@ -76,10 +76,12 @@ deleting the default journey deleted the default persona with it.
 
 - The identity grammar (CR104) accepts a slug of one or two characters, and the Journey
   calls require three. `mirror journey create ab` passes the first and is refused by the
-  second.
+  second. Captured as
+  [CR222](refinement/rs010-cv22-oracle-and-port-hygiene/cr222-a-short-journey-slug-passes-the-grammar-and-is-refused-by-the-journey-calls.md).
 - A command given a `--mirror-home` that does not exist creates an empty database there,
   as every front-door command does. For `journey delete`, a mistyped path answers "there
-  is no journey" from a home it just made.
+  is no journey" from a home it just made. Captured as
+  [CR223](refinement/rs010-cv22-oracle-and-port-hygiene/cr223-a-mirror-home-that-does-not-exist-is-created-empty-and-answered-from.md).
 
 ### CV9 is re-baselined on the TypeScript core
 

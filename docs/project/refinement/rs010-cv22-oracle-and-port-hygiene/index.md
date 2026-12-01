@@ -155,3 +155,8 @@ evidence stays honest as both cores move.
 - [CR219 · A memory that no longer holds cannot be forgotten, only buried with its whole Journey](cr219-a-memory-cannot-be-forgotten.md)
 - [CR220 · CI fails intermittently on two tests: one races a 40 ms timer against the runner, and a hook test fails for a reason not yet known](cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md)
 - [CR221 · `mode activate` takes any word as a mode, and the doorman reads one it does not know as not Mirror Mode](cr221-mode-activate-takes-any-word-as-a-mode.md)
+- [CR222 · A journey slug of one or two characters passes the identity grammar and is refused by the journey calls](cr222-a-short-journey-slug-passes-the-grammar-and-is-refused-by-the-journey-calls.md)
+- [CR223 · A command given a `--mirror-home` that does not exist creates an empty home there and answers from it](cr223-a-mirror-home-that-does-not-exist-is-created-empty-and-answered-from.md)
+- [CR224 · No test holds the `mm-journey` skill's stop after a deletion's preview](cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md)
+- [CR225 · `mirror init` creates a home that `runtime diagnose` reports as `loose_permissions`](cr225-mirror-init-creates-a-home-that-runtime-diagnose-reports-as-loose.md)
+- [CR226 · A deleted journey's memories stay cited, and distilled, in pending consolidations](cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md)
