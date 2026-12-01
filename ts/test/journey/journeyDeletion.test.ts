@@ -40,6 +40,7 @@ import { upsertDescriptor } from "#identity/descriptorGenerate.ts";
 import { createHome } from "#init/createHome.ts";
 import {
   addJourney,
+  deleteJourney,
   JourneyCallRejectedError,
   type JourneyCallRejection,
 } from "#journey/journeyCalls.ts";
@@ -1161,4 +1162,31 @@ test("CR202: a Journey created again under a deleted Journey's slug takes none o
   assert.equal(count(dbPath, "SELECT COUNT(*) FROM _ext_bindings"), 0);
   // And the person was shown the binding before confirming.
   assert.deepEqual(preview.bindings, [{ extension: "probe", capability: "context" }]);
+});
+
+/**
+ * The same leak on the other deletion path: `deleteJourney` takes an empty
+ * leaf, and a Journey with a binding and no records is one.
+ */
+test("CR202: an empty leaf deleted with `deleteJourney` takes its bindings too", () => {
+  const dbPath = home();
+  installProbe(dirname(dbPath));
+  add(dbPath, "bound");
+  write(dbPath, (db) =>
+    runBind(
+      db,
+      dirname(dbPath),
+      "probe",
+      "context",
+      { kind: "journey", id: "bound" },
+      { nowIso: () => NOW },
+    ),
+  );
+  assert.deepEqual(extensionSections(dbPath, "bound"), ["PROBE-MARKER"]);
+
+  deleteJourney(dbPath, { journeyId: "bound" });
+  add(dbPath, "bound");
+
+  assert.deepEqual(extensionSections(dbPath, "bound"), []);
+  assert.equal(count(dbPath, "SELECT COUNT(*) FROM _ext_bindings"), 0);
 });

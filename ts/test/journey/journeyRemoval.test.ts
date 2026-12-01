@@ -14,6 +14,8 @@ import {
   removeJourney,
 } from "#journey/journeyRemoval.ts";
 import { createJourney } from "#journey/journeyWrite.ts";
+import { GLOBAL_OPERATING_MODE_SESSION_ID, upsertRuntimeSession } from "#mirror/runtimeSession.ts";
+import { activateOperatingMode } from "#mode/operatingMode.ts";
 
 const NOW = "2026-06-25T12:00:00.000000Z";
 const TABLES = [
@@ -398,6 +400,138 @@ test("a database error during DELETE rolls the whole removal back", () => {
     const before = snapshot(db);
     assert.throws(() => removeJourney(db, "leaf"), /injected delete failure/);
     assert.deepEqual(snapshot(db), before);
+  } finally {
+    db.close();
+    cleanup();
+  }
+});
+
+// --- CV9.DS11.US1: an empty leaf's machinery goes with it --------------------
+//
+// An empty leaf has no records, and it can still have machinery read by its key
+// alone: a routing descriptor, extension bindings (CR202), a scene orientation.
+// Left behind, each would wake for a later Journey created under the same slug.
+
+test("removeJourney takes the leaf's descriptor, bindings and scene orientation, and only the leaf's", () => {
+  const { db, cleanup } = tempDatabase();
+  try {
+    seedJourney(db);
+    seedJourney(db, "other");
+    const run = (sql: string, ...params: (string | null)[]) => db.prepare(sql).run(...params);
+    for (const [layer, key] of [
+      ["journey", "leaf"],
+      ["journey", "other"],
+      ["persona", "leaf"],
+    ] as const) {
+      run(
+        "INSERT INTO identity_descriptors (layer, key, descriptor, generated_at) VALUES (?, ?, 'x', ?)",
+        layer,
+        key,
+        NOW,
+      );
+    }
+    for (const [kind, target] of [
+      ["journey", "leaf"],
+      ["journey", "other"],
+      ["persona", "leaf"],
+      ["global", null],
+    ] as const) {
+      run(
+        "INSERT INTO _ext_bindings (extension_id, capability_id, target_kind, target_id, created_at) VALUES ('probe', 'context', ?, ?, ?)",
+        kind,
+        target,
+        NOW,
+      );
+    }
+    for (const key of ["journey:leaf", "journey:other"]) {
+      run(
+        "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES (?, 'scene_orientation', ?, '# Scene', ?, ?)",
+        `so-${key}`,
+        key,
+        NOW,
+        NOW,
+      );
+    }
+
+    assert.equal(removeJourney(db, "leaf"), true);
+
+    const listed = (sql: string) =>
+      db
+        .prepare(sql)
+        .all()
+        .map((row) => String(row.listed));
+    assert.deepEqual(
+      listed("SELECT layer || '/' || key AS listed FROM identity_descriptors ORDER BY 1"),
+      ["journey/other", "persona/leaf"],
+    );
+    assert.deepEqual(
+      listed(
+        "SELECT target_kind || '/' || COALESCE(target_id, '') AS listed FROM _ext_bindings ORDER BY 1",
+      ),
+      ["global/", "journey/other", "persona/leaf"],
+    );
+    assert.deepEqual(
+      listed("SELECT key AS listed FROM identity WHERE layer = 'scene_orientation' ORDER BY 1"),
+      ["journey:other"],
+    );
+  } finally {
+    db.close();
+    cleanup();
+  }
+});
+
+test("removeJourney clears the modes that name the leaf, and keeps the modes", () => {
+  const { db, cleanup } = tempDatabase();
+  try {
+    seedJourney(db);
+    activateOperatingMode(db, { mode: "Builder Mode", journey: "leaf" }, NOW);
+    activateOperatingMode(db, { mode: "Builder Mode", journey: "leaf", sessionId: "s-open" }, NOW);
+    activateOperatingMode(
+      db,
+      { mode: "Builder Mode", journey: "leaf", sessionId: "s-closed" },
+      NOW,
+    );
+    upsertRuntimeSession(db, "s-closed", { active: false, closedAt: NOW }, NOW);
+    const metadata = (sessionId: string) =>
+      db.prepare("SELECT metadata FROM runtime_sessions WHERE session_id = ?").get(sessionId)
+        ?.metadata;
+    const closedMode = metadata("s-closed");
+
+    assert.equal(removeJourney(db, "leaf"), true);
+
+    assert.equal(
+      metadata(GLOBAL_OPERATING_MODE_SESSION_ID),
+      '{"active_mode": "Builder Mode", "active_journey": null}',
+    );
+    assert.equal(
+      metadata("s-open"),
+      '{"operating_mode": {"active_mode": "Builder Mode", "active_journey": null}}',
+    );
+    // A closed session's mode is history.
+    assert.equal(metadata("s-closed"), closedMode);
+  } finally {
+    db.close();
+    cleanup();
+  }
+});
+
+test("a refused removal leaves the machinery and the modes as they were", () => {
+  const { db, cleanup } = tempDatabase();
+  try {
+    seedJourney(db);
+    db.prepare(
+      "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES ('t-leaf', 'leaf', 'Keep', ?, ?)",
+    ).run(NOW, NOW);
+    db.prepare(
+      "INSERT INTO _ext_bindings (extension_id, capability_id, target_kind, target_id, created_at) VALUES ('probe', 'context', 'journey', 'leaf', ?)",
+    ).run(NOW);
+    activateOperatingMode(db, { mode: "Builder Mode", journey: "leaf" }, NOW);
+    const before = db.prepare("SELECT * FROM runtime_sessions").all();
+
+    assert.throws(() => removeJourney(db, "leaf"), /associated records: tasks=1$/);
+
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM _ext_bindings").get()?.n, 1);
+    assert.deepEqual(db.prepare("SELECT * FROM runtime_sessions").all(), before);
   } finally {
     db.close();
     cleanup();

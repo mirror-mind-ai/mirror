@@ -2,10 +2,19 @@
 //
 // A journey is deletable only when it exists, has no metadata-authoritative
 // children, and has no durable association in the closed inventory below. The
-// complete check and the single identity DELETE share BEGIN IMMEDIATE so a
-// competing writer that commits first is visible before the decision.
+// complete check and the deletion share BEGIN IMMEDIATE so a competing writer
+// that commits first is visible before the decision.
+//
+// An empty leaf has no records, and it can still be named by its key alone
+// (CV9.DS11.US1). The port deleted the identity row and nothing else, so a
+// later journey created under the same slug inherited what was left. The
+// removal now takes the leaf's machinery with the row and clears the live
+// choices that name it, as the deletion with records does
+// (`journeyMachinery.ts`). The association inventory and its refusals are
+// unchanged: none of this is a record, so none of it refuses.
 
 import { type WritableDatabase, withTransaction } from "#db/database.ts";
+import { clearJourneyLiveChoices, deleteJourneyMachinery } from "#journey/journeyMachinery.ts";
 
 export interface JourneyAssociationCounts {
   child_journeys: number;
@@ -122,7 +131,10 @@ const ASSOCIATED_RECORD_KEYS = [
   "refinement_cursors",
 ] as const satisfies readonly (keyof JourneyAssociationCounts)[];
 
-/** Remove exactly one empty leaf journey, or throw without mutating state. */
+/**
+ * Remove exactly one empty leaf journey, with what names it by key alone, or
+ * throw without mutating state.
+ */
 export function removeJourney(db: WritableDatabase, journey: string): true {
   return withTransaction(db, () => {
     const exists = db
@@ -152,6 +164,13 @@ export function removeJourney(db: WritableDatabase, journey: string): true {
       );
     }
 
+    deleteJourneyMachinery(db, journey);
+    clearJourneyLiveChoices(db, journey);
+    // A display cache the Python web console generated for the journey. No
+    // TypeScript code reads or writes it; an old home can still hold one.
+    db.prepare(
+      "DELETE FROM identity WHERE layer = 'scene_orientation' AND key = 'journey:' || ?",
+    ).run(journey);
     db.prepare("DELETE FROM identity WHERE layer = 'journey' AND key = ?").run(journey);
     return true;
   });

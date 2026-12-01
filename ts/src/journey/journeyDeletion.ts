@@ -40,7 +40,8 @@
 //      session's mode is history and stays as it was written.
 //
 // `JOURNEY_DELETION_INVENTORY` holds every place a Journey is named, each with
-// the decision above that covers it (CV9.DS11.US1).
+// the decision above that covers it (CV9.DS11.US1). Rules 5 and 6 live in
+// `journeyMachinery.ts`, because `removeJourney` applies them to an empty leaf.
 //
 // One friction is kept: a Journey with child Journeys is refused, naming them,
 // so the act never cascades silently through the tree.
@@ -72,14 +73,13 @@ import {
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { JourneyCallRejectedError, type JourneyCallResult } from "#journey/journeyCalls.ts";
-import { buildJourneyTree, type JourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
 import {
-  decodeMetadata,
-  GLOBAL_OPERATING_MODE_SESSION_ID,
-  GLOBAL_STICKY_DEFAULTS_SESSION_ID,
-} from "#mirror/runtimeSession.ts";
-import { OPERATING_MODE_METADATA_KEY } from "#mode/operatingMode.ts";
-import { nowIso, pythonJsonDumps } from "#util/pyGenerators.ts";
+  clearJourneyLiveChoices,
+  deleteJourneyMachinery,
+  journeyModeSessions,
+} from "#journey/journeyMachinery.ts";
+import { buildJourneyTree, type JourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
+import { GLOBAL_STICKY_DEFAULTS_SESSION_ID } from "#mirror/runtimeSession.ts";
 
 /** Rule 1: the Journey's own records, deleted with it. */
 export interface JourneyOwnRecords {
@@ -420,34 +420,6 @@ function extensionWhere(columns: readonly string[]): string {
   return columns.map((column) => `"${column}" = ?`).join(" OR ");
 }
 
-const JSON_AT = (path: string) =>
-  `CASE WHEN json_valid(metadata) THEN json_extract(metadata, '${path}') END`;
-
-/**
- * Rule 6's mode rows: the global operating mode when it names the Journey, and
- * every open session whose own mode does. A session of the Journey itself is
- * left out, because rule 1 deletes it. A closed session's mode is history.
- */
-function modeSessions(db: Database, journeyId: string): { sessionId: string; global: boolean }[] {
-  return db
-    .prepare(
-      `SELECT session_id FROM runtime_sessions
-       WHERE (session_id = ? AND ${JSON_AT("$.active_journey")} = ?)
-          OR (session_id <> ? AND active = 1 AND journey IS NOT ?
-              AND ${JSON_AT(`$.${OPERATING_MODE_METADATA_KEY}.active_journey`)} = ?)
-       ORDER BY session_id`,
-    )
-    .all(
-      GLOBAL_OPERATING_MODE_SESSION_ID,
-      journeyId,
-      GLOBAL_OPERATING_MODE_SESSION_ID,
-      journeyId,
-      journeyId,
-    )
-    .map((row) => String(row.session_id))
-    .map((sessionId) => ({ sessionId, global: sessionId === GLOBAL_OPERATING_MODE_SESSION_ID }));
-}
-
 function journeyRow(db: Database, journeyId: string): { updatedAt: string } | undefined {
   const row = db
     .prepare("SELECT updated_at FROM identity WHERE layer = 'journey' AND key = ?")
@@ -605,7 +577,7 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
       extension: String(binding.extension_id),
       capability: String(binding.capability_id),
     }));
-  const modes = modeSessions(db, j);
+  const modes = journeyModeSessions(db, j);
   const cleared: JourneyClearedChoices = {
     default_journey:
       number(
@@ -731,41 +703,6 @@ export function verifiedJourneyDeletionBackup(
   };
 }
 
-/**
- * Rule 6. The default journey's row names the Journey in its `journey` column,
- * so this runs before rule 1 deletes the Journey's sessions: after it, the
- * default persona would be gone with the row.
- *
- * A mode is rewritten as its own writer writes it (`operatingMode.ts` pins the
- * bytes), with the journey set to none and the mode kept. An open session's
- * `updated_at` is left alone: the newest open session is the one a command
- * with no session named falls back to, and a deletion is not activity in it.
- */
-function clearLiveChoices(db: WritableDatabase, journeyId: string): void {
-  const now = nowIso();
-  db.prepare(
-    "UPDATE runtime_sessions SET journey = NULL, updated_at = ? WHERE session_id = ? AND journey = ?",
-  ).run(now, GLOBAL_STICKY_DEFAULTS_SESSION_ID, journeyId);
-  for (const { sessionId, global } of modeSessions(db, journeyId)) {
-    const stored = db
-      .prepare("SELECT metadata FROM runtime_sessions WHERE session_id = ?")
-      .get(sessionId)?.metadata;
-    const metadata = decodeMetadata(typeof stored === "string" ? stored : null);
-    const mode = global ? metadata : metadata[OPERATING_MODE_METADATA_KEY];
-    (mode as Record<string, unknown>).active_journey = null;
-    if (global) {
-      db.prepare(
-        "UPDATE runtime_sessions SET metadata = ?, updated_at = ? WHERE session_id = ?",
-      ).run(pythonJsonDumps(metadata), now, sessionId);
-    } else {
-      db.prepare("UPDATE runtime_sessions SET metadata = ? WHERE session_id = ?").run(
-        pythonJsonDumps(metadata),
-        sessionId,
-      );
-    }
-  }
-}
-
 /** Rules 1 to 6, in an order every foreign key accepts. The caller holds the transaction. */
 function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): void {
   const j = preview.journeyId;
@@ -781,7 +718,9 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
     `UPDATE identity_integrations SET journal_id = NULL WHERE journal_id ${IN("?")}`,
     keys.memories,
   );
-  clearLiveChoices(db, j);
+  // Rule 6, before the Journey's sessions go: the default journey's row is one of them by its
+  // `journey` column, and deleting it would take the default persona.
+  clearJourneyLiveChoices(db, j);
   run("DELETE FROM runtime_sessions WHERE journey = ?", j);
   run("DELETE FROM memories WHERE journey = ?", j);
   // Messages and embeddings go; what still points at the conversation is another Journey's, unlinked.
@@ -813,8 +752,7 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
   run("DELETE FROM identity WHERE layer = 'journey' AND key = ?", j);
 
   // Rule 5.
-  run("DELETE FROM identity_descriptors WHERE layer = 'journey' AND key = ?", j);
-  run("DELETE FROM _ext_bindings WHERE target_kind = 'journey' AND target_id = ?", j);
+  deleteJourneyMachinery(db, j);
 
   // Rule 4. A row another row still holds is the extension's to release, not the core's.
   for (const { table, columns } of extensionTables(db)) {
