@@ -42,7 +42,7 @@ export const COMMAND_SYNOPSES: ReadonlyMap<string, string> = new Map([
   ["mcp", "mcp"],
   [
     "journey",
-    "journey [status] [<slug>] | journey set-path <slug> <path> | journey update <slug> (<content> | - | --file PATH) | journey delete <slug> [--confirm DIGEST]",
+    "journey [status] [<slug>] | journey create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR] | journey move <slug> (--parent SLUG | --root) | journey set-path <slug> <path> | journey update <slug> (<content> | - | --file PATH) | journey delete <slug> [--confirm DIGEST]",
   ],
   [
     "conversations",
@@ -163,6 +163,11 @@ export const COMMAND_SYNOPSES: ReadonlyMap<string, string> = new Map([
 
   ["journey set-path", "journey set-path <slug> <path> [--mirror-home PATH]"],
   ["journey update", "journey update <slug> (<content> | - | --file PATH) [--mirror-home PATH]"],
+  [
+    "journey create",
+    "journey create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR] [--mirror-home PATH]",
+  ],
+  ["journey move", "journey move <slug> (--parent SLUG | --root) [--mirror-home PATH]"],
   ["journey delete", "journey delete <slug> [--confirm DIGEST] [--mirror-home PATH]"],
 
   // `runtime`'s lines came with PR #60 (issue #58), where `runtime update

@@ -955,9 +955,13 @@ export function routeByFamily(
     if (argv[1] === "update") {
       return { command, engine: "ts", reason: "DS7.US1 Slice B journey update write ported to TS" };
     }
-    // CV9.DS11.US1: a verb, answered before the status read. Until then the
-    // word fell through to it and answered with a status block for a journey
-    // called `delete`. `journey status delete` still reads that journey.
+    // CV9.DS11.US1: the verbs that run the Journey calls, answered before the
+    // status read. Until then each word fell through to it and answered with a
+    // status block for a journey called `create`, `move`, or `delete`.
+    // `journey status <word>` still reads that journey.
+    if (argv[1] === "create" || argv[1] === "move") {
+      return { command, engine: "ts", reason: `CV9.DS11.US1 journey ${argv[1]} runs the call` };
+    }
     if (argv[1] === "delete") {
       return { command, engine: "ts", reason: "CV9.DS11.US1 journey delete by previewed digest" };
     }

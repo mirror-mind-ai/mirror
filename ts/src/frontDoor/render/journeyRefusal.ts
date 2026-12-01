@@ -22,6 +22,12 @@ export interface JourneyRefusalContext {
   slug: string;
   /** The journey it would have gone under, for `create` and `move`. */
   parent?: string | null;
+  /**
+   * For `create`: the home already has a journey with this slug. The call's own
+   * reason covers a taken slug and one outside its grammar; a caller that has
+   * read the tree knows which.
+   */
+  slugTaken?: boolean;
 }
 
 const LIST = `Run \`${PROGRAM} journeys\` to list this home's.`;
@@ -37,13 +43,20 @@ function previewCommand(slug: string): string {
     : `${PROGRAM} journey delete <slug>`;
 }
 
+/** The command that shows a journey. Only a slug a journey could be created under reaches it. */
+function shown(slug: string): string {
+  return `\`${PROGRAM} journey ${shellWord(slug)}\``;
+}
+
 type Reason = (context: JourneyRefusalContext, populated: readonly string[]) => string;
 
 const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
   invalid_request: () => "the command is missing something the call needs.",
-  invalid_or_duplicate_slug: ({ slug }) =>
-    `${pyRepr(slug)} is already a journey, or is not a slug a journey can take. ` +
-    "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.",
+  invalid_or_duplicate_slug: ({ slug, slugTaken }) =>
+    slugTaken === true
+      ? `${pyRepr(slug)} is already a journey. Choose another slug, or see it with ${shown(slug)}.`
+      : `${pyRepr(slug)} is already a journey, or is not a slug a journey can take. ` +
+        "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.",
   invalid_name: () => "a name has at least 1 character, and at most 160.",
   invalid_description: () => "a description has at least 20 characters, and at most 4000.",
   invalid_status: () => "a status is one of active, completed, paused, planned.",

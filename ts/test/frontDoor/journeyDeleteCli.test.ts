@@ -7,84 +7,23 @@
 // stderr, exit 1, and writes nothing: not a row, and not a file in `backups/`.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { everyRow } from "#helpers/everyRow.ts";
-import { type FrontDoorResult, spawnFrontDoor } from "#helpers/frontDoor.ts";
-import { tempDir } from "#helpers/tempDir.ts";
-import { createHome } from "#init/createHome.ts";
-import { addJourney } from "#journey/journeyCalls.ts";
+import {
+  addJourneyTo as add,
+  journeyCliWorld,
+  journeyPaths,
+  assertRefused as refuses,
+  sql,
+  homeState as state,
+  type JourneyCliWorld as World,
+} from "#helpers/journeyCli.ts";
 
 const NOW = "2026-11-30T12:00:00.000000Z";
-const DESCRIPTION = "A place for the work this test needs.";
-
-interface World {
-  homePath: string;
-  dbPath: string;
-  /** Run the front door against this home, and nothing else on the machine. */
-  run: (...args: string[]) => FrontDoorResult;
-  /** The same, with the home named by the environment alone. */
-  bare: (...args: string[]) => FrontDoorResult;
-  /** Run a command the front door printed, as a person would paste it. */
-  paste: (command: string) => FrontDoorResult;
-}
 
 function world(): World {
-  const root = tempDir("mirror-journey-delete-cli-");
-  const homePath = join(root, "ana-souza");
-  createHome({ homePath, userName: "ana-souza" });
-  const osHome = join(root, "os-home");
-  const config = join(root, "config");
-  for (const path of [osHome, config]) mkdirSync(path);
-  const env = {
-    MIRROR_HOME: homePath,
-    MIRROR_USER: "",
-    DB_PATH: "",
-    MEMORY_DIR: "",
-    MEMORY_PROD_DIR: "",
-    HOME: osHome,
-    XDG_CONFIG_HOME: config,
-    MIRROR_SESSION_ID: "",
-    CLAUDE_CODE_SESSION_ID: "",
-    CODEX_SESSION_ID: "",
-  };
-  return {
-    homePath,
-    dbPath: join(homePath, "memory.db"),
-    run: (...args) => spawnFrontDoor([...args, "--mirror-home", homePath], env),
-    bare: (...args) => spawnFrontDoor(args, env),
-    paste: (command) => spawnFrontDoor(pastedArguments(command, root), env),
-  };
-}
-
-/**
- * The arguments a printed command carries, as `sh` reads them: `mirror` is
- * defined to print each argument on its own line. A home's path is quoted in
- * the command, so splitting on spaces would not be what a paste does.
- */
-function pastedArguments(command: string, cwd: string): string[] {
-  const stub = `mirror() { for a in "$@"; do printf '%s\\n' "$a"; done; }`;
-  const result = spawnSync("sh", ["-c", `${stub}; ${command}`], { cwd, encoding: "utf8" });
-  assert.equal(result.status, 0, `${command}\n${result.stderr}`);
-  return result.stdout.split("\n").slice(0, -1);
-}
-
-function add(w: World, slug: string, parentId: string | null = null): void {
-  addJourney(w.dbPath, { slug, name: slug, description: DESCRIPTION, parentId });
-}
-
-function sql(w: World, statement: string, ...params: (string | null)[]): void {
-  const db = new DatabaseSync(w.dbPath);
-  try {
-    db.exec("PRAGMA foreign_keys = ON");
-    db.prepare(statement).run(...params);
-  } finally {
-    db.close();
-  }
+  return journeyCliWorld("mirror-journey-delete-cli-");
 }
 
 /** `billing` with a conversation, a memory, a task, a descriptor and a binding; `keeper` beside it. */
@@ -129,30 +68,9 @@ function seed(w: World): void {
   );
 }
 
-/** Every file in the home's `backups/`, with its bytes. */
-function backups(w: World): string[] {
-  const dir = join(w.homePath, "backups");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .sort()
-    .map(
-      (name) =>
-        `${name} ${createHash("sha256")
-          .update(readFileSync(join(dir, name)))
-          .digest("hex")}`,
-    );
-}
-
+/** The home's journeys, by key, wherever they sit in the tree. */
 function journeys(w: World): string[] {
-  const db = new DatabaseSync(w.dbPath, { readOnly: true });
-  try {
-    return db
-      .prepare("SELECT key FROM identity WHERE layer = 'journey' ORDER BY key")
-      .all()
-      .map((row) => String(row.key));
-  } finally {
-    db.close();
-  }
+  return journeyPaths(w).map((path) => path.split("/").at(-1) as string);
 }
 
 /** The confirming command a preview printed. */
@@ -160,24 +78,6 @@ function printedCommand(stdout: string): string {
   const command = /^ {2}(mirror journey delete .+)$/mu.exec(stdout)?.[1];
   assert.ok(command, `no command in:\n${stdout}`);
   return command;
-}
-
-/** Assert a refusal: one line on stderr, exit 1, nothing on stdout, nothing written. */
-function refuses(
-  w: World,
-  result: FrontDoorResult,
-  line: string,
-  before: [string, string[]],
-): void {
-  assert.equal(result.stderr, `${line}\n`);
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, "");
-  assert.equal(everyRow(w.dbPath), before[0]);
-  assert.deepEqual(backups(w), before[1]);
-}
-
-function state(w: World): [string, string[]] {
-  return [everyRow(w.dbPath), backups(w)];
 }
 
 test("`journey delete <slug>` shows what will go and the command that deletes it, and changes nothing", () => {

@@ -113,7 +113,13 @@ import {
   runImportedConversationsRoute,
 } from "./importedConversationsRoute.ts";
 import { runInit } from "./initRoute.ts";
-import { type JourneyCallsAnswer, runJourneyDeleteRoute } from "./journeyCallsRoute.ts";
+import {
+  type JourneyCallsAnswer,
+  type JourneyCallsIo,
+  runJourneyCreateRoute,
+  runJourneyDeleteRoute,
+  runJourneyMoveRoute,
+} from "./journeyCallsRoute.ts";
 import { applyJourneySetPath } from "./journeyWriteRoute.ts";
 import { openLiveWriteDatabase } from "./liveBackup.ts";
 import { findMirrorHomes, homesRoot } from "./mirrorHomes.ts";
@@ -397,8 +403,8 @@ function runConversationsRead(db: Database, args: readonly string[]): number {
 
 /**
  * Serve `journey` status reads (DS7.US1): `journey`, `journey <slug>`,
- * `journey status`, `journey status <slug>`. `journey set-path`, `update`, and
- * `delete` never reach here (their own routes).
+ * `journey status`, `journey status <slug>`. `journey set-path`, `update`,
+ * `create`, `move`, and `delete` never reach here (their own routes).
  */
 function runJourneyStatusRead(db: Database, args: readonly string[]): number {
   const remaining = stripOptionWithValue(stripOptionWithValue(args, "--mirror-home"), "--db-path");
@@ -905,28 +911,34 @@ function isJourneyUpdateWrite(argv: readonly string[]): boolean {
   return argv[0] === "journey" && argv[1] === "update";
 }
 
-function isJourneyDelete(argv: readonly string[]): boolean {
-  return argv[0] === "journey" && argv[1] === "delete";
+/** The verbs that run a Journey call (CV9.DS11.US1), each with its route. */
+const JOURNEY_CALL_ROUTES: Readonly<
+  Record<string, (args: readonly string[], io: JourneyCallsIo) => JourneyCallsAnswer>
+> = {
+  create: runJourneyCreateRoute,
+  move: runJourneyMoveRoute,
+  delete: runJourneyDeleteRoute,
+};
+
+function isJourneyCall(argv: readonly string[]): boolean {
+  return argv[0] === "journey" && Object.hasOwn(JOURNEY_CALL_ROUTES, argv[1] ?? "");
 }
 
 /**
- * Print what a Journey call answered (`journeyCallsRoute.ts`). The route never
- * runs inside `withLiveWriteDb`: the call opens its own connection.
+ * Run `journey create`, `move`, or `delete` and print what it answered. The
+ * route never runs inside `withLiveWriteDb`: the call opens its own connection
+ * (`journeyCallsRoute.ts`).
  */
-function writeJourneyCallsAnswer(answer: JourneyCallsAnswer): number {
+function runJourneyCall(argv: readonly string[]): number {
+  const route = JOURNEY_CALL_ROUTES[argv[1] ?? ""];
+  if (route === undefined) throw new Error(`not a journey call: ${argv[1] ?? ""}`);
+  const answer = route(argv.slice(2), {
+    resolveDbPath: resolveDbPathForCli,
+    ensureReady: (dbPath) => ensureDatabaseReadyForCli(dbPath, "journey"),
+  });
   process.stdout.write(answer.stdout);
   process.stderr.write(answer.stderr);
   return answer.exitCode;
-}
-
-/** `journey delete <slug> [--confirm DIGEST]` (CV9.DS11.US1). */
-function runJourneyDelete(argv: readonly string[]): number {
-  return writeJourneyCallsAnswer(
-    runJourneyDeleteRoute(argv.slice(2), {
-      resolveDbPath: resolveDbPathForCli,
-      ensureReady: (dbPath) => ensureDatabaseReadyForCli(dbPath, "journey"),
-    }),
-  );
 }
 
 function isMemorySearch(argv: readonly string[]): boolean {
@@ -1787,7 +1799,7 @@ async function dispatchTs(argv: readonly string[]): Promise<number | DispatchOut
   if (isLifecycleWriteFace(argv)) return runLifecycleWriteFace(argv);
   if (isJourneyWrite(argv)) return runJourneyWrite(argv);
   if (isJourneyUpdateWrite(argv)) return runJourneyUpdateWrite(argv);
-  if (isJourneyDelete(argv)) return runJourneyDelete(argv);
+  if (isJourneyCall(argv)) return runJourneyCall(argv);
   if (isTasksSubcommandWrite(argv)) return runTasksWrite(argv);
   if (isWeekSaveWrite(argv)) return runWeekSaveWrite(argv);
   if (argv[0] === "week" && argv[1] === "plan") return runWeekPlanContentRoute(argv);

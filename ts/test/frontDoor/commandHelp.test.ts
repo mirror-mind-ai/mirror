@@ -309,6 +309,8 @@ describe("the front door: a help flag runs nothing", () => {
     // Writes.
     ["identity", "set", "persona", "probe", "--content", "x", "--help"],
     ["journey", "update", "mirror", "new text", "--help"],
+    ["journey", "create", "probe", "--description", "A journey a help flag must not make.", "-h"],
+    ["journey", "move", "mirror", "--root", "--help"],
     ["mode", "activate", "builder", "--help"],
     ["seed", "--help"],
     ["init", "probe", "--help"],
