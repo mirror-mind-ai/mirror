@@ -80,7 +80,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-identity` | `$mm-identity` | `/mm:identity` | Read and update identity directly in the database | `list [--layer L]`, `get <layer> <key>`, `set <layer> <key> [--content TEXT \| --file PATH]`, `edit <layer> <key>` |
 | `/mm-consult` | `$mm-consult` | `/mm:consult` | Asks other LLMs through OpenRouter with Mirror context | `<family> [tier] "prompt"`, `credits` |
 | `/mm-journeys` | `$mm-journeys` | `/mm:journeys` | Lists journeys with status | no arguments |
-| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations | `[journey]`, `update <journey> <content \| - \| --file PATH>` |
+| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations; creates, moves, and deletes a journey, stopping at a deletion's preview for your confirmation ([Creating, moving, and deleting a journey](#creating-moving-and-deleting-a-journey)) | `[journey]`, `update <journey> <content \| - \| --file PATH>`, `create <journey>`, `move <journey>`, `delete <journey>` |
 | `/mm-memories` | `$mm-memories` | `/mm:memories` | Lists or searches memories by type, layer, and journey | `--type T`, `--layer L`, `--journey J`, `--search "Q"`, `--limit N` |
 | `/mm-tasks` | `$mm-tasks` | `/mm:tasks` | Manages tasks by journey | `list`, `add "title"`, `done <id>`, `doing <id>`, `block <id>`, `delete <id>`, `import`, `sync` |
 | `/mm-week` | `$mm-week` | `/mm:week` | Weekly planning | `view`, `plan "text"`, `save` |
@@ -102,6 +102,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-update` | `$mm-update` | `/mm:update` | Updates the local Mirror runtime through the safe updater | no arguments |
 | `/mm-help` | `$mm-help` | `/mm:help` | Lists available commands | no arguments |
 | `mirror runtime` | — | — | Inspects Mirror runtime status, version, drift, backups, release notes, release promotion readiness, plans updates, and executes safe updates | `status [--mirror-home PATH] [--channel stable|main]`, `version [--start PATH] [--channel stable|main]`, `diagnose [--mirror-home PATH]`, `backup [--mirror-home PATH]`, `backup --verify PATH`, `release-notes [latest|vX.Y.Z]`, `release-notes pending [--from vX.Y.Z] [--ref REF] [--no-fetch]`, `migrate [--mirror-home PATH]`, `update --dry-run [--mirror-home PATH] [--channel stable|main]`, `update --check [--channel stable|main]`, `update [--no-fetch] [--skip-migrations] [--mirror-home PATH] [--channel stable|main]`, `update --repair-updater [--no-fetch] [--mirror-home PATH] [--channel stable|main]`, `channel [stable|main]` |
+| `mirror journey` | — | — | Reads a journey, and creates, moves, re-points, updates, or deletes one ([Creating, moving, and deleting a journey](#creating-moving-and-deleting-a-journey)) | `[status] [<slug>]`, `create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR]`, `move <slug> (--parent SLUG \| --root)`, `set-path <slug> <path>`, `update <slug> (<content> \| - \| --file PATH)`, `delete <slug> [--confirm DIGEST]`; each `[--mirror-home PATH]` |
 | `mirror conversation-logger` | — | — | Runtime conversation logging and repair utilities | `discard-current [--interface pi] [--session-id ID]`, `repair-journeys [--limit N] [--apply]`, `session-start --fast --welcome --format json [--session-id ID]` (extension-internal, see below) |
 | `mirror extensions` | — | — | Lists, validates, installs, and removes a home's extensions; `install`, `uninstall`, and `sync` regenerate the home's extensions plugin, `mirror-ext-<user>`, and print the step each runtime on the `PATH` still needs ([each runtime](docs/product/specs/runtime-interface/index.md#how-an-installed-extension-reaches-each-runtime)) | `list`, `validate`, `install <id> [--extensions-root PATH] [--runtime NAME]`, `uninstall <id> [--runtime NAME]`, `sync --runtime NAME --target-root PATH`, `expose-claude --target-root PATH`, `clean-claude --target-root PATH`; each `[--mirror-home PATH]` |
 | `mirror ext` | — | — | Runs an installed extension's subcommands; alone with an id, lists them and the extension's installation settings; binds its Mirror Mode context providers | `list`, `<id> [--help]`, `<id> <subcommand> [args...]`, `<id> bind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> unbind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> bindings`, `<id> migrate` |
@@ -113,9 +114,9 @@ A new journey slug, persona id, or user name must be kebab-case: lowercase
 letters, digits, and single hyphens, up to 80 characters, such as
 `product-launch`. Agents put these keys into shell commands (`--journey <slug>`,
 `--persona <id>`, `MIRROR_USER=<user>`), and a kebab-case key is one plain word
-that a shell cannot split, substitute, or read as an option. `identity set`,
-`identity edit`, `seed`, and `init` refuse any other new key, write nothing for
-it, and name one that would work:
+that a shell cannot split, substitute, or read as an option. `journey create`,
+`identity set`, `identity edit`, `seed`, and `init` refuse any other new key,
+write nothing for it, and name one that would work:
 
 ```text
 Error: no journey was created: 'My Trip' is not a journey slug. Use lowercase letters, digits, and single hyphens, up to 80 characters, for example 'my-trip'.
@@ -128,6 +129,99 @@ it carries, so such a key still arrives as one argument. An agent writing a
 command of its own may not quote it, so `mirror runtime diagnose` reports each
 such key as `identity_key_outside_grammar`
 ([CR104](docs/project/refinement/rs004-identity-resolution-fidelity/cr104-journey-slugs-are-not-validated-and-command-hints-print-them-raw.md)).
+
+### Creating, moving, and deleting a journey
+
+`mirror journey create`, `move`, and `delete` run the calls Mirror Desktop runs, so
+the journey tree is the same from either.
+
+```bash
+mirror journey create kobana --description "Parent journey for the Kobana products."
+mirror journey create billing --description "Billing product of Kobana." --parent kobana --path ~/Code/billing
+mirror journey move kia --parent kobana
+mirror journey move kia --root
+```
+
+- **Create.** The description is required and has 20 to 4000 characters. Without
+  `--name`, the journey is named from its slug: `kobana-mcp` becomes `Kobana Mcp`.
+  `--path` takes `~` and a relative path, and must name an existing directory that
+  is not a symbolic link. The command prints the next step: how to give the journey
+  a project folder, or how to load it when it has one.
+- **Move.** A journey moves with its child journeys, and every conversation, memory,
+  task, and attachment stays filed under the journey it was. A move to where the
+  journey already is says so and changes nothing.
+- **Order.** A created or moved journey goes last among its new siblings. Arranging
+  siblings is Mirror Desktop's.
+- **Refusals.** One `Error:` line on stderr, exit 1, and nothing written: a slug that
+  is taken, a journey or parent that is not there, a move under itself or under one
+  of its descendants, a description too short. A command missing an argument is a
+  usage error, exit 2.
+
+`mirror journey status <slug>` reads a journey whose slug is `create`, `move`, or
+`delete`.
+
+#### Deleting a journey
+
+Deletion takes two runs. The first changes nothing:
+
+```bash
+mirror journey delete billing
+```
+
+```text
+Journey 'billing': nothing has changed. Deleting it would change this.
+
+Deleted:
+  the journey 'billing'
+  1 conversation
+  1 task
+  1 message
+
+Deleted from extensions:
+  extension 'probe': the binding of capability 'context'
+
+Kept:
+  1 memory of another journey came from these conversations; it stays, and stops pointing at the deleted conversation
+
+No longer naming the journey:
+  the default journey (the default persona stays)
+
+The whole database is copied to /Users/ana/.mirror-minds/ana/backups first. Mirror never removes that copy.
+
+To delete exactly this, run:
+  mirror journey delete billing --confirm b17bb6399fbb6cd72b18609f1ff30215b42573df20b3dded95760af32fb03dda
+```
+
+The second run is the command the first one printed. It carries a digest of what was
+shown, so it deletes that and nothing else: if the home changed since the preview,
+it refuses, deletes nothing, and asks for the preview again. No flag skips the
+preview. In an agent session, the `mm-journey` skill stops after the preview and
+runs the command only on your confirmation.
+
+What a deletion does:
+
+- **Deleted:** the journey and its journey path; its conversations with their
+  messages and provider calls; its memories, tasks, attachments, and sessions; its
+  Explorer and Refinement work; its routing descriptor; its extension bindings; and
+  an extension's rows that name it in a column called `journey_id` or `journey`.
+- **Kept:** another journey's record that pointed at something deleted. It stays and
+  stops pointing at it. A memory filed under another journey that came from a
+  deleted conversation is one.
+- **Cleared:** the default journey, the operating mode's journey, and an open
+  session's mode stop naming it. The default persona and the mode stay.
+- **Kept as history:** a closed session's mode, and any text that mentions the slug.
+- **Untouched:** the journey's project folder, and every other file on disk.
+- **Refused:** a journey with child journeys. Move or delete them first.
+
+Before it deletes, Mirror copies the whole database into the home's `backups/`
+folder and prints the copy's path. It never removes that copy
+([Data at rest](#data-at-rest)).
+
+A journey created later under the same slug starts clean: it takes no binding and no
+descriptor from the deleted one
+([CR202](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md)).
+A binding or descriptor left by a deletion made before this is reported by
+`mirror runtime diagnose` as `orphaned_journey_reference`.
 
 ### Session open envelope (extension-internal)
 
@@ -493,7 +587,7 @@ Reports the installed version, the install (as `runtime status` does), repositor
 mirror runtime diagnose [--mirror-home PATH]
 ```
 
-Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_migration_pending`, `core_migration_unknown`, `extension_migration_pending`, `extension_migration_unknown`, `extension_migration_checksum_drift`, `extension_manifest_invalid`, `database_missing`, `mirror_home_missing`, `identity_key_outside_grammar`; for the home's extensions plugin, `ext_plugin_codex_cache_stale`, `ext_plugin_agy_copy_stale`, `ext_plugin_grok_copy_stale`, `ext_plugin_claude_link_dangling`, `ext_plugin_grok_copies_duplicated`, each naming the one command that brings the runtime level). Each finding carries severity, subject, recommendation, and a repair route. Read-only. It grades the install's own checkout: run inside another project, it reports none of that project's files.
+Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_migration_pending`, `core_migration_unknown`, `extension_migration_pending`, `extension_migration_unknown`, `extension_migration_checksum_drift`, `extension_manifest_invalid`, `database_missing`, `mirror_home_missing`, `identity_key_outside_grammar`, `orphaned_journey_reference`; for the home's extensions plugin, `ext_plugin_codex_cache_stale`, `ext_plugin_agy_copy_stale`, `ext_plugin_grok_copy_stale`, `ext_plugin_claude_link_dangling`, `ext_plugin_grok_copies_duplicated`, each naming the one command that brings the runtime level). Each finding carries severity, subject, recommendation, and a repair route. Read-only. It grades the install's own checkout: run inside another project, it reports none of that project's files.
 
 It also knows the plugin wiring (CV21.DS4.TS6). Codex copies the plugin into a versioned cache (`$CODEX_HOME/plugins/cache/mirror-mind/mirror-mind/<version>`, default `~/.codex`), so an npm update changes the install but not that copy: when the newest cached version is behind the installed one, diagnose reports `codex_plugin_cache_behind` (severity: warning) naming both versions and the level-up command — `codex plugin add mirror-mind@mirror-mind`, the re-add, because Codex 0.163.0 has no plugin-update verb. Claude Code links the plugin in place (`~/.claude/skills/mirror-mind`); a link whose target no longer reads is `claude_plugin_link_dangling` (severity: warning) with a relink route. Grok Build copies the plugin too, under `$GROK_HOME/installed-plugins/` (default `~/.grok`), keyed by the install path's spelling, and `grok plugin update` leaves a local copy as it is (CV21.DS10.US1, grok 1.0.62): a copy behind the installed version is `grok_plugin_copy_behind` (severity: warning), repaired by `grok plugin uninstall mirror-mind --confirm && grok plugin install "<pkg>/plugins/mirror-mind" --trust` with the install's own path; two copies — a plugin installed again from a differently spelt path — are `grok_plugin_copies_duplicated` (severity: warning), uninstalled until one remains and then reinstalled; the rule link `~/.grok/rules/mirror-mind.md` whose target no longer reads is `grok_rules_link_dangling` (severity: warning), relinked or removed. Antigravity stages a copy as well, under `~/.gemini/config/plugins/mirror-mind/`, and an update leaves it as it was (CV21.DS11.TS4, agy 1.4.7): a copy behind the installed version is `agy_plugin_copy_behind` (severity: warning), repaired by `agy plugin install "<pkg>/plugins/mirror-mind"` with the install's own path, the line `mirror init` prints; installing again replaces the copy. Absence is not drift: a machine with no Codex cache, no Claude link, no agy copy, and no Grok copy or rule reports none of them.
 
@@ -881,6 +975,15 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   opening prompt — never collide, and the fixed file is never half-written.
   A staging file left by a writer that was killed mid-snapshot is removed by
   the next write, once its process is gone and it is ten minutes old.
+- **Deletion backup:** deleting a journey with its records, from
+  `mirror journey delete` or from Mirror Desktop, first copies the whole
+  database to `<mirror home>/backups/`
+  `pre-journey-deletion-<slug>-<UTC stamp>-<random>.db`, mode `0600`, and
+  checks that the copy reads as what was about to be deleted. Mirror Desktop's
+  persona deletion keeps one the same way, named `pre-persona-deletion-…`. The
+  name is never reused and Mirror never removes the file: each deletion leaves
+  one complete copy of the database, the deleted journey included, until you
+  delete it yourself.
 
 ### Identity (CV4 user home)
 

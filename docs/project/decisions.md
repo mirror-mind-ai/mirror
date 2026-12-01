@@ -11,6 +11,76 @@ resolved.
 
 ## Completed Decisions
 
+### A Journey is reshaped from the CLI through Mirror Desktop's calls, and a deletion leaves nothing a later Journey could inherit
+
+**Date:** 2026-11-30, with decisions 6 and 7 taken during implementation on 2026-12-01
+**Reference:** [CV9.DS11.US1](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md), its [plan](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/plan.md), and its [plan review](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/evidence/2026-11-07-plan-review.md)
+**Participants:** Vinícius Teles (Navigator); a persona panel (database-architect, security-engineer, quality-assurance, product-designer, engineer); the engineer as Driver
+
+Creating a Journey, moving it under another, and deleting it with its records existed
+only as Mirror Desktop calls (CV24.DS8, CR200). From the CLI each word fell through to
+the status read, so reshaping the tree meant Desktop or hand-written SQL. The Navigator's
+reorganization of his Kobana Journeys needed the CLI. Reading the deletion for it showed
+that a deleted Journey left its extension bindings (CR202) and its routing descriptor
+behind, where a Journey created later under the same slug would take them, and that
+deleting the default journey deleted the default persona with it.
+
+**Decided:**
+
+1. **The CLI verbs run the Desktop calls.** `mirror journey create`, `move`, and `delete`
+   are named after the calls and call them, so one behavior has one implementation. A
+   verb resolves the database path, readies the database as every CLI write does, and
+   calls. It never runs inside the front door's own write connection, because the call
+   opens one: two writers on one file. Neither `create` nor `move` takes a position. The
+   Journey goes last among its new siblings, and sibling order stays Desktop's.
+2. **A deletion is confirmed by the preview's digest, in two runs.** `journey delete
+   <slug>` prints what will change and the exact command that does it. Agents run the
+   CLI without a terminal, so a prompt cannot be the confirmation, and a `--yes` would
+   let a deletion run that nobody saw: no flag skips the preview. The digest stops a
+   blind delete. It does not stop an agent that runs both commands in one turn, so the
+   `mm-journey` skill ends the turn at the preview and runs the command only on the
+   person's confirmation.
+3. **A live choice that names the Journey is cleared, and its row kept.** The default
+   journey is cleared and the default persona stays. The operating mode's journey and an
+   open session's own mode are cleared and the mode stays. A closed session's mode is
+   history and stays as written. An open session's `updated_at` is not moved: the session
+   updated last is the one a command with no session named falls back to.
+4. **The Journey's machinery goes with it.** Its routing descriptor and its extension
+   bindings are read by key alone, so each would wake for the next owner of the slug.
+   Persona deletion decided the same (CR207).
+5. **The inventory of where a Journey is named is closed-world.** Every table of the
+   schema has an entry: the places it names a Journey, each with the deletion's decision,
+   or a sentence saying why it names none. A new table fails the test until someone
+   decides, whatever its shape. A second test deletes a Journey every writer wrote for
+   and finds its slug only in the history the inventory names. The rename (US2) adds its
+   decision to the same entries.
+6. **Both deletion paths apply decisions 3 and 4.** The plan scoped the fix to the
+   deletion with records. `deleteJourney` takes an empty leaf through `removeJourney`,
+   and a Journey with a binding and no records is an empty leaf, so the leak was open
+   there too. The Navigator chose to fix it in the story. The removal takes the
+   machinery with the row instead of refusing because of it: nothing usable is lost, the
+   association inventory and its refusals are unchanged, and Desktop meets no new name.
+7. **A refusal writes nothing at all.** A call opens for writing before it checks the
+   digest, the slug, the parent, or a cycle, and that open replaces the front door's
+   pre-write snapshot. The CLI answers what a read can already show from that read: the
+   deletion's preview, or the Journey tree. The call checks each again in its
+   transaction.
+8. **`mirror runtime diagnose` reports what an earlier deletion left**, as
+   `orphaned_journey_reference`: a binding or a descriptor whose Journey has no identity
+   row. It reports and removes nothing. Whether an extension's context belongs to a
+   Journey is the person's decision.
+9. **CV9.DS11 is two stories.** US1 is this one. US2, A Journey Can Be Renamed Without
+   Losing a Record, carries the rename, CR063, and the rename half of CR202.
+
+**Left open, for the story's Debt Review:**
+
+- The identity grammar (CR104) accepts a slug of one or two characters, and the Journey
+  calls require three. `mirror journey create ab` passes the first and is refused by the
+  second.
+- A command given a `--mirror-home` that does not exist creates an empty database there,
+  as every front-door command does. For `journey delete`, a mistyped path answers "there
+  is no journey" from a home it just made.
+
 ### CV9 is re-baselined on the TypeScript core
 
 **Date:** 2026-11-07

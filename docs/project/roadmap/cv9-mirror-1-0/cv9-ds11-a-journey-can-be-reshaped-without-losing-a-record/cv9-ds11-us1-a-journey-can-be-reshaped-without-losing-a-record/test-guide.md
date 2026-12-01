@@ -37,24 +37,30 @@ What `npm test` must cover for this story:
 - **Residue test:** a home where every writer has written for one journey.
   - The slug is `zq-residue-7f3a`, or another that cannot occur in prose, so a hit is
     a reference and never a word.
-  - A text column is every column of TEXT affinity, plus JSON. BLOBs and the FTS
+  - Every value stored as text is searched, in any column. That covers a column of
+    TEXT affinity, a JSON column, and an untyped extension column. BLOBs and the FTS
     shadow tables (`memories_fts_*`) are skipped.
   - After the deletion, the list of hits equals the inventory's history list exactly,
     so an unexpected absence fails too.
   - `runtime_sessions.metadata` counts as history only for rows with `active = 0`.
 - **CR202's reproduction:** create, bind, delete, create again, then load the context.
-  No section from the extension.
+  No section from the extension. Once for the deletion with records, and once for an
+  empty leaf deleted with `deleteJourney`.
 - **Deletion:**
-  - bindings, descriptors, the default journey, and the operating mode's
-    `active_journey` appear in the preview and change the digest;
-  - bindings and descriptors are removed; the default journey and `active_journey`
-    are cleared;
+  - bindings, descriptors, the default journey, the operating mode's
+    `active_journey`, and an open session's mode appear in the preview and change the
+    digest;
+  - bindings and descriptors are removed; the default journey and the modes are
+    cleared; a closed session's mode is left as written;
   - the default persona is kept;
-  - the order holds: the two `UPDATE`s run before
+  - the order holds: the live choices are cleared before
     `DELETE FROM runtime_sessions WHERE journey = ?`;
+  - `removeJourney` does the same for an empty leaf
+    (`ts/test/journey/journeyRemoval.test.ts`);
   - a deleted journey's `project_path` folder is untouched: deletion writes nothing to
     disk but the backup.
-- **CLI, for `create`, `move`, and `delete`:**
+- **CLI, for `create`, `move`, and `delete`**
+  (`ts/test/frontDoor/journeyCreateMoveCli.test.ts`, `journeyDeleteCli.test.ts`):
   - output and exit codes;
   - every refusal writes nothing, checked by comparing the database before and after;
   - after every refusal, `backups/` holds the same files as before;
@@ -68,8 +74,8 @@ What `npm test` must cover for this story:
 - **`runtime diagnose`:** it reports `orphaned_journey_reference` for a binding or a
   descriptor whose journey has no identity row, and reports none on a home without
   one.
-- **The `mm-journey` skill:** if a skill contract test covers it, `delete` stops after
-  the preview and waits for the Navigator.
+- **The `mm-journey` skill:** no skill contract test covers it, so the stop after a
+  deletion's preview is held by the skill's text alone, in its three copies.
 
 ## E2E Decision
 

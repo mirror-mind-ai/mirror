@@ -419,6 +419,41 @@ above differ, this section governs.
    this version and of any future writer that forgets; cleaning that residue stays a
    non-goal. Tests first, in the first commit slice.
 
+## Decisions Taken During Implementation
+
+2026-12-01. The Navigator's, and the Driver's calls the Navigator confirmed with each
+slice's commit. Where this section and a section above differ, this section governs.
+
+1. **`deleteJourney` is fixed too** (the Navigator's decision; widens Scope 5). The
+   Implementation Contract scoped the deletion fix to `journeyDeletion.ts`. An empty leaf
+   deleted through `removeJourney` left its descriptor, its bindings, a scene orientation,
+   and a mode naming it. The removal now takes them with the row and clears the modes,
+   through the same code as the deletion with records (`journeyMachinery.ts`). It refuses
+   nothing new, and the association inventory is unchanged.
+2. **An open session's mode is cleared, like the operating mode** (extends amendment 2).
+   Amendment 1 keeps a closed session's mode as history, so an open one naming the
+   deleted journey would be residue. The preview shows it as `cleared.session_modes`.
+3. **`consolidations` names no journey** (amendment 1's closed world needs an entry). Its
+   `target_layer` and `target_key` are an identity layer and key, and apply accepts only
+   `ego` and `self`.
+4. **A refusal a read can show is answered from that read** (sharpens Scope 10). A call
+   opens for writing before it checks, and that open replaces the front door's pre-write
+   snapshot. The CLI answers from the deletion's preview or the journey tree, so
+   amendment 7's "after every refusal, `backups/` holds the same files" is literally
+   true. A preview of a journey with children is itself the refusal.
+5. **The residue scan searches every value stored as text, in any column** (amendment 7).
+   That covers the amendment's definition, TEXT affinity plus JSON, and an untyped
+   extension column as well.
+6. **`mm-journey` has two authored bodies** (corrects Scope 13). Only `mm-build` is
+   generated from its Pi copy. The Pi and Claude Code copies were both edited, and the
+   plugin copy regenerated from the Claude Code one. The skill's description and its line
+   in `AGENTS.md` name the new verbs, so an agent asked to delete a journey loads the
+   skill and meets the stop.
+7. **No skill contract test covers `mm-journey`**, so none tests the stop (amendment 5's
+   condition).
+8. **The worklog entry and the roadmap statuses wait for accepted validation** (changes
+   Scope 16). The worklog records what was delivered.
+
 ## Approval Gate
 
 - active checkpoint: `after_plan`

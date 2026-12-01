@@ -21,18 +21,28 @@ leaves nothing behind that a later journey with the same slug could inherit.
   Each runs the same call Mirror Desktop runs, so one behavior has one implementation.
 - `mirror journey delete <slug>` shows what will go and changes nothing. The command it
   prints deletes exactly that, behind a named backup, and refuses if the home changed
-  since the preview.
+  since the preview. In an agent session, the `mm-journey` skill stops at the preview
+  and runs the command only on the person's confirmation.
 - A deletion takes the journey's extension bindings
   ([CR202](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md))
-  and its routing descriptor with it. When the journey is the default journey, the
-  deletion clears it and keeps the default persona.
+  and its routing descriptor with it. It clears the live choices that name the journey
+  and keeps their rows: the default journey (the default persona stays), the operating
+  mode's journey, and an open session's mode. Both deletion paths do this: the deletion
+  with records, and Mirror Desktop's `deleteJourney` for an empty leaf.
 - One inventory lists every place a journey is named, each with deletion's decision.
-  A test fails when a table names a journey without a decision: in a journey column,
-  in a kind and key pair, or in a table whose name starts with `_`. A second test
-  deletes a journey from a home where every writer wrote for it, and finds its slug
-  nowhere except in the history the inventory names.
+  Every table of the schema has an entry, so a test fails for a new table until someone
+  decides, whatever its name or the shape of its columns. A second test deletes a
+  journey from a home where every writer wrote for it, and finds its slug nowhere except
+  in the history the inventory names.
+- `mirror runtime diagnose` reports a binding or a descriptor whose journey is gone,
+  left by a deletion made before this story.
+- A refusal is one line that says what to do, and writes nothing.
 - `mirror journey create`, `move`, and `delete` stop answering with a status block for
   a journey called `create`, `move`, or `delete`.
+
+The reorganization this story serves needs create and move now. It needs rename only
+once the Navigator decides whether slugs change at all, and that is US2. Delete is here
+because the inventory and the residue test are what the rename will stand on.
 
 ## Acceptance Behavior
 
@@ -87,8 +97,10 @@ Then the command prints one line saying what to do, exits 1, and writes nothing
 ## Scope
 
 Three CLI verbs over the existing Desktop calls. One inventory of where a journey is
-named, and two tests that hold it. The deletion fixes those tests require: bindings,
-descriptors, and the default journey. The docs these change. See [plan.md](plan.md).
+named, and two tests that hold it. The deletion fixes those tests require, on both
+deletion paths: bindings, descriptors, the default journey, and the modes. One
+`runtime diagnose` finding. The docs these change. See [plan.md](plan.md), whose last two
+sections record what changed at approval and during implementation.
 
 ## Out Of Scope
 

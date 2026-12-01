@@ -54,6 +54,24 @@ because rename needs the same decision about this table. The first step of its p
 reproduce the leak in a scratch home: create a journey, bind a capability to it, delete
 it, create it again, and load Mirror's context for it.
 
+**2026-12-01, the deletion half.**
+[CV9.DS11.US1](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md)
+built the first two expected behaviors. The third, the rename, is CV9.DS11.US2's, so this
+Change Request stays open until that story closes it.
+
+- **The leak reproduced as described**, as a failing test first: a journey recreated under
+  a deleted, bound slug got the bound extension's section in its context.
+- **It was open on both deletion paths.** `deleteJourney` takes an empty leaf through
+  `removeJourney`, and a journey with a binding and no records is an empty leaf. By the
+  Navigator's decision during implementation, that path is fixed too.
+- **The routing descriptor leaked the same way** (`identity_descriptors`, read by key
+  alone), and is deleted with the bindings.
+- **The inventory is closed-world now.** Every table of the schema has a decision, so a
+  table is seen whatever its name or the shape of its columns. The plan's widened
+  heuristics stay as a second check.
+- **Homes that already deleted a bound journey** keep the binding. `mirror runtime
+  diagnose` reports it as `orphaned_journey_reference`; it removes nothing.
+
 ## Evidence
 
 Read from code, 2026-11-07, not reproduced:
@@ -66,6 +84,18 @@ Read from code, 2026-11-07, not reproduced:
   uninstall removes an extension's bindings. Nothing removes a journey's.
 - `ts/test/journey/journeyDeletion.test.ts`: the table list excludes `_*` and `ext_*`.
 
+Reproduced and fixed, 2026-12-01, in CV9.DS11.US1:
+
+- `ts/test/journey/journeyDeletion.test.ts`: `CR202: a Journey created again under a
+  deleted Journey's slug takes none of its bindings`, and the same for an empty leaf
+  deleted with `deleteJourney`. Both failed before the fix, on the probe's marker in the
+  recreated journey's context.
+- `ts/src/journey/journeyMachinery.ts`: the one place that deletes a journey's bindings
+  and descriptor, called by both deletion paths.
+- `ts/test/frontDoor/journeyDeleteCli.test.ts`: the CLI's preview lists the binding by
+  extension and capability.
+
 ## Outcome
 
-Open.
+Open. The deletion half is built in CV9.DS11.US1 and awaits that story's validation. The
+rename half is CV9.DS11.US2's.

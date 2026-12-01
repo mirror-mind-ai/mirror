@@ -58,6 +58,17 @@ The two links are independent. A journey can have a project path without any
 extension binding; an extension can be bound to a journey that does not use a
 project path. Project-aware providers typically use both.
 
+Both links end with the journey. Deleting a journey removes its bindings, from
+`mirror journey delete` and from both of Mirror Desktop's deletion calls, and
+the deletion's preview lists them by extension and capability before anything
+goes. A journey created later under the same slug starts with no binding, so an
+extension's context never reaches a journey that did not ask for it
+([CR202](../../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md)).
+A binding whose journey is already gone, left by a deletion made before that
+fix, is reported by `mirror runtime diagnose` as `orphaned_journey_reference`;
+`mirror ext <extension_id> unbind <capability_id> --journey <journey_id>`
+removes it.
+
 ## Complete runtime flow
 
 Example user turn:

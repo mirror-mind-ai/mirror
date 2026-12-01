@@ -106,6 +106,13 @@ Not reused: `createJourney` and `setParentJourney` each open their own transacti
 adds `previewJourneyDeletion` and `deleteJourneyWithRecords`: a Journey and its records, after a
 preview by rule, behind a named backup. `deleteJourney` is unchanged.
 
+[CV9.DS11.US1](../../cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md)
+runs these calls from the CLI, and changes two of them: the deletion preview answers the
+Journey's bindings, its descriptor, and the live choices it clears, and `deleteJourney` takes an
+empty leaf's descriptor and bindings with it. No name was removed or changed meaning. The
+[note for Mirror Desktop](../../cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/evidence/2026-12-01-note-for-mirror-desktop.md)
+says what a host may want to do.
+
 ## Exclusions
 
 - Changing a Journey's id (slug). It keys Conversations, memories, tasks and Builder records;

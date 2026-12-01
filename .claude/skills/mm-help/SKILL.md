@@ -32,6 +32,9 @@ Show the user the available commands in this format:
 |---------|-----------|
 | `/mm:journeys` | Lists journeys with status and current stage |
 | `/mm:journey [id]` | Shows detailed status for one journey or all journeys |
+| `/mm:journey create <id>` | Creates a journey, at the root or under another |
+| `/mm:journey move <id>` | Moves a journey under another, or to the root |
+| `/mm:journey delete <id>` | Shows what deleting a journey will change, then deletes it on your confirmation |
 | | If the journey has `sync_file`, reads from the external file |
 
 ### Memories And Journal

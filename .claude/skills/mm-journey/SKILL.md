@@ -1,6 +1,6 @@
 ---
 name: "mm:journey"
-description: Shows detailed journey status and updates the journey path
+description: Shows a journey's status, updates its journey path, and creates, moves, or deletes a journey
 user-invocable: true
 ---
 
@@ -43,3 +43,56 @@ A one-liner can go through stdin:
 ```bash
 echo "CONTENT" | mirror journey update JOURNEY -
 ```
+
+## 4. Create or Move a Journey
+
+```bash
+mirror journey create JOURNEY --description "DESCRIPTION" [--name "NAME"] [--parent PARENT] [--path DIR]
+mirror journey move JOURNEY --parent PARENT
+mirror journey move JOURNEY --root
+```
+
+- The slug is kebab-case: lowercase letters, digits, and single hyphens. The
+  description is required and has at least 20 characters. Without `--name`,
+  the journey is named from its slug.
+- `--path` is the journey's project folder: an existing directory.
+- A created or moved journey goes last among its new siblings. A journey moves
+  with its child journeys and its records.
+- Present the output, including the next step `create` prints.
+- A refusal is one `Error:` line that says what to do, and nothing was written.
+  Relay it. Do not retry with a value the user did not give.
+
+## 5. Delete a Journey
+
+Deleting takes two commands, with a stop between them.
+
+**1. Show what the deletion will change.** This changes nothing:
+
+```bash
+mirror journey delete JOURNEY
+```
+
+It prints everything that will be deleted, what stays, what stops naming the
+journey, and the exact command that deletes it.
+
+**2. Stop.** The preview is a stop for the user. Present the whole preview and
+end the turn. Do not run the printed command in the same turn, even when the
+user's request already asked for the deletion: they asked before seeing what it
+takes. Run it only on a later turn in which the user confirms.
+
+**3. On the user's confirmation, run the command the preview printed, as
+printed:**
+
+```bash
+mirror journey delete JOURNEY --confirm DIGEST
+```
+
+Present the output: what was deleted, and the path of the backup. Mirror copies
+the whole database before deleting, and never removes that copy.
+
+- Never write a digest yourself, and never look for a flag that skips the
+  preview: there is none.
+- If the command refuses because the home changed since the preview, run step 1
+  again, present the new preview, and stop again.
+- A journey with child journeys is refused, naming them. Move or delete them
+  first, each on the user's word.
