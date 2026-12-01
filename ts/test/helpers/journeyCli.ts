@@ -45,6 +45,9 @@ export function journeyCliWorld(prefix: string): JourneyCliWorld {
   const env = {
     MIRROR_HOME: homePath,
     MIRROR_USER: "",
+    // Pinned, not inherited: CI runs the suite under MEMORY_ENV=test, which names
+    // the database `memory_test.db`, and these tests read `memory.db` themselves.
+    MEMORY_ENV: "production",
     DB_PATH: "",
     MEMORY_DIR: "",
     MEMORY_PROD_DIR: "",
