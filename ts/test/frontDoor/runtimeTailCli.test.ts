@@ -620,3 +620,40 @@ test("CR104: runtime diagnose reports each journey or persona key from before th
     f.cleanup();
   }
 });
+
+test("runtime diagnose reports a binding and a descriptor left by a journey that is gone", () => {
+  // The unit tests grade orphanedJourneyReferenceFindings; this grades that diagnose calls it.
+  const f = fixture();
+  try {
+    const clean = runCli(f, ["runtime", "diagnose", "--mirror-home", f.home]);
+    assert.doesNotMatch(clean.stdout, /orphaned_journey_reference/u);
+
+    const db = openDatabaseForBootstrap(join(f.home, "memory.db"));
+    try {
+      db.prepare(
+        "INSERT INTO _ext_bindings (extension_id, capability_id, target_kind, target_id, created_at) " +
+          "VALUES ('mailbox', 'inbox', 'journey', 'gone', 't')",
+      ).run();
+      db.prepare(
+        "INSERT INTO identity_descriptors (layer, key, descriptor, generated_at) " +
+          "VALUES ('journey', 'gone', 'x', 't')",
+      ).run();
+    } finally {
+      db.close();
+    }
+
+    const reported = runCli(f, ["runtime", "diagnose", "--mirror-home", f.home]);
+    assert.equal(reported.status, 1, reported.stderr);
+    assert.match(
+      reported.stdout,
+      /^\[attention\] orphaned_journey_reference: 'mailbox\/inbox' is bound to journey 'gone'\nSubject: extension binding\n/mu,
+    );
+    assert.match(
+      reported.stdout,
+      /^\[attention\] orphaned_journey_reference: generated for journey 'gone'\nSubject: routing descriptor\n/mu,
+    );
+    assert.equal(reported.stdout.match(/orphaned_journey_reference/gu)?.length, 2);
+  } finally {
+    f.cleanup();
+  }
+});

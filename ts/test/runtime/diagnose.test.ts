@@ -32,6 +32,7 @@ import {
   identityKeyFindings,
   loosePermissionFindings,
   openRouterKeyFindings,
+  orphanedJourneyReferenceFindings,
   probeModelPins,
   ReplayModelCatalogProvider,
   renderRuntimeDiagnosis,
@@ -484,6 +485,97 @@ test("CR104: a database without such a key, or without an identity table, report
     const bare = join(clean.dbPath, "..", "bare.db");
     new DatabaseSync(bare).close();
     assert.deepEqual(identityKeyFindings({ db_path: bare, db_exists: true }), []);
+  } finally {
+    clean.cleanup();
+  }
+});
+
+// --- CV9.DS11.US1: what a deleted Journey left behind is reported, never removed ---
+
+function homeWithJourneyMachinery(
+  journeys: readonly string[],
+  bindings: readonly (readonly [string, string, string, string | null])[],
+  descriptors: readonly (readonly [string, string])[],
+): { dbPath: string; cleanup: () => void } {
+  const home = homeWithIdentity(journeys.map((key) => ["journey", key] as const));
+  const db = new DatabaseSync(home.dbPath);
+  db.exec(
+    "CREATE TABLE _ext_bindings (extension_id TEXT NOT NULL, capability_id TEXT NOT NULL, " +
+      "target_kind TEXT NOT NULL, target_id TEXT, created_at TEXT NOT NULL)",
+  );
+  db.exec(
+    "CREATE TABLE identity_descriptors (layer TEXT NOT NULL, key TEXT NOT NULL, " +
+      "descriptor TEXT NOT NULL, generated_at TEXT NOT NULL)",
+  );
+  const bind = db.prepare("INSERT INTO _ext_bindings VALUES (?, ?, ?, ?, 't')");
+  for (const binding of bindings) bind.run(...binding);
+  const describe = db.prepare("INSERT INTO identity_descriptors VALUES (?, ?, 'x', 't')");
+  for (const descriptor of descriptors) describe.run(...descriptor);
+  db.close();
+  return home;
+}
+
+test("a binding or a descriptor whose journey has no identity row is one finding each", () => {
+  const home = homeWithJourneyMachinery(
+    ["kept"],
+    [
+      ["mailbox", "inbox", "journey", "gone"],
+      ["mailbox", "inbox", "journey", "kept"],
+      ["drive", "files", "journey", "x;touch PWNED"],
+      // A persona's binding and a global one are not a Journey's.
+      ["mailbox", "inbox", "persona", "gone"],
+      ["mailbox", "inbox", "global", null],
+    ],
+    [
+      ["journey", "gone"],
+      ["journey", "kept"],
+      ["persona", "gone"],
+    ],
+  );
+  try {
+    const findings = orphanedJourneyReferenceFindings({ db_path: home.dbPath, db_exists: true });
+    assert.deepEqual(
+      findings.map((finding) => [finding.subject, finding.detail]),
+      [
+        ["extension binding", "'drive/files' is bound to journey 'x;touch PWNED'"],
+        ["extension binding", "'mailbox/inbox' is bound to journey 'gone'"],
+        ["routing descriptor", "generated for journey 'gone'"],
+      ],
+    );
+    for (const finding of findings) {
+      assert.equal(finding.code, "orphaned_journey_reference");
+      assert.equal(finding.severity, "attention");
+      assert.equal(finding.repair_route, "manual review");
+      assert.match(finding.recommendation, /no journey has this key/u);
+    }
+    assert.match((findings[0] as DriftFinding).recommendation, /ext <extension> unbind/u);
+    assert.ok(
+      renderRuntimeDiagnosis(findings).includes(
+        "[attention] orphaned_journey_reference: 'mailbox/inbox' is bound to journey 'gone'\n" +
+          "Subject: extension binding\n",
+      ),
+    );
+  } finally {
+    home.cleanup();
+  }
+});
+
+test("a home with no such reference, or without those tables, reports nothing", () => {
+  const clean = homeWithJourneyMachinery(
+    ["kept"],
+    [["mailbox", "inbox", "journey", "kept"]],
+    [["journey", "kept"]],
+  );
+  try {
+    const none: DriftFinding[] = [];
+    assert.deepEqual(
+      orphanedJourneyReferenceFindings({ db_path: clean.dbPath, db_exists: true }),
+      none,
+    );
+    assert.deepEqual(orphanedJourneyReferenceFindings({ db_path: null, db_exists: false }), none);
+    const bare = join(clean.dbPath, "..", "bare.db");
+    new DatabaseSync(bare).close();
+    assert.deepEqual(orphanedJourneyReferenceFindings({ db_path: bare, db_exists: true }), none);
   } finally {
     clean.cleanup();
   }

@@ -301,6 +301,78 @@ export function identityKeyFindings(
 }
 
 /**
+ * A binding or a routing descriptor whose journey has no identity row
+ * (CV9.DS11.US1). Both are read by key alone, so a journey created later under
+ * that key would take the binding's context and be routed by the descriptor.
+ * Deleting a journey removes both now; this names what an earlier deletion
+ * left, and what any writer may leave in the future. It reports and removes
+ * nothing: whether an extension's context belongs to a journey is the person's
+ * decision.
+ *
+ * Keys and ids are printed escaped, as `identityKeyFindings` prints them. A
+ * database that cannot be read, or lacks one of the tables, reports nothing.
+ */
+export function orphanedJourneyReferenceFindings(
+  report: Pick<RuntimeStatusReport, "db_path" | "db_exists">,
+): DriftFinding[] {
+  if (report.db_path === null || !report.db_exists) return [];
+  const gone = "NOT IN (SELECT key FROM identity WHERE layer = 'journey')";
+  let bindings: { capability: string; journey: string }[];
+  let descriptors: string[];
+  try {
+    const db = openDatabaseReadOnly(report.db_path);
+    try {
+      bindings = db
+        .prepare(
+          `SELECT extension_id, capability_id, target_id FROM _ext_bindings
+           WHERE target_kind = 'journey' AND target_id ${gone}
+           ORDER BY extension_id, capability_id, target_id`,
+        )
+        .all()
+        .map((row) => ({
+          capability: `${String(row.extension_id)}/${String(row.capability_id)}`,
+          journey: String(row.target_id),
+        }));
+      descriptors = db
+        .prepare(
+          `SELECT key FROM identity_descriptors WHERE layer = 'journey' AND key ${gone} ORDER BY key`,
+        )
+        .all()
+        .map((row) => String(row.key));
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+  const finding = (subject: string, detail: string, consequence: string): DriftFinding => ({
+    code: "orphaned_journey_reference",
+    severity: "attention",
+    subject,
+    detail,
+    recommendation: `no journey has this key, and one created under it would ${consequence}`,
+    repair_route: "manual review",
+  });
+  return [
+    ...bindings.map((binding) =>
+      finding(
+        "extension binding",
+        `${pyRepr(binding.capability)} is bound to journey ${pyRepr(binding.journey)}`,
+        "take this extension's context; remove the binding with " +
+          "`ext <extension> unbind <capability> --journey <key>`",
+      ),
+    ),
+    ...descriptors.map((key) =>
+      finding(
+        "routing descriptor",
+        `generated for journey ${pyRepr(key)}`,
+        "be routed by this descriptor until `descriptor generate` replaces it",
+      ),
+    ),
+  ];
+}
+
+/**
  * Port of `_fts_consistency_findings` (CR021). `memories_fts` is an
  * external-content FTS5 index kept in sync by triggers, so a row-count
  * comparison cannot detect desync -- the count always mirrors the content
@@ -420,6 +492,7 @@ export function diagnoseRuntime(
   findings.push(...frontDoorErrorFindings(report, options.now));
   findings.push(...ftsConsistencyFindings(report));
   findings.push(...identityKeyFindings(report));
+  findings.push(...orphanedJourneyReferenceFindings(report));
   findings.push(...deferredCloseTailFindings(report, options.now));
 
   if (report.mirror_home_error) {
