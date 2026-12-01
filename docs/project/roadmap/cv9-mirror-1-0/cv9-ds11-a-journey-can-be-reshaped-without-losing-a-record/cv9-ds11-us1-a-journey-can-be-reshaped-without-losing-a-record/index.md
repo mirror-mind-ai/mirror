@@ -2,7 +2,7 @@
 
 # CV9.DS11.US1 — A Journey Can Be Created, Moved, and Deleted From the CLI, and a Deletion Leaves Nothing Behind
 
-**Status:** 🟡 Planned
+**Status:** ✅ Done — 2026-12-01
 **Type:** User Story
 
 ---

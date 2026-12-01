@@ -241,6 +241,25 @@ Clone at `1b33650e` with this route uncommitted, Mirror 0.44.2, Node v26.13.1
 
 Not run by the Driver: `copy` and `two` against the production home.
 
-### The Navigator's validation
+### The Navigator's validation, 2026-12-01
 
-Pending.
+Accepted by the Navigator. Run at 19:24 CET from the clone at `04de3b3b`, Mirror 0.44.2,
+Node v26.13.1 (`/opt/homebrew/bin/node`), macOS.
+
+- **`setup` and `one`:** every check passed.
+- **`copy`:** the production home (`~/.mirror-minds/vinicius`), opened read-only, 97 MB,
+  39 journeys, 199 count lines.
+- **`two`:** every check passed.
+  - `kobana` created, and `kia`, `kadu`, `kobana-billing`, `kobana-mcp-servers`, and
+    `kobana-sales` moved under it.
+  - `kia-backend`, `kia-desktop`, and `kia-videos` still under `kia`, and every other
+    journey with the parent it had (40 journeys).
+  - All 199 count lines equal.
+  - The preview for `kobana-sales`, not confirmed: 23 conversations, 49 memories, and 31
+    tasks, as the copy holds; 24 sessions, 1 explorer story, 562 messages, 19
+    conversation summary embeddings, 208 provider calls, and 234 memory access log
+    entries; from the `session-export` extension, 1 row in `ext_session_export_folders`
+    and 13 in `ext_session_export_log`; and the default journey, which it is in that
+    home. It changed nothing.
+- **`untouched`:** the real configuration and both real homes' journey trees as `setup`
+  found them. **`clean`:** the scratch removed, the copy with it.

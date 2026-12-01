@@ -2,7 +2,7 @@
 
 # CV9.DS11 — A Journey Can Be Reshaped Without Losing a Record
 
-**Status:** 🟡 Planned
+**Status:** 🟢 In Progress — 2026-12-01: US1 done; US2, the rename, planned
 **Type:** Delivery Story
 
 ---
@@ -15,7 +15,7 @@ A Journey Can Be Reshaped Without Losing a Record
 
 | Code | Story | Type | Outcome | Status |
 |------|-------|------|---------|--------|
-| [CV9.DS11.US1](cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md) | A Journey Can Be Created, Moved, and Deleted From the CLI, and a Deletion Leaves Nothing Behind | User Story | A person creates, moves, and deletes a journey from the `mirror` CLI, sees everything a deletion will take before it takes it, and a deleted journey leaves nothing a later journey with the same slug could inherit. | 🟡 Planned |
+| [CV9.DS11.US1](cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md) | A Journey Can Be Created, Moved, and Deleted From the CLI, and a Deletion Leaves Nothing Behind | User Story | A person creates, moves, and deletes a journey from the `mirror` CLI, sees everything a deletion will take before it takes it, and a deleted journey leaves nothing a later journey with the same slug could inherit. | ✅ Done |
 | CV9.DS11.US2 | A Journey Can Be Renamed Without Losing a Record | User Story | A person renames a journey from the `mirror` CLI, and every record that names it follows. Carries CR063 and the rename half of CR202. | 🟡 Planned |
 
 ## Done Condition

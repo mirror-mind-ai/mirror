@@ -12,6 +12,33 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-01 — CV9.DS11.US1: A Journey Created, Moved, and Deleted From the CLI
+
+No release. `mirror journey create`, `move`, and `delete` run the calls Mirror Desktop runs,
+where each word used to fall through to the status read. A deletion is confirmed by its
+preview's digest, in two runs, and the `mm-journey` skill ends the turn at the preview. A
+refusal is one line and writes nothing.
+
+Reading the deletion for the CLI found that a deleted journey left its extension bindings
+([CR202](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md))
+and its routing descriptor behind, and that deleting the default journey took the default
+persona with it. Both deletion paths now take the bindings and the descriptor, and clear the
+default journey, the operating mode's journey, and an open session's mode. The inventory of
+where a journey is named is closed-world, held by a residue test, and `runtime diagnose`
+reports `orphaned_journey_reference` for what an earlier deletion left. Built test-first: the
+leak reproduced on both paths before the fix.
+
+Validated by the Navigator with the story's `route.sh`: on a scratch home, and on a copy of
+the production home, where the first half of the Kobana reorganization moved five journeys
+under `kobana` with every one of 199 record counts unchanged. Debt Review deferred five
+findings as CR222 to CR226. DS11 stays open: US2 is the rename, and it carries the rest of
+CR202.
+
+No schema change, no migration, no model or `prompts.ts` change. Story:
+[CV9.DS11.US1](../project/roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md).
+Decision:
+[A Journey is reshaped from the CLI through Mirror Desktop's calls](../project/decisions.md#a-journey-is-reshaped-from-the-cli-through-mirror-desktops-calls-and-a-deletion-leaves-nothing-a-later-journey-could-inherit).
+
 ### 2026-11-21 — v0.44.2: A Journey's Content, Read Whole
 
 Patch release on the Navigator's word, carrying one change from Mirror Desktop's CR263.
