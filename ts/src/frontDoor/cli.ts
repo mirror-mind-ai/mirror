@@ -113,6 +113,7 @@ import {
   runImportedConversationsRoute,
 } from "./importedConversationsRoute.ts";
 import { runInit } from "./initRoute.ts";
+import { type JourneyCallsAnswer, runJourneyDeleteRoute } from "./journeyCallsRoute.ts";
 import { applyJourneySetPath } from "./journeyWriteRoute.ts";
 import { openLiveWriteDatabase } from "./liveBackup.ts";
 import { findMirrorHomes, homesRoot } from "./mirrorHomes.ts";
@@ -396,8 +397,8 @@ function runConversationsRead(db: Database, args: readonly string[]): number {
 
 /**
  * Serve `journey` status reads (DS7.US1): `journey`, `journey <slug>`,
- * `journey status`, `journey status <slug>`. `journey set-path`/`update` never
- * reach here (their own write routes).
+ * `journey status`, `journey status <slug>`. `journey set-path`, `update`, and
+ * `delete` never reach here (their own routes).
  */
 function runJourneyStatusRead(db: Database, args: readonly string[]): number {
   const remaining = stripOptionWithValue(stripOptionWithValue(args, "--mirror-home"), "--db-path");
@@ -902,6 +903,30 @@ function isJourneyWrite(argv: readonly string[]): boolean {
 
 function isJourneyUpdateWrite(argv: readonly string[]): boolean {
   return argv[0] === "journey" && argv[1] === "update";
+}
+
+function isJourneyDelete(argv: readonly string[]): boolean {
+  return argv[0] === "journey" && argv[1] === "delete";
+}
+
+/**
+ * Print what a Journey call answered (`journeyCallsRoute.ts`). The route never
+ * runs inside `withLiveWriteDb`: the call opens its own connection.
+ */
+function writeJourneyCallsAnswer(answer: JourneyCallsAnswer): number {
+  process.stdout.write(answer.stdout);
+  process.stderr.write(answer.stderr);
+  return answer.exitCode;
+}
+
+/** `journey delete <slug> [--confirm DIGEST]` (CV9.DS11.US1). */
+function runJourneyDelete(argv: readonly string[]): number {
+  return writeJourneyCallsAnswer(
+    runJourneyDeleteRoute(argv.slice(2), {
+      resolveDbPath: resolveDbPathForCli,
+      ensureReady: (dbPath) => ensureDatabaseReadyForCli(dbPath, "journey"),
+    }),
+  );
 }
 
 function isMemorySearch(argv: readonly string[]): boolean {
@@ -1762,6 +1787,7 @@ async function dispatchTs(argv: readonly string[]): Promise<number | DispatchOut
   if (isLifecycleWriteFace(argv)) return runLifecycleWriteFace(argv);
   if (isJourneyWrite(argv)) return runJourneyWrite(argv);
   if (isJourneyUpdateWrite(argv)) return runJourneyUpdateWrite(argv);
+  if (isJourneyDelete(argv)) return runJourneyDelete(argv);
   if (isTasksSubcommandWrite(argv)) return runTasksWrite(argv);
   if (isWeekSaveWrite(argv)) return runWeekSaveWrite(argv);
   if (argv[0] === "week" && argv[1] === "plan") return runWeekPlanContentRoute(argv);

@@ -51,7 +51,7 @@ export const FRONT_DOOR_COMMANDS: ReadonlyArray<readonly [name: string, summary:
   ["backup", "Create a zipped backup of the memory database"],
   ["repair-encoding", "Repair reversible UTF-8 mojibake in user text"],
   ["journal", "Record a journal entry"],
-  ["journey", "Inspect or update a journey"],
+  ["journey", "Show a journey's status, update it, set its path, or delete it"],
   ["build", "Builder Mode and the Ariad lifecycle"],
   ["explore", "Explorer Mode"],
   ["soul", "Soul Mode"],

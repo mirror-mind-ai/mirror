@@ -249,6 +249,17 @@ test("routes `journey set-path`/`update`/status reads all to TS", () => {
   });
   assert.equal(routeMemoryCommand(["journey", "demo"]).engine, "ts");
   assert.equal(routeMemoryCommand(["journey"]).engine, "ts");
+  // CV9.DS11.US1: `delete` is a verb, answered before the status read; the
+  // word after `status` is still a slug.
+  assert.deepEqual(routeMemoryCommand(["journey", "delete", "demo"]), {
+    command: "journey",
+    engine: "ts",
+    reason: "CV9.DS11.US1 journey delete by previewed digest",
+  });
+  assert.equal(
+    routeMemoryCommand(["journey", "status", "delete"]).reason,
+    "DS7.US1 journey status read ported to TS",
+  );
   // `journeys` (plural) is the DS2 read route, still TS.
   assert.equal(routeMemoryCommand(["journeys"]).engine, "ts");
 });

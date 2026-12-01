@@ -1,0 +1,81 @@
+// One line for every refusal of a Journey call (CV9.DS11.US1).
+//
+// `mirror journey create`, `move`, and `delete` run the calls Mirror Desktop
+// runs (`#journey/journeyCalls.ts`, `#journey/journeyDeletion.ts`), and a call
+// refuses with a reason code meant for a host. This is the same refusal for a
+// person, or for an agent deciding its next move: it leads with what did not
+// happen, as every `Error:` line of the front door does, then gives the reason
+// and what to do. Nothing was written, whatever the reason.
+//
+// The table is keyed by the reason, so a reason added to the calls does not
+// compile until it has a line here.
+
+import type { JourneyCallRejectedError, JourneyCallRejection } from "#journey/journeyCalls.ts";
+import { PROGRAM } from "#util/program.ts";
+import { pyRepr } from "#util/pythonText.ts";
+import { shellWord } from "#util/shellWord.ts";
+import { isKebabSlug } from "#util/slug.ts";
+
+export interface JourneyRefusalContext {
+  /** What the command would have done to a journey. */
+  verb: "created" | "moved" | "deleted";
+  slug: string;
+  /** The journey it would have gone under, for `create` and `move`. */
+  parent?: string | null;
+}
+
+const LIST = `Run \`${PROGRAM} journeys\` to list this home's.`;
+
+/**
+ * The command that previews a deletion. A slug inside the grammar is a plain
+ * word. One from before the grammar can hold anything, a newline included, and
+ * a refusal must stay one line, so the command names the argument instead.
+ */
+function previewCommand(slug: string): string {
+  return isKebabSlug(slug)
+    ? `${PROGRAM} journey delete ${shellWord(slug)}`
+    : `${PROGRAM} journey delete <slug>`;
+}
+
+type Reason = (context: JourneyRefusalContext, populated: readonly string[]) => string;
+
+const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
+  invalid_request: () => "the command is missing something the call needs.",
+  invalid_or_duplicate_slug: ({ slug }) =>
+    `${pyRepr(slug)} is already a journey, or is not a slug a journey can take. ` +
+    "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.",
+  invalid_name: () => "a name has at least 1 character, and at most 160.",
+  invalid_description: () => "a description has at least 20 characters, and at most 4000.",
+  invalid_status: () => "a status is one of active, completed, paused, planned.",
+  invalid_path: () => "the path has to be an existing directory, and not a symbolic link.",
+  invalid_position: () => "the position is outside the journey's siblings.",
+  invalid_parent: ({ slug, parent }) =>
+    `${pyRepr(slug)} cannot go under ${pyRepr(parent ?? "")}. ` +
+    "A journey cannot be under itself or under one of its descendants.",
+  unknown_parent: ({ parent }) =>
+    `there is no journey ${pyRepr(parent ?? "")} to put it under. ${LIST}`,
+  unknown_journey: ({ slug }) => `there is no journey ${pyRepr(slug)}. ${LIST}`,
+  journey_changed: ({ slug }) =>
+    `${pyRepr(slug)} no longer matches that preview. ` +
+    `Run \`${previewCommand(slug)}\` again and use the command it prints.`,
+  journey_not_empty: ({ slug }, populated) =>
+    `${pyRepr(slug)} still has records (${populated.join(", ")}). ` +
+    `\`${previewCommand(slug)}\` shows them, and the command that deletes them with it.`,
+  journey_has_children: ({ slug }, populated) =>
+    `${pyRepr(slug)} has child journeys (${populated.map((child) => pyRepr(child)).join(", ")}). ` +
+    "Move or delete them first.",
+  extension_rows_held: (_context, populated) =>
+    `an extension still refers to its rows in ${populated.map((table) => pyRepr(table)).join(", ")}. ` +
+    "That extension has to release them first.",
+  backup_failed: () =>
+    "the backup of the database could not be taken or verified. " +
+    "Check the free space and the permissions of the home's backups folder.",
+};
+
+/** The refusal as one line, without its newline. */
+export function renderJourneyRefusal(
+  error: JourneyCallRejectedError,
+  context: JourneyRefusalContext,
+): string {
+  return `Error: no journey was ${context.verb}: ${REASONS[error.reason](context, error.populated)}`;
+}

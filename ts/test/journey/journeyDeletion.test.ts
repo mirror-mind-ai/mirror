@@ -34,6 +34,7 @@ import { updateExplorerStory } from "#explorer/story.ts";
 import { runBind } from "#extensions/bindings.ts";
 import { collectExtensionContext } from "#extensions/contextRuntime.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { everyRow } from "#helpers/everyRow.ts";
 import { regressTo016 } from "#helpers/legacyDb.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import { upsertDescriptor } from "#identity/descriptorGenerate.ts";
@@ -281,29 +282,10 @@ function keys(nodes: readonly JourneyTreeNode[] | undefined): string[] {
   return (nodes ?? []).flatMap((node) => [node.id, ...keys(node.children)]);
 }
 
-/** Every row of every table, so a refusal can be shown to write nothing. */
-function everything(dbPath: string): string {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  try {
-    const tables = db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memories_fts%' ORDER BY name",
-      )
-      .all()
-      .map((row) => String(row.name));
-    return JSON.stringify(
-      tables.map((table) => [table, db.prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all()]),
-      (_key, value) => (typeof value === "bigint" ? Number(value) : value),
-    );
-  } finally {
-    db.close();
-  }
-}
-
 test("the preview counts every record the deletion affects, by rule, and writes nothing", () => {
   const dbPath = home();
   seed(dbPath);
-  const before = everything(dbPath);
+  const before = everyRow(dbPath);
 
   const preview = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
 
@@ -352,7 +334,7 @@ test("the preview counts every record the deletion affects, by rule, and writes 
     session_modes: 0,
   });
   assert.match(preview.digest, /^[0-9a-f]{64}$/);
-  assert.equal(everything(dbPath), before);
+  assert.equal(everyRow(dbPath), before);
 });
 
 test("the preview names the child Journeys, which the deletion will refuse", () => {
@@ -537,14 +519,14 @@ test("a deletion asked for with a preview that no longer holds is refused, and w
     "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES ('t-late', 'doomed', 'x', ?, ?)",
   ).run(NOW, NOW);
   db.close();
-  const before = everything(dbPath);
+  const before = everyRow(dbPath);
 
   rejects(
     () => deleteJourneyWithRecords(dbPath, { journeyId: "doomed", expectedDigest: preview.digest }),
     "journey_changed",
   );
 
-  assert.equal(everything(dbPath), before);
+  assert.equal(everyRow(dbPath), before);
   assert.deepEqual(backups(dbPath), []);
 });
 
@@ -553,7 +535,7 @@ test("a Journey with child Journeys is refused, naming them, and nothing is writ
   add(dbPath, "parent");
   add(dbPath, "child", "parent");
   const preview = previewJourneyDeletion(dbPath, { journeyId: "parent" });
-  const before = everything(dbPath);
+  const before = everyRow(dbPath);
 
   rejects(
     () => deleteJourneyWithRecords(dbPath, { journeyId: "parent", expectedDigest: preview.digest }),
@@ -561,7 +543,7 @@ test("a Journey with child Journeys is refused, naming them, and nothing is writ
     ["child"],
   );
 
-  assert.equal(everything(dbPath), before);
+  assert.equal(everyRow(dbPath), before);
   assert.deepEqual(backups(dbPath), []);
 });
 
@@ -573,7 +555,7 @@ test("an extension row another row still holds refuses the whole deletion, namin
   db.exec("INSERT INTO ext_maestro_notes VALUES ('o-d')");
   db.close();
   const preview = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
-  const before = everything(dbPath);
+  const before = everyRow(dbPath);
 
   rejects(
     () => deleteJourneyWithRecords(dbPath, { journeyId: "doomed", expectedDigest: preview.digest }),
@@ -581,7 +563,7 @@ test("an extension row another row still holds refuses the whole deletion, namin
     ["ext_maestro_overlays"],
   );
 
-  assert.equal(everything(dbPath), before);
+  assert.equal(everyRow(dbPath), before);
   assert.deepEqual(backups(dbPath), []);
 });
 

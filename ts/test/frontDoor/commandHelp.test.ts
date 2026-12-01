@@ -209,7 +209,7 @@ const ROUTE_SOURCES: Readonly<Record<string, readonly string[]>> = {
   "detect-persona": [],
   welcome: ["frontDoor/runtimeRoute.ts"],
   mcp: [],
-  journey: ["frontDoor/cli.ts"],
+  journey: ["frontDoor/cli.ts", "frontDoor/journeyCallsRoute.ts"],
   conversations: ["frontDoor/cli.ts"],
   identity: ["frontDoor/cli.ts"],
   extensions: ["extensions/catalogCommands.ts", "frontDoor/extensionCatalogRoute.ts"],
@@ -305,6 +305,7 @@ describe("the front door: a help flag runs nothing", () => {
     // Destroys.
     ["tasks", "delete", taskId, "--help"],
     ["conversation-logger", "discard-current", "--help"],
+    ["journey", "delete", "mirror", "--confirm", "0".repeat(64), "--help"],
     // Writes.
     ["identity", "set", "persona", "probe", "--content", "x", "--help"],
     ["journey", "update", "mirror", "new text", "--help"],
