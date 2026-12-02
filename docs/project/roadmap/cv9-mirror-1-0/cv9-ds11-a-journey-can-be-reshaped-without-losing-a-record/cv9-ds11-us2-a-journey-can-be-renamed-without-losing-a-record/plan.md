@@ -574,6 +574,20 @@ slice, and the Navigator names them before it runs.
     6. CR224's test;
     7. the Navigator route, measured.
 
+## Decisions Taken During Implementation
+
+2026-12-01. The Navigator's. Where this section and a section above differ, this section
+governs.
+
+1. **Route 2 does not wait for the Navigator's renames** (amends the Validation Route,
+   amendment 7, and what was still open at approval). Nothing in the repository says
+   which renames the reorganization needs. By default, route 2 picks three journeys from
+   the copy by their shape: the one with the most records, one with child journeys, and
+   one with rows in an extension table. It renames each to a throwaway slug and back.
+   That proves the rename on real data on its own. If the Navigator names his renames
+   before the route runs, it runs those too. Otherwise they are first run at DS11's
+   validation, on the production home, each after its `--dry-run`.
+
 ## Approval Gate
 
 - active checkpoint: `after_plan`

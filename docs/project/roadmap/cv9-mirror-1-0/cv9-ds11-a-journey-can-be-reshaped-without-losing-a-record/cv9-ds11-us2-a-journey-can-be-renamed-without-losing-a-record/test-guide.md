@@ -216,18 +216,28 @@ GROUP BY journey, kind
 ORDER BY journey, kind;
 ```
 
-`two` runs each rename in `DS11_RENAME`, a list of `old:new` pairs. Its default is the
-renames the reorganization needs. The Navigator names them before the route is written.
+`two` rehearses renames on the copy, without depending on which renames the
+reorganization will need. By default it picks three journeys by their shape, a
+different journey for each where the copy has them:
+
+- the journey with the most records;
+- a journey with child journeys;
+- a journey with rows in an extension table.
+
+Each is renamed to a throwaway slug, `ds11-rehearsal-1` to `-3`, and back. A shape the
+copy lacks is a `note`. `DS11_RENAME` adds the Navigator's own renames, as `old:new`
+pairs such as `kobana-billing:billing`, when he names them before the route runs.
+Otherwise his renames are first run at DS11's validation, each after its `--dry-run`.
 
 | Step | What it runs | What it checks |
 |------|--------------|----------------|
 | 1 | the guard | The home is the copy. |
-| 2 | `journey rename <old> <new> --dry-run`, for each pair | Printed in full. No row changed. A pair that is refused is a `note` with its line, not a failure: the route reports what the real home would refuse. |
-| 3 | `journey rename <old> <new>`, for each pair not refused | Each is renamed. The route records how long each holds the write lock. |
+| 2 | `journey rename <old> <new> --dry-run`, for each rename | Printed in full. No row changed. A refused rehearsal is a failure. A refused rename of the Navigator's is a `note` with its line: the route reports what the real home would refuse. |
+| 3 | `journey rename <old> <new>`, for each rename not refused | Each is renamed. The route records how long each holds the write lock. |
 | 4 | the tree | Each renamed journey is where it was, under its new slug, with its children. Every other journey has the parent it had. |
 | 5 | the counts | Every count line is equal to the one `copy` recorded, with each old slug read as its new one. No line is left under an old slug. |
-| 6 | `journey rename <new> <old> --dry-run`, then `journey rename <new> <old>`, for each pair | Each dry run equals step 2's for its pair. After the renames back, the tree, every count line, and each table's hash equal `copy`'s baseline, the renamed journeys' and their children's `updated_at` excluded. |
-| 7 | the summary | The refused pairs with their lines, and each rename's lock time beside the 30 seconds every connection waits. |
+| 6 | `journey rename <new> <old> --dry-run`, then `journey rename <new> <old>`, for each rename | Each dry run equals step 2's for its rename. After the renames back, the tree, every count line, and each table's hash equal `copy`'s baseline, the renamed journeys' and their children's `updated_at` excluded. |
+| 7 | the summary | The journeys each shape picked, the refused renames with their lines, and each rename's lock time beside the 30 seconds every connection waits. |
 
 Read step 2's output yourself for an extension's rows and for what does not follow.
 
