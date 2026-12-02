@@ -28,9 +28,10 @@
   the rename that repairs the key and its records together
   ([CR063](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr063-keep-journey-slugs-consistent-across-tables-in-repair-encoding.md)).
 - Mirror Desktop can run the same rename through two calls.
-- A turn, a memory, or a task is filed under the journey a model names only when that
-  journey exists. Otherwise it gets the journey it would have had if the model had named
-  none.
+- A record is filed under a journey only when that journey exists. A journey that a
+  model names and that does not exist is treated as if the model had named none.
+  `mirror load --journey` and Mirror Desktop's conversation calls refuse a journey that
+  does not exist, as `build load` does.
 - A test holds the `mm-journey` skill's stop after a deletion's preview, in each copy of
   the skill
   ([CR224](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md)).
@@ -109,6 +110,12 @@ Given any refusal (an unknown journey, a new slug outside the grammar or in use,
   extension table that cannot take the new slug)
 Then the command prints one line saying what to do, exits 1, and writes nothing
 
+Given a journey was renamed, and a session that loaded it still holds the old slug
+When the session runs `mirror load --journey <old slug>`, or a host rebinds a
+  conversation to the old slug
+Then the command refuses in one line, naming the journey that was not found
+And the session's conversation stays filed under the renamed journey
+
 Given a model answers with a value that is no journey's slug
 When reception resolves a turn's journey
 Then the journey is resolved as if reception had named none
@@ -122,8 +129,8 @@ And no row is filed under the model's value
 The rename's decision for every place in US1's inventory, and the tests that hold it.
 Two calls, `previewJourneyRename` and `renameJourney`, and the CLI verb that runs them.
 CR063's change to `repair-encoding`. A measurement of what a session that still holds
-the old slug does. A model's journey, kept only when a journey has it. CR224's test. The
-docs and records these change. See [plan.md](plan.md), whose last section records what
+the old slug does. A journey kept only when it exists, whether a model or a command
+names it. CR224's test. The docs and records these change. See [plan.md](plan.md), whose last section records what
 changed at approval.
 
 ## Out Of Scope
@@ -131,8 +138,6 @@ changed at approval.
 - Merging two journeys, and filing records that name no journey under one that exists.
 - Changing a journey's name, description, or status from the CLI.
 - An alias from the old slug to the new one.
-- Making the writers that take a slug from a command or a host refuse one that names no
-  journey, unless the Navigator decides so at the measurement's stop.
 - Editing anything outside the database: the seed file, a project folder, an
   extension's files.
 - The Navigator's reorganization of his own home, which validates DS11, and DS11's

@@ -587,6 +587,37 @@ governs.
    That proves the rename on real data on its own. If the Navigator names his renames
    before the route runs, it runs those too. Otherwise they are first run at DS11's
    validation, on the production home, each after its `--dry-run`.
+2. **A writer files under a journey only when the journey exists** (the Navigator's
+   choice at the measurement's stop, option (a); amends amendments 8, 12, and 13, and
+   the Non-Goals).
+   - **Measured on 2026-12-02** with `route.sh stale`, on a scratch home, with the clone
+     at `9bb85595`, Mirror 0.44.2, and Node v26.13.1. It ran twice, with the same
+     result. With a slug that names no journey:
+     - `mirror load --journey`, in a session that had a conversation, moved that
+       conversation off its journey. It also made the slug the default journey, the
+       operating mode's journey, and the session's;
+     - `rebindConversationJourney` moved a conversation the same way;
+     - `build show` and `build adopt` refused, because the journey was not found.
+       `build set-cadence` refused because the journey had not adopted Ariad, and its
+       refusal told the agent to run `build adopt`.
+   - **Why it matters.** After a rename, such a write detaches a record from the
+     renamed journey. It also makes the rename back refuse, because the old slug is then
+     in use.
+   - **The change.** `mirror load --journey` refuses a slug that names no journey, as
+     `build load` does, in one line that writes nothing. So do `ensureConversation`,
+     `renameConversation`, and `rebindConversationJourney`, with a new reason,
+     `unknown_journey`, on `ConversationCallRejectedError`. So does any other writer
+     that takes a journey from a command, once a failing test shows it open.
+     `journal --journey` reads as open. `tasks`, `soul`, and `ext bind` are tested
+     first.
+   - **Where it goes.** The writers ask the function amendment 12 adds. The work joins
+     slice 1, with amendment 12, as one concern: a writer files only under a journey
+     that exists.
+   - **Mirror Desktop.** The note for the Desktop journey names the new refusal.
+     `DESKTOP_API_VERSION` stays 1, because a journey that does not exist was never a
+     valid input.
+   - **Not changed.** `set-cadence`'s refusal still points to `build adopt` for a slug
+     that names no journey. `adopt` refuses, so nothing is written.
 
 ## Approval Gate
 

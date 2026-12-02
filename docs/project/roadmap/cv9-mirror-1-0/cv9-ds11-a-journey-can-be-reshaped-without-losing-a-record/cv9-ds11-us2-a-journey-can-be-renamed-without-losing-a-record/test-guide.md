@@ -29,10 +29,17 @@ node --no-warnings ts/smoke/builder_lifecycle_smoke.ts
 
 What `npm test` must cover for this story:
 
-- **Journeys taken from a model's answer,** each test failing before the fix:
+- **A writer files only under a journey that exists,** each test failing before the
+  fix:
   - with a provider that answers a slug no journey has, reception resolves the turn as
     if it had named none;
   - extraction files the memory and the task under the conversation's journey;
+  - `mirror load --journey` with such a slug refuses in one line and exits 1. The
+    session's conversation, the default journey, and the modes are as they were;
+  - `ensureConversation`, `renameConversation`, and `rebindConversationJourney` refuse
+    it as `unknown_journey`, and write nothing;
+  - `journal --journey`, `tasks`, `soul`, and `ext bind`, one test each: each refuses
+    such a slug, and one that was open fails first;
   - a frozen golden that expected the old behavior is edited by hand, with its row in
     `ts/test/goldens/README.md`.
 - **The inventory:**
@@ -163,21 +170,24 @@ Each step prints the commands it runs and one `ok` or `FAIL` line per check, end
 and what the scratch holds. It writes nothing.
 
 `setup` makes the scratch, records the real homes' journey trees and the real
-configuration file as a baseline, creates and seeds the scratch home, and installs a
-probe extension with one context capability and one table with a `journey` column.
+configuration file as a baseline, and creates and seeds the scratch home. It creates
+`ds11-real`, a journey that stands for one just renamed, and opens two sessions in it,
+each with its conversation. Route 1's probe extension, with one context capability and
+one table with a `journey` column, is added with route 1, in the last slice.
 
 ### `stale`: a slug that names no journey
 
 The measurement the plan starts with (its amendment 8). Each line records what one
 writer does with `ds11-gone`, a slug no journey has: whether it refuses, and whether it
 leaves a row under the slug. It judges nothing. Its lines are `seen`, it ends with the
-list, and the Navigator decides from it at the plan's first stop.
+list, and the Navigator decides from it at the plan's first stop. Run after slice 1, it
+shows each writer refusing the slug and leaving nothing under it.
 
 | Step | What it runs | What it records |
 |------|--------------|-----------------|
-| 1 | `mirror load --journey ds11-gone` | A conversation filed under the slug, and the default journey. |
-| 2 | `build show --journey ds11-gone`, then `build set-cadence --journey ds11-gone --method ariad --profile stepwise` | A delivery cursor or a session row under the slug. |
-| 3 | `rebindConversationJourney` with `ds11-gone`, through the route's helper | The conversation's journey. |
+| 1 | `mirror load --journey ds11-gone`, in a session whose conversation is filed under `ds11-real` | Where that conversation is filed afterwards, the default journey, and the modes. |
+| 2 | `build show --journey ds11-gone`, `build set-cadence --journey ds11-gone --method ariad --profile stepwise`, then `build adopt --journey ds11-gone --method ariad`, which `set-cadence`'s refusal tells the agent to run | A delivery cursor, an adoption, or a session row under the slug. |
+| 3 | `rebindConversationJourney` with `ds11-gone`, through the route's helper, on the other session's conversation | Where that conversation is filed afterwards. |
 
 ### `one`: the scratch home
 
