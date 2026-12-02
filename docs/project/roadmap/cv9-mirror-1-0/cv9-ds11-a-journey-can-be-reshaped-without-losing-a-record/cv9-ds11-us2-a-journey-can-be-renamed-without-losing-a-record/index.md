@@ -23,15 +23,19 @@
 - The inventory US1 built holds the rename's decision for every place a journey is
   named, beside deletion's. A place added later does not compile without one.
 - The command says what a rename does not change: the old slug inside text, the seed
-  file, and anything outside the database.
+  file with the edit that keeps `mirror seed` from creating the old slug again, an
+  extension's own data, and the name. It ends with the slug every later command uses.
+  In an agent session, the `mm-journey` skill runs a rename only when the person gave
+  both slugs.
 - `repair-encoding` no longer rewrites a journey's slug cell by cell. It reports it, with
   the rename that repairs the key and its records together
   ([CR063](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr063-keep-journey-slugs-consistent-across-tables-in-repair-encoding.md)).
 - Mirror Desktop can run the same rename through two calls.
 - A record is filed under a journey only when that journey exists. A journey that a
   model names and that does not exist is treated as if the model had named none.
-  `mirror load --journey` and Mirror Desktop's conversation calls refuse a journey that
-  does not exist, as `build load` does.
+  `mirror load`, `mode activate`, `tasks add`, `journal`, and the soul harvest's save
+  refuse a journey that does not exist, as `build load` does, and so do Mirror
+  Desktop's conversation calls.
 - A test holds the `mm-journey` skill's stop after a deletion's preview, in each copy of
   the skill
   ([CR224](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md)).
@@ -130,8 +134,8 @@ The rename's decision for every place in US1's inventory, and the tests that hol
 Two calls, `previewJourneyRename` and `renameJourney`, and the CLI verb that runs them.
 CR063's change to `repair-encoding`. A measurement of what a session that still holds
 the old slug does. A journey kept only when it exists, whether a model or a command
-names it. CR224's test. The docs and records these change. See [plan.md](plan.md), whose last section records what
-changed at approval.
+names it. CR224's test. The docs and records these change. See [plan.md](plan.md), whose
+last two sections record what changed at approval and during implementation.
 
 ## Out Of Scope
 

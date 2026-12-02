@@ -78,6 +78,19 @@ plan. A rename moves the journey's bindings, its descriptor, and every other pla
 names it, in one transaction, and a journey created later under the old slug takes none
 of them. Driver `@viniciusteles`, Delivery `main`.
 
+**2026-12-02, the rename half, built** in CV9.DS11.US2, the third expected behavior.
+
+- **A rename moves the bindings with the journey,** from `mirror journey rename` and
+  from Mirror Desktop's `renameJourney`, in the transaction that moves its records. The
+  routing descriptor goes with them.
+- **The inventory holds both decisions.** Each place that names a journey carries the
+  deletion's decision and the rename's, so neither operation can see a place the other
+  forgets. A place added without a rename decision does not compile.
+- **What the core cannot follow is named.** An extension that keeps the slug in its own
+  files, or in a column other than `journey_id` or `journey`, still has the old slug. The
+  rename's output names each extension that had a binding or rows for the journey, and
+  the extension docs say which columns Mirror follows.
+
 ## Evidence
 
 Read from code, 2026-11-07, not reproduced:
@@ -101,7 +114,17 @@ Reproduced and fixed, 2026-12-01, in CV9.DS11.US1:
 - `ts/test/frontDoor/journeyDeleteCli.test.ts`: the CLI's preview lists the binding by
   extension and capability.
 
+Built, 2026-12-02, in CV9.DS11.US2:
+
+- `ts/test/journey/journeyRename.test.ts`: `CR202: a renamed Journey keeps its binding,
+  and a Journey created under its old slug takes none`. The probe's section reaches the
+  renamed journey's context, and not the context of a journey created again under the
+  old slug.
+- `ts/test/frontDoor/journeyRenameCli.test.ts`: the CLI's output lists the binding by
+  extension and capability, and names the extension as one whose own data may still
+  name the old slug.
+
 ## Outcome
 
-Open. The deletion half is built in CV9.DS11.US1 and awaits that story's validation. The
-rename half is CV9.DS11.US2's.
+Open. The deletion half was built and accepted in CV9.DS11.US1. The rename half is
+built in CV9.DS11.US2 and awaits that story's validation.

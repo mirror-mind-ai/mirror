@@ -776,6 +776,49 @@ governs.
    - **Three deliberate breaks** were each caught by the test made for them: keys
      matched by prefix, the slug cells written with the rest, and a slug that breaks
      a line printed whole.
+7. **Slice 5, the docs and records, as built** (2026-12-02; the Driver's calls,
+   confirmed with the slice's commit). Where this and a section above differ, this
+   governs.
+   - **REFERENCE.**
+     - The rename has a subsection, with output taken from a scratch home, not
+       written by hand. It covers what follows, what stays, what stops applying, what
+       is unchanged, the refusals, and amendment 10's guidance.
+     - It names the commands that refuse the old slug afterwards, which are slice 1's
+       writers, and says that a child journey keeps its own slug.
+     - The section is now "Creating, moving, renaming, and deleting a journey". Both
+       table rows that link to it follow the new anchor.
+     - CR104's paragraph says that a journey's slug can be renamed into the grammar.
+   - **The skills.**
+     - `mm-journey`'s two bodies gain a rename section before the deletion. In the
+       Claude body, Delete becomes section 6. Nothing referred to its number.
+     - `mm-help`'s two bodies gain a line. `mm-build`'s Journey Binding gains
+       amendment 9's sentence, in the Pi copy. `AGENTS.md`'s line names the rename.
+     - The generator rewrote the plugin's copies and `mm-build`'s Claude copy.
+   - **The extension docs.**
+     - `journey-bound-context.md` says that both links follow a rename.
+     - `migrations.md` gains a section on the columns Mirror follows. Until now, only
+       REFERENCE said it; no extension doc did.
+   - **Mirror Desktop** gets a note in `evidence/` and a paragraph in CV24.DS8's
+     "Later extension". The note also gives slice 1's `unknown_journey` in the
+     Conversation calls, and says that the deletion calls answer as before, field for
+     field.
+   - **The records.**
+     - CR202 and CR063 say what was built, and stay `planned` until validation.
+     - CR202's Outcome said US1 still awaited validation, though US1 has closed. It
+       now says that the deletion half was accepted.
+     - The decisions log gains an entry. It holds decisions 1 to 7, and as 8 and 9
+       the Navigator's option (a) and the one-line rule, with five items left for
+       Debt Review.
+   - **The fold (the Navigator's).** The rename's output now puts a comma before the
+     last item of a list. Two lists lacked it:
+     - the extensions' line, when it names three or more;
+     - the fixed line of words, which never had it.
+
+     `journeyRenameRender.test.ts` holds both.
+   - **Left for Debt Review.** `runtime diagnose` still advises recreating a journey
+     whose key is outside the grammar. The plan does not cover that advice, and a
+     frozen golden may pin its text.
+   - **Waiting for validation:** the worklog and the statuses.
 
 ## Approval Gate
 

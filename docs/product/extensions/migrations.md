@@ -110,6 +110,24 @@ DML in migrations (`INSERT`, `UPDATE`, `DELETE`) is allowed as long as it
 targets a prefix-owned table. Useful for seeding default rows (e.g. default
 categories).
 
+## A column that names a journey
+
+A table that files its rows under a journey names it in a column called exactly
+`journey_id` or `journey`, holding the journey's slug. Mirror follows that column,
+and no other:
+
+- **A deletion** of the journey deletes the rows that name it, and its preview
+  counts them by table first.
+- **A rename** gives those rows the new slug, in the same transaction as every
+  other place that names the journey. If the table refuses the change, through a
+  constraint or a trigger, the whole rename is refused, names the table, and
+  changes nothing.
+
+Mirror sees no other column, and none of the extension's files. A slug kept
+anywhere else still names the old journey after a rename, and after a deletion it
+names the next journey created under that slug. The rename's output names each
+extension that had a binding or rows for the journey, so the person knows to look.
+
 ## Transactions
 
 Each migration file runs inside a single transaction. If any statement

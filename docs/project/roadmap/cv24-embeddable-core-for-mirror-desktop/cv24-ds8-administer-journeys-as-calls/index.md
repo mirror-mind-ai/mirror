@@ -113,6 +113,14 @@ empty leaf's descriptor and bindings with it. No name was removed or changed mea
 [note for Mirror Desktop](../../cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/evidence/2026-12-01-note-for-mirror-desktop.md)
 says what a host may want to do.
 
+[CV9.DS11.US2](../../cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/index.md)
+adds `previewJourneyRename` and `renameJourney`: the change of a Journey's id that the
+Exclusions below leave out, done in one transaction with every place that names the
+Journey, so it needs no migration. The Conversation calls refuse a Journey that does not
+exist, as `unknown_journey`. No name was removed or changed meaning. The
+[note for Mirror Desktop](../../cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/evidence/2026-12-02-note-for-mirror-desktop.md)
+says what the calls answer and what a host may want to do.
+
 ## Exclusions
 
 - Changing a Journey's id (slug). It keys Conversations, memories, tasks and Builder records;

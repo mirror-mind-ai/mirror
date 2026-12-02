@@ -59,13 +59,45 @@ with its decision 7: report, not a coordinated rename inside `repair-encoding`.
 
 Driver `@viniciusteles`, Delivery `main`.
 
+**2026-12-02, the slug half, built** in CV9.DS11.US2.
+
+- **The scan lists a journey's slug apart.** After the repairable hits, one line per
+  slug: the slug and what it repairs to, the records it files by kind, and `mirror
+  journey rename '<slug>' <new-slug>`, with the home the scan was given. One more line
+  says why: repairing only the records would file them under a slug no journey has.
+- **`--apply` leaves those cells.** `Repairable mojibake hits` counts only what it
+  writes. When nothing else is left it prints `Applied repairs: 0`, because "No changes
+  needed" would be untrue.
+- **Keys compare whole.** A value that only begins with a journey's key is repaired as
+  before, and so is a cell whose repaired value is a journey's key, because that
+  re-attaches its record.
+- **The new slug is the person's.** A repaired slug keeps its accents, which a slug
+  cannot have, so the command leaves `<new-slug>` to fill in. The rename's own dry run
+  prints the old slug quoted, so its command pastes as well.
+
 ## Evidence
 
-_Pending._
+Built and tested, 2026-12-02, in CV9.DS11.US2:
+
+- `ts/test/goldens/repair-encoding.golden.json`: a new case, `journey_slug`, written by
+  hand: a mojibake slug on both sides of the join, beside a cell that repairs into a
+  journey's key and a value that only begins with one. Its row is in
+  `ts/test/goldens/README.md`. No existing case moved.
+- `ts/test/repair/encodingRepair.test.ts`: the golden case, the classification, a
+  database with no journeys, the printed command, and `--limit`.
+- `ts/test/frontDoor/repairEncodingJourneySlugCli.test.ts`: on a real home, the report
+  and `--apply` leave every record under its journey, and the rename the report prints
+  renames it, after which the scan says nothing about it. Before the change, the same
+  home's report listed the three cells as repairable.
+- On a copy of the development home: no hits, as the Problem says. With one journey
+  given a mojibake slug in its row and its three columns, the report named its rename,
+  `--apply` left its 11 records, and the rename it printed repaired them.
 
 ## Outcome
 
-_Pending._
+Open. The slug half is built in CV9.DS11.US2 and awaits that story's validation. The
+enumeration half, `memories.layer` and `tasks.status` scanned as free text, is not in
+the story. It becomes its own Change Request at the story's Debt Review.
 
 ## Provenance
 

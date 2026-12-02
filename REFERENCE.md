@@ -80,7 +80,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-identity` | `$mm-identity` | `/mm:identity` | Read and update identity directly in the database | `list [--layer L]`, `get <layer> <key>`, `set <layer> <key> [--content TEXT \| --file PATH]`, `edit <layer> <key>` |
 | `/mm-consult` | `$mm-consult` | `/mm:consult` | Asks other LLMs through OpenRouter with Mirror context | `<family> [tier] "prompt"`, `credits` |
 | `/mm-journeys` | `$mm-journeys` | `/mm:journeys` | Lists journeys with status | no arguments |
-| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations; creates, moves, and deletes a journey, stopping at a deletion's preview for your confirmation ([Creating, moving, and deleting a journey](#creating-moving-and-deleting-a-journey)) | `[journey]`, `update <journey> <content \| - \| --file PATH>`, `create <journey>`, `move <journey>`, `delete <journey>` |
+| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations; creates, moves, renames, and deletes a journey, stopping at a deletion's preview for your confirmation ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)) | `[journey]`, `update <journey> <content \| - \| --file PATH>`, `create <journey>`, `move <journey>`, `rename <journey> <new-slug>`, `delete <journey>` |
 | `/mm-memories` | `$mm-memories` | `/mm:memories` | Lists or searches memories by type, layer, and journey | `--type T`, `--layer L`, `--journey J`, `--search "Q"`, `--limit N` |
 | `/mm-tasks` | `$mm-tasks` | `/mm:tasks` | Manages tasks by journey | `list`, `add "title"`, `done <id>`, `doing <id>`, `block <id>`, `delete <id>`, `import`, `sync` |
 | `/mm-week` | `$mm-week` | `/mm:week` | Weekly planning | `view`, `plan "text"`, `save` |
@@ -102,7 +102,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-update` | `$mm-update` | `/mm:update` | Updates the local Mirror runtime through the safe updater | no arguments |
 | `/mm-help` | `$mm-help` | `/mm:help` | Lists available commands | no arguments |
 | `mirror runtime` | — | — | Inspects Mirror runtime status, version, drift, backups, release notes, release promotion readiness, plans updates, and executes safe updates | `status [--mirror-home PATH] [--channel stable|main]`, `version [--start PATH] [--channel stable|main]`, `diagnose [--mirror-home PATH]`, `backup [--mirror-home PATH]`, `backup --verify PATH`, `release-notes [latest|vX.Y.Z]`, `release-notes pending [--from vX.Y.Z] [--ref REF] [--no-fetch]`, `migrate [--mirror-home PATH]`, `update --dry-run [--mirror-home PATH] [--channel stable|main]`, `update --check [--channel stable|main]`, `update [--no-fetch] [--skip-migrations] [--mirror-home PATH] [--channel stable|main]`, `update --repair-updater [--no-fetch] [--mirror-home PATH] [--channel stable|main]`, `channel [stable|main]` |
-| `mirror journey` | — | — | Reads a journey, and creates, moves, re-points, updates, or deletes one ([Creating, moving, and deleting a journey](#creating-moving-and-deleting-a-journey)) | `[status] [<slug>]`, `create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR]`, `move <slug> (--parent SLUG \| --root)`, `set-path <slug> <path>`, `update <slug> (<content> \| - \| --file PATH)`, `delete <slug> [--confirm DIGEST]`; each `[--mirror-home PATH]` |
+| `mirror journey` | — | — | Reads a journey, and creates, moves, renames, re-points, updates, or deletes one ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)) | `[status] [<slug>]`, `create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR]`, `move <slug> (--parent SLUG \| --root)`, `rename <slug> <new-slug> [--dry-run]`, `set-path <slug> <path>`, `update <slug> (<content> \| - \| --file PATH)`, `delete <slug> [--confirm DIGEST]`; each `[--mirror-home PATH]` |
 | `mirror conversation-logger` | — | — | Runtime conversation logging and repair utilities | `discard-current [--interface pi] [--session-id ID]`, `repair-journeys [--limit N] [--apply]`, `session-start --fast --welcome --format json [--session-id ID]` (extension-internal, see below) |
 | `mirror extensions` | — | — | Lists, validates, installs, and removes a home's extensions; `install`, `uninstall`, and `sync` regenerate the home's extensions plugin, `mirror-ext-<user>`, and print the step each runtime on the `PATH` still needs ([each runtime](docs/product/specs/runtime-interface/index.md#how-an-installed-extension-reaches-each-runtime)) | `list`, `validate`, `install <id> [--extensions-root PATH] [--runtime NAME]`, `uninstall <id> [--runtime NAME]`, `sync --runtime NAME --target-root PATH`, `expose-claude --target-root PATH`, `clean-claude --target-root PATH`; each `[--mirror-home PATH]` |
 | `mirror ext` | — | — | Runs an installed extension's subcommands; alone with an id, lists them and the extension's installation settings; binds its Mirror Mode context providers | `list`, `<id> [--help]`, `<id> <subcommand> [args...]`, `<id> bind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> unbind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> bindings`, `<id> migrate` |
@@ -124,16 +124,17 @@ Error: no journey was created: 'My Trip' is not a journey slug. Use lowercase le
 
 Nothing is renamed for you: a key stored differently from how it was typed would
 miss the next command that uses it. A key created before this rule keeps working
-and is never rewritten. Every command Mirror prints for you to run quotes the key
+and is never rewritten. A journey's slug can be changed to one that follows the
+rule, with everything that names it ([Renaming a journey](#renaming-a-journey)). Every command Mirror prints for you to run quotes the key
 it carries, so such a key still arrives as one argument. An agent writing a
 command of its own may not quote it, so `mirror runtime diagnose` reports each
 such key as `identity_key_outside_grammar`
 ([CR104](docs/project/refinement/rs004-identity-resolution-fidelity/cr104-journey-slugs-are-not-validated-and-command-hints-print-them-raw.md)).
 
-### Creating, moving, and deleting a journey
+### Creating, moving, renaming, and deleting a journey
 
-`mirror journey create`, `move`, and `delete` run the calls Mirror Desktop runs, so
-the journey tree is the same from either.
+`mirror journey create`, `move`, `rename`, and `delete` run the calls Mirror Desktop
+runs, so the journey tree is the same from either.
 
 ```bash
 mirror journey create kobana --description "Parent journey for the Kobana products."
@@ -157,8 +158,92 @@ mirror journey move kia --root
   of its descendants, a description too short. A command missing an argument is a
   usage error, exit 2.
 
-`mirror journey status <slug>` reads a journey whose slug is `create`, `move`, or
-`delete`.
+`mirror journey status <slug>` reads a journey whose slug is `create`, `move`,
+`rename`, or `delete`.
+
+#### Renaming a journey
+
+A rename changes a journey's slug, and everything that names the journey by its
+slug follows, in one transaction. It runs in one step, because it deletes nothing
+and renaming back restores every reference. `--dry-run` shows the same list and
+changes nothing:
+
+```bash
+mirror journey rename billing kobana-billing --dry-run
+mirror journey rename billing kobana-billing
+```
+
+```text
+Renamed journey 'billing' to 'kobana-billing'.
+
+Followed:
+  3 conversations
+  3 memories
+  1 task
+  1 session
+  1 child journey: 'billing-api'
+  extension 'probe': the binding of capability 'context'
+  the default journey (the default persona stays)
+  the operating mode's journey
+  1 open session's mode
+
+Still naming 'billing':
+  the seed file /Users/ana/.mirror-minds/ana/identity/journeys/billing.yaml: change its journey_id to kobana-billing, or `mirror seed` creates 'billing' again
+  its document (2 mentions): edit it with mirror identity edit journey kobana-billing
+  messages, titles, summaries, themes, and logs, as they were written
+
+It may also be named by extension 'probe', in its own files or in a column other than journey and journey_id.
+Its name is still 'Billing'. Mirror Desktop changes a journey's name.
+1 open session loaded it, and follows it.
+Use 'kobana-billing' in every later command: 'billing' names no journey.
+```
+
+What a rename does:
+
+- **Follows:** the journey and its journey path; its child journeys' parent; its
+  conversations, memories, tasks, attachments, and sessions; its Builder and
+  Explorer records; its routing descriptor and extension bindings; the default
+  journey, the operating mode's journey, and every session's mode, open or closed;
+  and an extension's rows that name it in a column called `journey_id` or `journey`.
+  A child journey keeps its own slug.
+- **Stays as written:** text that mentions the slug, such as messages, titles,
+  summaries, themes, and logs, and the record of earlier journey changes. The
+  journey's own document is text too: the output counts its mentions of the old
+  slug and gives the command that edits it.
+- **Stops applying:** a pending Plan preauthorization. It stays as written, and the
+  Plan needs your approval again.
+- **Unchanged:** the journey's name, which Mirror Desktop changes, and everything
+  outside the database. A seed file in the home's `identity/journeys/` that names the
+  old slug would make `mirror seed` create it again: the output names the file and
+  the edit. An extension may keep the slug in its own files or in another column:
+  the output names each extension that had a binding or rows for the journey.
+- **Refused,** with one `Error:` line, exit 1, and nothing written: a journey that
+  is not there; a new slug outside the [grammar](#journey-slugs-and-persona-ids); a
+  new slug that is a journey; and a new slug that anything that would follow already
+  holds, a closed session's mode included. A rename never merges two journeys, so
+  the refusal says what holds the slug:
+
+  ```text
+  Error: no journey was renamed: 'orphan-slug' is already in use, though no journey has it: held by 1 conversation and 3 tasks. Choose another slug.
+  ```
+
+- **The same slug** says so, exits 0, and changes nothing.
+
+After a rename the old slug names no journey. A command that would file something
+under it refuses in one line and writes nothing: `mirror load`, `mode activate`,
+`tasks add`, `journal`, and the soul harvest's save, given `--journey billing`, as
+Builder's commands already did. A journey a model names in its answer is used
+only when a journey has that slug.
+
+```text
+Error: journey 'billing' not found.
+```
+
+Before renaming several journeys, take `mirror backup`, and close the sessions and
+Mirror Desktop windows that loaded them: each still holds the old slug. Rename, then
+run `mirror runtime diagnose`. The undo is renaming back. It works only while
+nothing has been filed under the old slug, because a record there holds it and the
+rename back is refused.
 
 #### Deleting a journey
 

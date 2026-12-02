@@ -11,6 +11,81 @@ resolved.
 
 ## Completed Decisions
 
+### A Journey is renamed with every place that names it, and a slug that names no Journey is refused
+
+**Date:** 2026-12-01, with decisions 8 and 9 taken during implementation on 2026-12-01 and 2026-12-02
+**Reference:** [CV9.DS11.US2](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/index.md), its [plan](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/plan.md), and its [plan review](roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/evidence/2026-12-01-plan-review.md)
+**Participants:** Vinícius Teles (Navigator); a persona panel (database-architect, engineer, quality-assurance, devops-engineer, ai-engineer, security-engineer, product-designer); the engineer as Driver
+
+A Journey's slug is a natural key, copied with no foreign key into a dozen tables, JSON
+columns, and session ids. Changing it was left out of Mirror Desktop's Journey calls as
+a migration (CV24.DS8), and from the CLI it could only be done by hand-written SQL. The
+Navigator's reorganization of his Journeys needs it: a slug should change with the
+Journey's place in the tree. Reading for the rename showed that `repair-encoding`
+repaired a Journey's slug cell by cell, which detaches records from their Journey
+(CR063), and that a command given a slug no Journey has filed records under it anyway.
+After a rename, that is what a session still holding the old slug would do.
+
+**Decided:**
+
+1. **A rename changes the slug only.** `mirror journey rename <slug> <new-slug>` takes
+   no name. The output says the name is unchanged and that Mirror Desktop changes it.
+2. **One run, with `--dry-run`.** A rename deletes nothing, and renaming back restores
+   every reference, so it has no digest and no second run. `--dry-run` shows the same
+   list and changes nothing.
+3. **A rename never merges.** A new slug is refused when a Journey has it, or when any
+   place that would follow already holds it, a closed session's mode included. The
+   refusal says what holds it, in words and with counts. Places kept as words never
+   block, and nothing is matched by value.
+4. **Every reference follows, and words stay.** The inventory US1 built for deletion
+   holds the rename's decision beside deletion's, for every place, in a module both
+   operations read. A place without a rename decision does not compile. Records,
+   child Journeys' parent, sessions and every session's mode, Builder and Explorer
+   records, the descriptor, the bindings, and extension rows in a `journey_id` or
+   `journey` column follow. Text keeps the old slug, and so does
+   `journey_mutation_receipts`. A pending Plan preauthorization stays as written and
+   stops applying. The rename counts every place again before it commits, and rolls
+   back on any difference.
+5. **Nothing outside the database changes.** The seed file that would create the old
+   slug again is the person's, and a file cannot change in the database's transaction.
+   The output names the file and the exact edit. It also names each extension that had
+   a binding or rows for the Journey, whose own data the core cannot follow.
+6. **Mirror Desktop gets the calls.** `previewJourneyRename` and `renameJourney` are
+   exported, and the CLI verb runs them. No name was removed or changed meaning, so
+   `DESKTOP_API_VERSION` stays 1.
+7. **`repair-encoding` reports a Journey's slug instead of repairing it** (CR063). A
+   journey cell whose value is a Journey's key is listed apart, with the rename that
+   changes the key and its records together, and `--apply` leaves it. A cell whose
+   repaired value is a Journey's key is still repaired, because that re-attaches its
+   record. A repaired slug keeps its accents, so the person chooses the new slug.
+8. **A slug that names no Journey is refused where a record would be filed under it**
+   (the Navigator's choice, after the measurement the plan required). `mirror load`, `mode activate`,
+   `tasks add`, `journal`, and the soul harvest's save refuse it in one line before
+   anything is written, and Mirror Desktop's Conversation calls refuse it as
+   `unknown_journey`. A Journey a model names is used only when a Journey has it:
+   reception resolves as if it had named none, extraction files under the
+   Conversation's Journey, and the week plan under none. The check for `mirror load`
+   is in the CLI route, because the doorman loads with a session's own Journey and
+   must not fail on a session filed before this.
+9. **A printed slug is quoted whole, and named only when it would break the line.**
+   Mirror prints a slug from before the grammar through `shellWord`, in
+   `repair-encoding`'s report and in the rename's dry run, so the command it prints
+   pastes. It prints `<slug>` instead only when the slug holds a line boundary.
+   `journey delete`'s refusal keeps US1's stricter rule.
+
+**Left open, for the story's Debt Review:**
+
+- CR063's enumeration half: `repair-encoding` scans `memories.layer` and
+  `tasks.status`, which are enumerations, as free text.
+- `build set-cadence` refuses a slug that names no Journey with a hint toward `build
+  adopt`, which cannot help.
+- `memories.persona` is taken from a model's answer without checking that a persona
+  has it, as a Journey was before decision 8.
+- `runtime diagnose` tells a person to recreate a Journey whose key is outside the
+  grammar. A rename now does that without losing a record.
+- The rename counts a document's mentions of the old slug as whole words. A slug that
+  is also a word, as `mirror` is, is counted wherever the word appears.
+
 ### A Journey is reshaped from the CLI through Mirror Desktop's calls, and a deletion leaves nothing a later Journey could inherit
 
 **Date:** 2026-11-30, with decisions 6 and 7 taken during implementation on 2026-12-01

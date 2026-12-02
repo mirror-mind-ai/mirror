@@ -69,6 +69,15 @@ fix, is reported by `mirror runtime diagnose` as `orphaned_journey_reference`;
 `mirror ext <extension_id> unbind <capability_id> --journey <journey_id>`
 removes it.
 
+Both links follow a rename. `mirror journey rename` and Mirror Desktop's rename
+move the journey's bindings to the new slug, in the same transaction as its
+records, and its project path stays on its identity row. A journey created later
+under the old slug starts with no binding. Mirror follows an extension's own rows
+only in a column named `journey_id` or `journey`
+([Migrations](migrations.md#a-column-that-names-a-journey)); a slug kept anywhere
+else still names the old journey, and the rename's output names the extension so
+the person knows to look.
+
 ## Complete runtime flow
 
 Example user turn:

@@ -81,7 +81,8 @@ Builder Mode surface should orient the user around:
 Every `build` command after `build load` carries `--journey <slug>`. The slug
 is the journey this session's `build load` activated, and its `■ BUILDER MODE
 ACTIVE` surface names it. For a journey the Navigator names explicitly, pass
-that slug instead.
+that slug instead. After `mirror journey rename`, the new slug replaces this
+session's slug: the old one names no journey.
 
 The runtime never guesses the journey. Without `--journey`, a command binds
 only to a session in Builder Mode named with `--session-id` or

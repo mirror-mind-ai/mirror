@@ -155,7 +155,7 @@ Rules: `◇` plus persona name on its own line; voice stays first person and uni
 
 **Journeys and tasks:**
 - `mm-journeys` — compact journey list — `.pi/skills/mm-journeys/SKILL.md`
-- `mm-journey` — detailed journey status; create, move, or delete a journey — `.pi/skills/mm-journey/SKILL.md`
+- `mm-journey` — detailed journey status; create, move, rename, or delete a journey — `.pi/skills/mm-journey/SKILL.md`
 - `mm-tasks` — task management by journey — `.pi/skills/mm-tasks/SKILL.md`
 - `mm-week` — weekly planning — `.pi/skills/mm-week/SKILL.md`
 

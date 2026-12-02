@@ -29,6 +29,7 @@ Show the user the available commands, starting with this line:
 | `/mm-journey [slug]` | Shows detailed status for one or all journeys |
 | `/mm-journey create <slug>` | Creates a journey, at the root or under another |
 | `/mm-journey move <slug>` | Moves a journey under another, or to the root |
+| `/mm-journey rename <slug> <new-slug>` | Changes a journey's slug; its records and everything that names it follow |
 | `/mm-journey delete <slug>` | Shows what deleting a journey will change, then deletes it on your confirmation |
 
 ## Memories & Journal

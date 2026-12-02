@@ -1,6 +1,6 @@
 ---
 name: "mm-journey"
-description: Shows a journey's status, updates its journey path, and creates, moves, or deletes a journey
+description: Shows a journey's status, updates its journey path, and creates, moves, renames, or deletes a journey
 user-invocable: true
 ---
 
@@ -41,6 +41,29 @@ mirror journey move <slug> --root
 - Present the output, including the next step `create` prints.
 - A refusal is one `Error:` line that says what to do, and nothing was written.
   Relay it. Do not retry with a value the user did not give.
+
+## Rename a journey
+
+```bash
+mirror journey rename <slug> <new-slug>
+# what it would change, changing nothing:
+mirror journey rename <slug> <new-slug> --dry-run
+```
+
+- Run a rename only when the user gave both slugs. Never choose the new slug
+  yourself, and never retry a refused rename with another one.
+- The rename runs in one step: it deletes nothing, and renaming back restores
+  every reference. Use `--dry-run` when the user asks what a rename would change.
+- Present the whole output: what followed, what still names the old slug, the
+  extensions whose own data may still name it, and the name, which does not
+  change.
+- From then on, use the new slug in every command: the old one names no
+  journey. If this session loaded the journey, the new slug is its journey now.
+- The output names a seed file that would create the old slug again, with the
+  edit that stops it. The file is the user's: change it only when they ask.
+- A refusal is one `Error:` line that says what to do, and nothing was written.
+  Relay it. A slug that is in use is refused, naming what holds it: the user
+  decides what to do about that.
 
 ## Delete a journey
 

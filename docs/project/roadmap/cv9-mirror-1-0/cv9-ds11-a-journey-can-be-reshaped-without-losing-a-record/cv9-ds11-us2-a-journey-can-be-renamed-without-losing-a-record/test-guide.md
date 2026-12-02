@@ -124,6 +124,9 @@ What `npm test` must cover for this story:
     with no journey, said in words;
   - the words for what holds a slug: a child counted once, the default journey, an
     extension table's rows, a list of three (`journeyRefusalRender.test.ts`);
+  - the output's lists, as prose writes them: two extensions joined by "and", three
+    with a comma before the last, and the line of words that stay
+    (`journeyRenameRender.test.ts`);
   - every printed command quotes its values, and the command the dry run prints
     renames when pasted;
   - a slug from before the grammar is printed whole in that command, which renames

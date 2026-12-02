@@ -99,7 +99,7 @@ function stillNaming(preview: JourneyRenamePreview, notes: RenameNotes, done: bo
             : "a pending Plan preauthorization, which would no longer apply: the Plan would need your approval again",
         ]
       : []),
-    "messages, titles, summaries, themes and logs, as they were written",
+    "messages, titles, summaries, themes, and logs, as they were written",
   ];
 }
 
@@ -114,7 +114,9 @@ function outsideReach(preview: JourneyRenamePreview): string[] {
   if (owners.length === 0) return [];
   const named = owners.map((owner) => pyRepr(owner));
   const list =
-    named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+    named.length <= 2
+      ? named.join(" and ")
+      : `${named.slice(0, -1).join(", ")}, and ${named.at(-1)}`;
   return [
     `It may also be named by ${owners.length === 1 ? "extension" : "extensions"} ${list}, ` +
       `in ${owners.length === 1 ? "its" : "their"} own files or in a column other than journey and journey_id.`,
