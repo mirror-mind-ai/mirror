@@ -160,3 +160,4 @@ evidence stays honest as both cores move.
 - [CR224 · No test holds the `mm-journey` skill's stop after a deletion's preview](cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md)
 - [CR225 · `mirror init` creates a home that `runtime diagnose` reports as `loose_permissions`](cr225-mirror-init-creates-a-home-that-runtime-diagnose-reports-as-loose.md)
 - [CR226 · A deleted journey's memories stay cited, and distilled, in pending consolidations](cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md)
+- [CR227 · Full copies of the database land wherever `backups/` leads, a deleted journey's included, and nothing says it may be a synced folder](cr227-full-copies-of-the-database-land-wherever-backups-leads.md)
