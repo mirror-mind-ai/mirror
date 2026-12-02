@@ -172,3 +172,20 @@ test("a named persona is not routed; a load without a query takes the Journey's 
   assert.equal(routedNone.persona, "engineer", "the router said none: the Journey's default");
   db.close();
 });
+
+// CV9.DS11.US2: after a rename, the old slug lives on in words reception reads, and
+// a model can name a journey no one has. Such a journey is not used.
+test("a journey reception names that no journey has is not used", async () => {
+  const db = fixture();
+  const provider = new ReplayLlmProvider({
+    kind: "llm",
+    responses: { reception: '{"personas":[],"journey":"no-such-journey"}' },
+  });
+  const result = await resolveMirrorDefaults(db, {
+    query: "debug",
+    receptionEnabled: true,
+    llmProvider: provider,
+  });
+  assert.equal(result.journey, "sticky-journey", "resolved as if reception had named none");
+  db.close();
+});

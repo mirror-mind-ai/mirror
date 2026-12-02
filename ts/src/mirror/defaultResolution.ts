@@ -1,5 +1,6 @@
 import type { Database } from "#db/database.ts";
 import { descriptorsByLayer } from "#descriptor/descriptorRead.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import type { OnProviderCallOutcome } from "#observability/callOutcome.ts";
 import { type EmbeddingProvider, generateEmbeddingSafely } from "#providers/embedding.ts";
 import type { LlmProvider, LlmResponse } from "#providers/llm.ts";
@@ -79,7 +80,12 @@ export async function resolveMirrorDefaults(
     // Reception still names personas, and its prompt still offers them: the
     // prompt is digest-pinned, and changing it is its own decision. Its pick
     // no longer decides the turn (CR203): the router does, below.
-    if (reception.journey && journey === null) journey = reception.journey;
+    // A journey reception names is used only when a journey has it (CV9.DS11.US2):
+    // a model can name a journey no one has, and after a rename the old slug lives
+    // on in the words reception reads.
+    if (reception.journey && journey === null && journeyExists(db, reception.journey)) {
+      journey = reception.journey;
+    }
     touchesIdentity = reception.touchesIdentity;
     touchesShadow = reception.touchesShadow;
   }

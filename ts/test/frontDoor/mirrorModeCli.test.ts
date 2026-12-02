@@ -620,3 +620,65 @@ test("mirror doorman --forget marks the named session so its next ordinary turn 
     ws.cleanup();
   }
 });
+
+// CV9.DS11.US2: a command files under a journey only when the journey exists, as
+// `build load` does. After a rename, a session still holding the old slug would
+// otherwise move its conversation off the renamed journey and make the old slug
+// the default journey -- measured with the story's `route.sh stale`.
+
+/** Every row a load or a mode activation could write, to compare before and after. */
+function sessionsAndConversations(dbPath: string): string {
+  const db = openDatabaseReadOnly(dbPath);
+  try {
+    return JSON.stringify([
+      db.prepare("SELECT * FROM runtime_sessions ORDER BY session_id").all(),
+      db.prepare("SELECT * FROM conversations ORDER BY id").all(),
+    ]);
+  } finally {
+    db.close();
+  }
+}
+
+test("mirror load refuses a journey that does not exist, and writes nothing", () => {
+  const ws = mirrorDbCopy();
+  try {
+    const before = sessionsAndConversations(ws.dbPath);
+    const load = spawnFrontDoor([
+      "mirror",
+      "load",
+      "--journey",
+      "no-such-journey",
+      "--session-id",
+      "cli-session",
+      "--db-path",
+      ws.dbPath,
+    ]);
+    assert.equal(load.status, 1, load.stderr);
+    assert.match(load.stderr, /^Error: journey 'no-such-journey' not found\.$/m);
+    assert.equal(load.stdout, "");
+    assert.equal(sessionsAndConversations(ws.dbPath), before);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test("mode activate refuses a journey that does not exist, and writes nothing", () => {
+  const ws = mirrorDbCopy();
+  try {
+    const before = sessionsAndConversations(ws.dbPath);
+    const activate = spawnFrontDoor([
+      "mode",
+      "activate",
+      "Builder Mode",
+      "--journey",
+      "no-such-journey",
+      "--db-path",
+      ws.dbPath,
+    ]);
+    assert.equal(activate.status, 1, activate.stderr);
+    assert.match(activate.stderr, /^Error: journey 'no-such-journey' not found\.$/m);
+    assert.equal(sessionsAndConversations(ws.dbPath), before);
+  } finally {
+    ws.cleanup();
+  }
+});

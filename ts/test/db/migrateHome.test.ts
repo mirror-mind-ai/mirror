@@ -83,6 +83,12 @@ test("a home at 016 migrates to current, and the other calls then accept it", ()
   assert.equal(receipt.after.state, "current");
   assert.equal(inspectMigrationState(dbPath).state, "current");
   assert.ok(Array.isArray(readJourneyTree(dbPath).roots));
+  // A conversation is filed under a journey only when the journey exists (CV9.DS11.US2).
+  const db = openDatabaseForBootstrap(dbPath);
+  db.prepare(
+    "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('journey-one', 'journey', 'journey-one', '# Journey One', 't', 't')",
+  ).run();
+  db.close();
   assert.ok(
     ensureConversation(dbPath, {
       sessionId: "s",

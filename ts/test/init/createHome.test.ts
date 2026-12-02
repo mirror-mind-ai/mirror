@@ -13,7 +13,7 @@ import { test } from "node:test";
 
 import { ensureConversation } from "#conversation/hostCalls.ts";
 import { readJourneyTree } from "#conversation/hostReads.ts";
-import { openDatabaseReadOnly } from "#db/database.ts";
+import { openDatabaseForBootstrap, openDatabaseReadOnly } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
 import { tempDir } from "#helpers/tempDir.ts";
@@ -88,6 +88,13 @@ test("a created home is complete, current, and usable by the other calls", () =>
   }
   assert.equal(inspectMigrationState(created.dbPath).state, "current");
   assert.ok(readJourneyTree(created.dbPath).roots.length >= 0);
+  // A conversation is filed under a journey only when the journey exists
+  // (CV9.DS11.US2). A plain connection takes no snapshot.
+  const db = openDatabaseForBootstrap(created.dbPath);
+  db.prepare(
+    "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('j', 'journey', 'j', '# J', 't', 't')",
+  ).run();
+  db.close();
   assert.ok(
     ensureConversation(created.dbPath, {
       sessionId: "s-1",

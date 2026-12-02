@@ -38,8 +38,12 @@ What `npm test` must cover for this story:
     session's conversation, the default journey, and the modes are as they were;
   - `ensureConversation`, `renameConversation`, and `rebindConversationJourney` refuse
     it as `unknown_journey`, and write nothing;
-  - `journal --journey`, `tasks`, `soul`, and `ext bind`, one test each: each refuses
-    such a slug, and one that was open fails first;
+  - `mode activate --journey`, `tasks add --journey`, `journal --journey`, and
+    `soul harvest save --journey`, one test each: each refuses such a slug in one line
+    and writes nothing, and journal and the harvest ask no provider. `ext bind` is held
+    by its existing test;
+  - the week plan keeps a model's journey only when a journey has it, and otherwise
+    gives the item none;
   - a frozen golden that expected the old behavior is edited by hand, with its row in
     `ts/test/goldens/README.md`.
 - **The inventory:**

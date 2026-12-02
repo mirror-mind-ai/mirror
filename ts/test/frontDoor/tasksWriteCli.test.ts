@@ -17,6 +17,10 @@ function taskDbCopy(): { tmpDir: string; dbPath: string; cleanup: () => void } {
   createIdentityTable(db);
   seedKnownMigrations(db);
   createTasksTable(db);
+  // A task is filed under a journey only when the journey exists (CV9.DS11.US2).
+  db.prepare(
+    "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('j', 'journey', 'cv22', '# CV22', 't', 't')",
+  ).run();
   db.close();
   return { tmpDir, dbPath, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -175,6 +179,27 @@ test("front door redaction: the front-door log never contains the task title", (
     const logContent = readFileSync(join(ws.tmpDir, "front-door.log"), "utf8");
     assert.doesNotMatch(logContent, new RegExp(secretTitle));
     assert.match(logContent, /\btasks\t/);
+  } finally {
+    ws.cleanup();
+  }
+});
+
+// CV9.DS11.US2: a task is filed under a journey only when the journey exists.
+test("front door `tasks add` refuses a journey that does not exist, and adds nothing", () => {
+  const ws = taskDbCopy();
+  try {
+    const result = spawnFrontDoor([
+      "tasks",
+      "add",
+      "Write the plan",
+      "--journey",
+      "no-such-journey",
+      "--db-path",
+      ws.dbPath,
+    ]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /^Error: journey 'no-such-journey' not found\.$/m);
+    assert.deepEqual(idsInDb(ws.dbPath), []);
   } finally {
     ws.cleanup();
   }

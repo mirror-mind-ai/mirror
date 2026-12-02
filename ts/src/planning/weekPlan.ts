@@ -22,6 +22,7 @@
  */
 
 import type { Database, WritableDatabase } from "#db/database.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import {
   buildWeekPlanPrompt,
   type WeekPlanClock,
@@ -159,7 +160,9 @@ export function runWeekPlan(
       due_date: item.due_date,
       scheduled_at: item.scheduled_at,
       time_hint: item.time_hint,
-      journey: item.journey,
+      // A journey the model names is kept only when a journey has it. A week plan
+      // has no journey of its own to fall back to (CV9.DS11.US2).
+      journey: item.journey !== null && journeyExists(db, item.journey) ? item.journey : null,
       context: item.context,
     };
     pending.push(payload);

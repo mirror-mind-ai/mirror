@@ -15,6 +15,7 @@ import {
   naiveSummary,
   type OnLlmCall,
 } from "#extraction/conversation.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import { createMemoryRow } from "#memory/memoryWrite.ts";
 import { chatLedgerHook, embeddingLedgerHook } from "#observability/ledgerHooks.ts";
 import { resolveExtractionModel } from "#providers/config.ts";
@@ -96,6 +97,11 @@ export async function runConversationExtraction(
       { onLlmCall: ledger?.("curation") },
     );
   }
+  const conversationJourney = conv.journey;
+  extractedMemories = extractedMemories.map((memory) => {
+    const journey = journeyToFile(db, memory.journey, conversationJourney);
+    return journey === memory.journey ? memory : { ...memory, journey };
+  });
 
   const taskIds = await persistExtractedTasks(db, options.llm, messages, {
     journey: conv.journey,
@@ -179,6 +185,22 @@ export async function runConversationExtraction(
   return { memoryIds, taskIds, extracted: memoryIds.length };
 }
 
+/**
+ * The journey a memory or a task the model extracted is filed under: the one the
+ * model named when a journey has it, else the conversation's, as when the model
+ * names none (CV9.DS11.US2). After a rename, the old slug lives on in the words
+ * the model reads, and nothing should be filed under it again.
+ */
+function journeyToFile(
+  db: WritableDatabase,
+  named: string | null,
+  conversationJourney: string,
+): string {
+  return named !== null && (named === conversationJourney || journeyExists(db, named))
+    ? named
+    : conversationJourney;
+}
+
 export async function persistExtractedTasks(
   db: WritableDatabase,
   llm: LlmProvider,
@@ -199,9 +221,10 @@ export async function persistExtractedTasks(
     });
     const inserted: string[] = [];
     for (const task of tasks) {
+      const journey = journeyToFile(db, task.journey, options.journey);
       const existing = db
         .prepare("SELECT id FROM tasks WHERE title LIKE ? AND journey = ? ORDER BY created_at DESC")
-        .all(`%${task.title}%`, task.journey ?? options.journey);
+        .all(`%${task.title}%`, journey);
       if (existing.length > 0) continue;
       const taskId = options.id();
       const now = options.now();
@@ -211,7 +234,7 @@ export async function persistExtractedTasks(
           `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         taskId,
-        task.journey,
+        journey,
         task.title,
         "todo",
         task.due_date,

@@ -159,3 +159,42 @@ test("a non-list response yields no items", () => {
   assert.deepEqual(parseExtractedWeekItems({ not: "a list" }), []);
   assert.deepEqual(parseExtractedWeekItems(null), []);
 });
+
+// CV9.DS11.US2: a journey the model names is kept only when a journey has it. A
+// week plan has no journey of its own to fall back to, so the item gets none.
+test("a journey the model names is kept only when a journey has it", () => {
+  const { dbPath, pendingPath, cleanup } = scratch();
+  try {
+    const db = openDatabaseCopyForWrite(dbPath);
+    createIdentityTable(db);
+    createTasksTable(db);
+    db.prepare(
+      "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('j', 'journey', 'known-journey', '# Known', 't', 't')",
+    ).run();
+    runWeekPlan(db, "Plan the week.", {
+      complete: () =>
+        JSON.stringify([
+          { title: "For a journey that exists", due_date: "2026-09-10", journey: "known-journey" },
+          { title: "For a journey no one has", due_date: "2026-09-11", journey: "no-such-journey" },
+        ]),
+      parseJson: parseJsonResponse,
+      clock: { today: "2026-09-09", weekday: "Wednesday" },
+      pendingPath,
+      print: () => {},
+    });
+    db.close();
+    const pending = JSON.parse(readFileSync(pendingPath, "utf8")) as {
+      title: string;
+      journey: string | null;
+    }[];
+    assert.deepEqual(
+      pending.map(({ title, journey }) => ({ title, journey })),
+      [
+        { title: "For a journey that exists", journey: "known-journey" },
+        { title: "For a journey no one has", journey: null },
+      ],
+    );
+  } finally {
+    cleanup();
+  }
+});

@@ -618,6 +618,38 @@ governs.
      valid input.
    - **Not changed.** `set-cadence`'s refusal still points to `build adopt` for a slug
      that names no journey. `adopt` refuses, so nothing is written.
+3. **Slice 1, as built** (2026-12-02; the Driver's calls, confirmed with the slice's
+   commit). Where this and decision 2 differ, this governs.
+   - **Changed, each with a test that failed first:**
+     - a journey a model names. Reception resolves as if it had named none. Extraction
+       files a memory or a task under the conversation's journey. The **week plan**,
+       a third writer of this kind found while building, gives the item no journey,
+       since a plan has none of its own;
+     - a journey a command names: `mirror load --journey`, `mode activate --journey`,
+       `tasks add --journey`, `journal --journey`, and `soul harvest save --journey`.
+       Each refuses in one line, exits 1, and writes nothing. Journal and the harvest
+       refuse before a provider is asked;
+     - a journey a host names. `ensureConversation` and `rebindConversationJourney`
+       refuse it as `unknown_journey`. `renameConversation` was already safe, because it
+       renames only a conversation filed under the journey it names. It now gives that
+       reason first.
+   - **Already refusing, unchanged:** `build load`, `build show`, `build adopt`,
+     `explore load`, `soul <slug>`, `ext bind` (held by its existing test),
+     `journey set-path`, `journey update`, and `tasks import` and `sync`.
+   - **The check for `mirror load` lives in the CLI route, not in `runMirrorLoad`.** The
+     doorman loads through `runMirrorLoad` with the session's own journey. A session
+     already filed under a slug that names no journey, as one in the development home
+     is, would otherwise make the hook fail.
+   - **One function and one line.** `journeyExists` (`#identity/identityRead.ts`) answers
+     for every writer. `renderJourneyNotFound` (`render/journeyRefusal.ts`) prints the
+     line the existing commands print, with the slug through `pyRepr`. Those commands
+     keep their own copy of the line.
+   - **Fixtures.** Five fixtures, behind thirteen existing tests, filed records under
+     journeys they never created, and now create them: the host calls', `tasks add`'s,
+     extraction's `manual`, `createHome`'s, and `migrateHome`'s. No frozen golden
+     changed.
+   - **Measured again.** `route.sh stale`, run after the slice, shows every writer
+     refusing `ds11-gone`, and both sessions' conversations still under `ds11-real`.
 
 ## Approval Gate
 

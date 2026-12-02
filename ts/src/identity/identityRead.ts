@@ -67,3 +67,16 @@ export function identityRowExists(db: Database, layer: string, key: string): boo
     undefined
   );
 }
+
+/**
+ * Whether a journey has this slug: its own `journey` row, by exact key. A
+ * `journey_path` row alone is no journey, and `Mirror` is not `mirror`.
+ *
+ * A writer files a record under a journey only when this answers true
+ * (CV9.DS11.US2). After a rename the old slug names no journey, and a command, a
+ * host, or a model that still names it would detach the record from the renamed
+ * journey.
+ */
+export function journeyExists(db: Database, slug: string): boolean {
+  return identityRowExists(db, "journey", slug);
+}

@@ -71,6 +71,9 @@ test("runConversationExtraction persists replayed memories, tasks, summary, embe
       metadata: '{"kept":true}',
     });
     insertIdentity(db, "You are talking to Alisson today.");
+    // The model names `manual` for one memory: a journey the model names is kept
+    // when a journey has it (CV9.DS11.US2).
+    insertJourney(db, "manual");
     insertMessage(db, "c1", "user", "We decided to port extraction.", 1);
     insertMessage(db, "c1", "assistant", "I will keep it replay-safe.", 2);
     insertMessage(db, "c1", "user", "Also remember the validation task.", 3);
@@ -811,3 +814,78 @@ test("userNameFromIdentity accepts the template's phrasing and the ported ones (
   assert.equal(userNameFromIdentity("# About\n\nNo marker phrase here."), "User");
   assert.equal(userNameFromIdentity(null), "User");
 });
+
+// CV9.DS11.US2: a journey the model names is kept only when a journey has it.
+// Otherwise the memory or the task is filed under the conversation's journey, as
+// when the model names none. After a rename, the old slug lives on in the words
+// the model reads, and nothing should be filed under it again.
+test("a journey the model names is kept only when a journey has it", async () => {
+  const { db, path } = await makeDb("model-journey.db");
+  try {
+    insertConversation(db, { id: "c1", journey: "cv22" });
+    insertJourney(db, "other-journey");
+    insertMessage(db, "c1", "user", "We decided to port extraction.", 1);
+    insertMessage(db, "c1", "assistant", "I will keep it replay-safe.", 2);
+    insertMessage(db, "c1", "user", "Also remember the validation task.", 3);
+    insertMessage(db, "c1", "assistant", "Done.", 4);
+
+    await runConversationExtraction(db, "c1", {
+      llm: new ReplayLlmProvider({
+        kind: "llm",
+        responses: {
+          extraction: JSON.stringify([
+            {
+              title: "Named a journey no one has",
+              content: "x",
+              memory_type: "insight",
+              journey: "no-such-journey",
+            },
+            {
+              title: "Named a journey that exists",
+              content: "y",
+              memory_type: "insight",
+              journey: "other-journey",
+            },
+          ]),
+          task_extraction: JSON.stringify([
+            { title: "A task for a journey no one has", journey: "no-such-journey" },
+          ]),
+          summary: "Synthetic summary.",
+        },
+      }),
+      embeddings: new ReplayEmbeddingProvider({
+        kind: "embedding",
+        response: { embedding: VALID_EMBEDDING },
+      }),
+      now: fixedNow,
+      id: idSequence(["t1", "m1", "m2"]),
+    });
+
+    assert.deepEqual(
+      db
+        .prepare("SELECT title, journey FROM memories ORDER BY id")
+        .all()
+        .map((row) => ({ title: row.title, journey: row.journey })),
+      [
+        { title: "Named a journey no one has", journey: "cv22" },
+        { title: "Named a journey that exists", journey: "other-journey" },
+      ],
+    );
+    assert.deepEqual(
+      db
+        .prepare("SELECT title, journey FROM tasks ORDER BY id")
+        .all()
+        .map((row) => ({ title: row.title, journey: row.journey })),
+      [{ title: "A task for a journey no one has", journey: "cv22" }],
+    );
+  } finally {
+    db.close();
+    await rm(path, { force: true });
+  }
+});
+
+function insertJourney(db: WritableDatabase, slug: string): void {
+  db.prepare(
+    "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES (?, 'journey', ?, ?, ?, ?)",
+  ).run(`journey-${slug}`, slug, `# ${slug}`, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+}

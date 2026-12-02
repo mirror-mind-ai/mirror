@@ -7,6 +7,7 @@ import { openDatabaseCopyForWrite, type WritableDatabase } from "#db/database.ts
 import { createIdentityTable } from "#helpers/identitySchema.ts";
 import {
   getIdentityContent,
+  journeyExists,
   listAllIdentity,
   listIdentityByLayer,
 } from "#identity/identityRead.ts";
@@ -75,6 +76,21 @@ test("getIdentityContent returns content for an existing row and null when absen
     assert.equal(getIdentityContent(db, "self", "missing"), null);
   } finally {
     db.close();
+    cleanup();
+  }
+});
+
+// CV9.DS11.US2: a writer files a record under a journey only when this answers true.
+test("journeyExists answers for a journey's own row, by exact key", () => {
+  const { db, cleanup } = tempDb();
+  try {
+    seedRow(db, "journey", "mirror", "# Mirror");
+    seedRow(db, "journey_path", "path-only", "# A path with no journey");
+    assert.equal(journeyExists(db, "mirror"), true);
+    assert.equal(journeyExists(db, "Mirror"), false, "a key is matched exactly");
+    assert.equal(journeyExists(db, "path-only"), false, "a journey_path row alone is no journey");
+    assert.equal(journeyExists(db, "no-such-journey"), false);
+  } finally {
     cleanup();
   }
 });

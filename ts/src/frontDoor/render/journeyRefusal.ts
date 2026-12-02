@@ -92,3 +92,12 @@ export function renderJourneyRefusal(
 ): string {
   return `Error: no journey was ${context.verb}: ${REASONS[error.reason](context, error.populated)}`;
 }
+
+/**
+ * The one line a command prints when the journey it names does not exist, worded
+ * as `build load`, `explore load`, and `journey set-path` word it, without its
+ * newline. Nothing was written (CV9.DS11.US2).
+ */
+export function renderJourneyNotFound(slug: string): string {
+  return `Error: journey ${pyRepr(slug)} not found.`;
+}

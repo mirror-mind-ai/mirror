@@ -45,7 +45,7 @@ import { ensureDatabaseReady } from "#db/readyOnOpen.ts";
 import { assertSchemaState, SchemaStateError } from "#db/schemaState.ts";
 import { allDescriptors, descriptorsByLayer } from "#descriptor/descriptorRead.ts";
 import { newIdentityKeyProblem } from "#identity/identityKey.ts";
-import { identityRowExists, listIdentityByLayer } from "#identity/identityRead.ts";
+import { identityRowExists, journeyExists, listIdentityByLayer } from "#identity/identityRead.ts";
 import { listJourneysForListCommand } from "#identity/journeyListing.ts";
 import { listPersonas } from "#identity/personaListing.ts";
 import { setIdentity } from "#identity/setIdentity.ts";
@@ -153,6 +153,7 @@ import {
   renderIdentityList,
 } from "./render/identity.ts";
 import { PersonaNotFoundError, renderInspectPersona } from "./render/inspectPersona.ts";
+import { renderJourneyNotFound } from "./render/journeyRefusal.ts";
 import { renderJourneyStatus, resolveJourneyStatusSlug } from "./render/journeyStatus.ts";
 import { renderJourneys } from "./render/journeys.ts";
 import { renderListJourneys, renderListPersonas } from "./render/list.ts";
@@ -1162,6 +1163,11 @@ function runTasksAddWrite(argv: readonly string[]): number {
     return 2;
   }
   return withLiveWriteDb(argv, (db) => {
+    // A task is filed under a journey only when the journey exists (CV9.DS11.US2).
+    if (journey && !journeyExists(db, journey)) {
+      console.error(renderJourneyNotFound(journey));
+      return 1;
+    }
     const task = applyTasksAdd(db, { title, journey, due, stage }, newId(), nowIso());
     process.stdout.write(renderTasksAdd(task));
     return 0;

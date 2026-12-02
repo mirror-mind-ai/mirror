@@ -13,7 +13,7 @@
 // caller's data.
 
 import type { Database, WritableDatabase } from "#db/database.ts";
-import { getIdentityContent } from "#identity/identityRead.ts";
+import { getIdentityContent, journeyExists } from "#identity/identityRead.ts";
 import { persistStickyDefaults } from "#mirror/orchestration.ts";
 import { environmentSessionId, resolveRuntimeSessionId } from "#mirror/runtimeSession.ts";
 import { activateOperatingMode } from "#mode/operatingMode.ts";
@@ -59,6 +59,7 @@ import { renderSoulModeTransition } from "#soul/transition.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
 import { pyStrip } from "#util/pythonText.ts";
 import { optionValue, stripOptionWithValue } from "./args.ts";
+import { renderJourneyNotFound } from "./render/journeyRefusal.ts";
 
 /** Python's argparse subcommands, by name. Order is irrelevant; membership is not. */
 export const SOUL_SUBCOMMANDS = [
@@ -398,6 +399,13 @@ async function runHarvest(
   if (action === "save") {
     const state = getHarvestedFruit(db, resolved);
     if (!state.fruit) return fail("No harvested fruit.");
+    // The entry is filed under a journey only when the journey exists, and the
+    // refusal comes before the embedding is paid for (CV9.DS11.US2).
+    const journey = option("--journey");
+    if (journey && !journeyExists(db, journey)) {
+      process.stderr.write(`${renderJourneyNotFound(journey)}\n`);
+      return 1;
+    }
     // Compose, then embed, then persist. The fruit is cleared inside the
     // persist step, so a failing embedding leaves it harvested for a retry
     // rather than losing it to a provider outage -- Python's ordering.
@@ -408,7 +416,7 @@ async function runHarvest(
     const result = persistHarvestSave(
       db,
       plan,
-      { sessionId: resolved, journey: option("--journey") },
+      { sessionId: resolved, journey },
       { newId: deps.newId, nowIso: deps.nowIso(), embedding },
     );
     process.stdout.write(`Harvest saved to journal. ${result.memoryId}\n`);

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Database, WritableDatabase } from "#db/database.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import {
   type DoormanDecision,
   decideDoorman,
@@ -34,6 +35,7 @@ import { resolveFamilyProviders } from "#providers/familyProviders.ts";
 import { MIRROR_QUERY_TRANSPORT, mirrorQueryTransportFor } from "#providers/transport.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
 import { hasOption, looksLikeAnOption, optionValue, stripOptionWithValue } from "./args.ts";
+import { renderJourneyNotFound } from "./render/journeyRefusal.ts";
 
 /**
  * A type alias rather than an interface, for the same reason `RouteEnvironment`
@@ -253,6 +255,14 @@ export async function runMirrorWriteRoute(
     console.error("Response recorded.");
     return 0;
   }
+  // A journey named on the command must exist, as `build load` requires. After a
+  // rename, a session still holding the old slug would move its conversation off
+  // the renamed journey (CV9.DS11.US2). Asked before anything is written.
+  const journey = optionValue(args, "--journey");
+  if (journey && !journeyExists(db, journey)) {
+    console.error(renderJourneyNotFound(journey));
+    return 1;
+  }
   const query = optionValue(args, "--query");
   const receptionEnabled = env.MEMORY_RECEPTION !== "0";
   // Built from the same spec `routing.ts` decided with, and only for a query
@@ -266,7 +276,7 @@ export async function runMirrorWriteRoute(
     mirrorHome,
     user: basename(mirrorHome),
     persona: optionValue(args, "--persona"),
-    journey: optionValue(args, "--journey"),
+    journey,
     query,
     org: hasOption(args, "--org"),
     contextOnly: hasOption(args, "--context-only"),
@@ -303,11 +313,13 @@ export function runModeWriteRoute(db: WritableDatabase, argv: readonly string[])
       console.error("mode activate requires a mode");
       return 2;
     }
-    const state = activateOperatingMode(
-      db,
-      { mode, journey: optionValue(rawArgs, "--journey"), sessionId },
-      nowIso(),
-    );
+    // A mode's journey must exist, as a load's must (CV9.DS11.US2).
+    const journey = optionValue(rawArgs, "--journey");
+    if (journey && !journeyExists(db, journey)) {
+      console.error(renderJourneyNotFound(journey));
+      return 1;
+    }
+    const state = activateOperatingMode(db, { mode, journey, sessionId }, nowIso());
     process.stdout.write(renderModeActivation(state));
     return 0;
   }

@@ -21,6 +21,7 @@ import {
 import type { Database, WritableDatabase } from "#db/database.ts";
 import { parseJsonResponse } from "#extraction/json.ts";
 import { resolveDescriptorTargets, runDescriptorGenerate } from "#identity/descriptorGenerate.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import {
   addJournal,
   interpretJournalClassification,
@@ -44,6 +45,7 @@ import type { LlmProvider } from "#providers/llm.ts";
 import { memoryEmbedText } from "#soul/harvest.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
 import { pyStrip } from "#util/pythonText.ts";
+import { renderJourneyNotFound } from "./render/journeyRefusal.ts";
 
 /** Python `journal`: positional words joined by a single space, plus `--journey`. */
 export function parseJournalArgs(args: readonly string[]): {
@@ -74,6 +76,12 @@ export async function runJournalRoute(
   const { content, journey } = parseJournalArgs(args);
   if (!content.trim()) {
     console.error("Error: journal entry text cannot be empty");
+    return 1;
+  }
+  // An entry is filed under a journey only when the journey exists, and the
+  // refusal comes before the model is asked (CV9.DS11.US2).
+  if (journey && !journeyExists(db, journey)) {
+    console.error(renderJourneyNotFound(journey));
     return 1;
   }
 

@@ -40,6 +40,7 @@ import {
   type MigrationReport,
   type MigrationState,
 } from "#db/migrationReport.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import { HOST_JOURNEY_AUTHORITY, upsertRuntimeSession } from "#mirror/runtimeSession.ts";
 import { newId, nowIso, pythonJsonDumps } from "#util/pyGenerators.ts";
 
@@ -58,7 +59,9 @@ export class DatabaseNotCurrentError extends Error {
 export type ConversationCallRejection =
   | "invalid_request"
   | "conversation_unavailable"
-  | "invalid_title";
+  | "invalid_title"
+  // CV9.DS11.US2: the journey the call names does not exist.
+  | "unknown_journey";
 
 /** A call's own refusal, named as Mirror Desktop's catalog script named it. */
 export class ConversationCallRejectedError extends Error {
@@ -86,6 +89,15 @@ function text(value: unknown): string {
     throw new ConversationCallRejectedError("invalid_request");
   }
   return value;
+}
+
+/**
+ * A host files a conversation under a journey only when the journey exists
+ * (CV9.DS11.US2). A window that still shows a renamed journey's old slug would
+ * otherwise move the conversation off the renamed journey.
+ */
+function requireJourney(db: WritableDatabase, journeyId: string): void {
+  if (!journeyExists(db, journeyId)) throw new ConversationCallRejectedError("unknown_journey");
 }
 
 /** The Conversation row by EXACT id: a host names one, never a prefix. */
@@ -116,6 +128,7 @@ export function ensureConversation(
   const title = text(request?.title);
   const surface = text(request?.interface);
   return withConversationWrites(dbPath, (db) => {
+    requireJourney(db, journeyId);
     const conversationId = getOrCreateSessionConversation(
       db,
       sessionId,
@@ -192,6 +205,7 @@ export function renameConversation(
     throw new ConversationCallRejectedError("invalid_title");
   }
   return withConversationWrites(dbPath, (db) => {
+    requireJourney(db, journeyId);
     const conversation = exactConversation(db, request?.conversationId);
     if (conversation.journey !== journeyId)
       throw new ConversationCallRejectedError("conversation_unavailable");
@@ -212,6 +226,7 @@ export function rebindConversationJourney(
 } {
   const journeyId = text(request?.journeyId);
   return withConversationWrites(dbPath, (db) => {
+    requireJourney(db, journeyId);
     const conversation = exactConversation(db, request?.conversationId);
     const previousJourneyId =
       typeof conversation.journey === "string" ? conversation.journey : null;

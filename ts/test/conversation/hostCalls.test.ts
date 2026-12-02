@@ -43,6 +43,18 @@ function home(prefix = "mirror-host-calls-"): string {
     "journey-one",
     "kept summary",
   );
+  // A conversation is filed under a journey only when the journey exists (CV9.DS11.US2).
+  for (const journey of ["journey-one", "journey-two", "j"]) {
+    db.prepare(
+      "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES (?, 'journey', ?, ?, ?, ?)",
+    ).run(
+      `journey-${journey}`,
+      journey,
+      `# ${journey}`,
+      "2026-10-28T00:00:00Z",
+      "2026-10-28T00:00:00Z",
+    );
+  }
   db.close();
   return dbPath;
 }
@@ -399,4 +411,54 @@ test("the calls use the path they are given, never MIRROR_HOME", () => {
   }
   assert.equal(createHash("sha256").update(readFileSync(canary)).digest("hex"), canaryHash);
   assert.equal(conversation(target)?.journey, "journey-two");
+});
+
+// CV9.DS11.US2: a host files a conversation under a journey only when the journey
+// exists. A Mirror Desktop window that still shows a renamed journey's old slug
+// would otherwise move a conversation off the renamed journey.
+
+/** Every row a conversation call could write. */
+function conversationState(dbPath: string): string {
+  const db = openDatabaseReadOnly(dbPath);
+  try {
+    return JSON.stringify([
+      db.prepare("SELECT * FROM conversations ORDER BY id").all(),
+      db.prepare("SELECT * FROM runtime_sessions ORDER BY session_id").all(),
+    ]);
+  } finally {
+    db.close();
+  }
+}
+
+test("each conversation call refuses a journey that does not exist, and writes nothing", () => {
+  const dbPath = home();
+  const before = conversationState(dbPath);
+  const refused = (call: () => unknown) =>
+    assert.throws(
+      call,
+      (error) =>
+        error instanceof ConversationCallRejectedError && error.reason === "unknown_journey",
+    );
+  refused(() =>
+    ensureConversation(dbPath, {
+      sessionId: "desktop-session",
+      journeyId: "no-such-journey",
+      title: "A title",
+      interface: "desktop",
+    }),
+  );
+  refused(() =>
+    renameConversation(dbPath, {
+      conversationId: CONVERSATION,
+      journeyId: "no-such-journey",
+      title: "Renamed",
+    }),
+  );
+  refused(() =>
+    rebindConversationJourney(dbPath, {
+      conversationId: CONVERSATION,
+      journeyId: "no-such-journey",
+    }),
+  );
+  assert.equal(conversationState(dbPath), before);
 });
