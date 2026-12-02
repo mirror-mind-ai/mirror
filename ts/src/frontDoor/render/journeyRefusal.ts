@@ -18,8 +18,10 @@ import { isKebabSlug } from "#util/slug.ts";
 
 export interface JourneyRefusalContext {
   /** What the command would have done to a journey. */
-  verb: "created" | "moved" | "deleted";
+  verb: "created" | "moved" | "deleted" | "renamed";
   slug: string;
+  /** For `rename`: the slug it would have taken. */
+  newSlug?: string;
   /** The journey it would have gone under, for `create` and `move`. */
   parent?: string | null;
   /**
@@ -83,6 +85,14 @@ const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
   backup_failed: () =>
     "the backup of the database could not be taken or verified. " +
     "Check the free space and the permissions of the home's backups folder.",
+  journey_slug_in_use: ({ newSlug }, populated) =>
+    `${pyRepr(newSlug ?? "")} is already in use (${populated.join(", ")}). Choose another slug.`,
+  extension_rows_refused: (_context, populated) =>
+    `the extension that owns ${populated.map((table) => pyRepr(table)).join(", ")} refused the change to its rows. ` +
+    "That extension has to allow it first.",
+  rename_incomplete: (_context, populated) =>
+    `the rename did not add up at ${populated.join(", ")}, so nothing was changed. ` +
+    "This is a defect in Mirror: report it.",
 };
 
 /** The refusal as one line, without its newline. */

@@ -24,17 +24,21 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { setDeliveryCursor } from "#builder/deliveryCursor.ts";
-import { setAdoptedMethod } from "#builder/methodAdoption.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { readJourneyTree } from "#conversation/hostReads.ts";
 import type { WritableDatabase } from "#db/database.ts";
 import { SCHEMA_INVENTORY_SNAPSHOT } from "#db/schemaInventorySnapshot.ts";
-import { updateExplorerStory } from "#explorer/story.ts";
 import { runBind } from "#extensions/bindings.ts";
-import { collectExtensionContext } from "#extensions/contextRuntime.ts";
-import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { everyRow } from "#helpers/everyRow.ts";
+import {
+  extensionSections,
+  installProbe,
+  inventoryColumns,
+  namedIn,
+  RESIDUE,
+  seedResidue,
+  write,
+} from "#helpers/journeyResidue.ts";
 import { regressTo016 } from "#helpers/legacyDb.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import { upsertDescriptor } from "#identity/descriptorGenerate.ts";
@@ -47,11 +51,10 @@ import {
 } from "#journey/journeyCalls.ts";
 import {
   deleteJourneyWithRecords,
-  JOURNEY_DELETION_INVENTORY,
-  type JourneyPlaceDeletion,
   previewJourneyDeletion,
   verifiedJourneyDeletionBackup,
 } from "#journey/journeyDeletion.ts";
+import { JOURNEY_INVENTORY, type JourneyPlaceDeletion } from "#journey/journeyInventory.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 import { persistStickyDefaults } from "#mirror/orchestration.ts";
 import {
@@ -614,7 +617,7 @@ test("a database that is not current is refused by both calls", () => {
  */
 test("every table of the schema has a decision about the Journeys it names", () => {
   const schema = Object.keys(SCHEMA_INVENTORY_SNAPSHOT.tables).sort();
-  const decided = Object.keys(JOURNEY_DELETION_INVENTORY.tables).sort();
+  const decided = Object.keys(JOURNEY_INVENTORY.tables).sort();
   assert.deepEqual(
     schema.filter((table) => !decided.includes(table)),
     [],
@@ -633,17 +636,42 @@ const KIND_AND_KEY = [
   ["target_kind", "target_id"],
 ] as const;
 
+/** Each table's columns in a freshly created database: the schema as TypeScript makes it. */
+function liveColumns(): Map<string, string[]> {
+  const db = new DatabaseSync(home(), { readOnly: true });
+  try {
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all()
+      .map((row) => String(row.name));
+    return new Map(
+      tables.map((table) => [
+        table,
+        db
+          .prepare(`PRAGMA table_info("${table}")`)
+          .all()
+          .map((row) => String(row.name)),
+      ]),
+    );
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * The second check: each decision is still true of its table's columns. A
  * column whose name says Journey, or a kind and key pair, that its table's
  * entry does not list fails; so does a listed column the table no longer has.
+ *
+ * The columns are read from a freshly created database, not from the frozen
+ * Python snapshot: a column TypeScript added, such as `identity.parent_journey`,
+ * is in `schemaTsDivergence.ts` and not in the snapshot (CV9.DS11.US2).
  */
 test("each decision is true of its table's columns", () => {
   const problems: string[] = [];
-  for (const [table, decision] of Object.entries(JOURNEY_DELETION_INVENTORY.tables)) {
-    const columns = (SCHEMA_INVENTORY_SNAPSHOT.tables[table]?.columns ?? []).map(
-      (column) => column.name,
-    );
+  const live = liveColumns();
+  for (const [table, decision] of Object.entries(JOURNEY_INVENTORY.tables)) {
+    const columns = live.get(table) ?? [];
     const places = typeof decision === "string" ? [] : decision;
     for (const place of places) {
       for (const name of place.columns) {
@@ -680,9 +708,9 @@ test("every reference to a row the deletion removes has a decision", () => {
       )
       .all()
       .map((row) => String(row.name));
-    const deletedTables: readonly string[] = JOURNEY_DELETION_INVENTORY.deletedTables;
-    const deletedReferences: readonly string[] = JOURNEY_DELETION_INVENTORY.references.deleted;
-    const unlinkedReferences: readonly string[] = JOURNEY_DELETION_INVENTORY.references.unlinked;
+    const deletedTables: readonly string[] = JOURNEY_INVENTORY.deletedTables;
+    const deletedReferences: readonly string[] = JOURNEY_INVENTORY.references.deleted;
+    const unlinkedReferences: readonly string[] = JOURNEY_INVENTORY.references.unlinked;
     for (const table of tables) {
       for (const fk of db.prepare(`PRAGMA foreign_key_list("${table}")`).all()) {
         const target = String(fk.table);
@@ -701,214 +729,9 @@ test("every reference to a row the deletion removes has a decision", () => {
 
 // --- The residue scan -----------------------------------------------------
 
-/** A slug no prose contains, so a hit is a reference and never a word. */
-const RESIDUE = "zq-residue-7f3a";
-
-function write<T>(dbPath: string, fn: (db: WritableDatabase) => T): T {
-  const db = openLiveWriteDatabase(dbPath);
-  try {
-    return fn(db);
-  } finally {
-    db.close();
-  }
-}
-
-/**
- * Every place the slug is stored as text, as `table.column`. Every column of
- * every table is read, and only the values SQLite stores as text are searched:
- * that covers a column of TEXT affinity, a JSON column and an untyped one, and
- * skips a BLOB. The FTS shadow tables are the index's own pages, and skipped.
- */
-function namedIn(dbPath: string, slug: string): string[] {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  try {
-    const hits: string[] = [];
-    const tables = db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'memories_fts\\_%' ESCAPE '\\' ORDER BY name",
-      )
-      .all()
-      .map((row) => String(row.name));
-    for (const table of tables) {
-      const columns = db
-        .prepare(`PRAGMA table_info("${table}")`)
-        .all()
-        .map((row) => String(row.name));
-      for (const column of columns) {
-        const found = db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM "${table}" WHERE typeof("${column}") = 'text' AND instr("${column}", ?) > 0`,
-          )
-          .get(slug);
-        if (Number(found?.n) > 0) hits.push(`${table}.${column}`);
-      }
-    }
-    return hits.sort();
-  } finally {
-    db.close();
-  }
-}
-
-/** The inventory's places with one of `deletions`, as `table.column`: the column that holds the key. */
+/** The inventory's places with one of `deletions`, as `table.column`. */
 function places(...deletions: JourneyPlaceDeletion[]): string[] {
-  const named = Object.entries(JOURNEY_DELETION_INVENTORY.tables).flatMap(([table, decision]) =>
-    typeof decision === "string"
-      ? []
-      : decision
-          .filter((place) => deletions.includes(place.deletion))
-          .map((place) => `${table}.${place.columns.at(-1)}`),
-  );
-  return [...new Set(named)].sort();
-}
-
-/**
- * A home where every writer has written for one Journey, through the writers
- * themselves where the core has one, and `keeper`, whose records only mention
- * it: the history the inventory keeps.
- */
-function seedResidue(dbPath: string): void {
-  addJourney(dbPath, { slug: RESIDUE, name: "Residue", description: DESCRIPTION });
-  add(dbPath, "keeper");
-  write(dbPath, (db) => {
-    const now = () => NOW;
-    const run = (sql: string, ...params: (string | null)[]) => db.prepare(sql).run(...params);
-    // The Journey's own records and what they own.
-    run(
-      "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('jp-r', 'journey_path', ?, '# Path', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('so-r', 'scene_orientation', 'journey:' || ?, '# Scene', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO identity_integrations (id, layer, key, content, source, created_at) VALUES ('ii-r', 'journey', ?, 'x', 'soul_mode', ?)",
-      RESIDUE,
-      NOW,
-    );
-    run(
-      "INSERT INTO conversations (id, started_at, interface, journey) VALUES ('c-r', ?, 'test', ?)",
-      NOW,
-      RESIDUE,
-    );
-    run(
-      "INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES ('msg-r', 'c-r', 'user', 'x', ?)",
-      NOW,
-    );
-    run(
-      "INSERT INTO llm_calls (id, role, model, prompt, response, conversation_id, called_at) VALUES ('l-r', 'extraction', 'm', 'x', 'x', 'c-r', ?)",
-      NOW,
-    );
-    run(
-      "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES ('m-r', 'note', 'x', 'x', ?, 'c-r', ?)",
-      RESIDUE,
-      NOW,
-    );
-    run(
-      "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES ('t-r', ?, 'x', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO attachments (id, journey_id, name, content, created_at, updated_at) VALUES ('a-r', ?, 'x.md', 'x', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO builder_refinement_stories (id, journey, display_code, title, created_at, updated_at) VALUES ('rs-r', ?, 'RS001', 'x', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO builder_change_requests (id, journey, display_code, title, body, refinement_story_id, created_at, updated_at) VALUES ('cr-r', ?, 'CR001', 'x', 'x', 'rs-r', ?, ?)",
-      RESIDUE,
-      NOW,
-      NOW,
-    );
-    run(
-      "INSERT INTO builder_refinement_cursors (journey, active_refinement_story_id, updated_at) VALUES (?, 'rs-r', ?)",
-      RESIDUE,
-      NOW,
-    );
-    // Its sessions: one of its own, and the three pseudo-sessions that carry its slug in their id.
-    upsertRuntimeSession(db, "s-own", { interface: "pi", journey: RESIDUE }, NOW);
-    setAdoptedMethod(db, RESIDUE, "ariad", now);
-    setDeliveryCursor(
-      db,
-      { journey: RESIDUE, method: "ariad", activeItem: "CV1.DS1.US1" },
-      { nowIso: now },
-    );
-    updateExplorerStory(
-      db,
-      RESIDUE,
-      { now, uuid: () => "e-r" },
-      { currentExploratoryStory: "What if it were smaller?" },
-    );
-    // Its machinery: the routing descriptor, an extension binding, an extension row.
-    upsertDescriptor(db, "journey", RESIDUE, "Work that leaves no residue.", NOW);
-    run(
-      "INSERT INTO _ext_bindings (extension_id, capability_id, target_kind, target_id, created_at) VALUES ('probe', 'context', 'journey', ?, ?)",
-      RESIDUE,
-      NOW,
-    );
-    run("CREATE TABLE ext_probe_notes (journey TEXT, note TEXT)");
-    run("INSERT INTO ext_probe_notes VALUES (?, 'x')", RESIDUE);
-    run(
-      "INSERT INTO _ext_migrations (extension_id, filename, checksum, applied_at) VALUES ('probe', '001.sql', 'x', ?)",
-      NOW,
-    );
-    // The live choices that name it: the default journey, the operating mode, an open session's mode.
-    persistStickyDefaults(db, "engineer", RESIDUE, NOW);
-    activateOperatingMode(db, { mode: "Builder Mode", journey: RESIDUE }, NOW);
-    activateOperatingMode(
-      db,
-      { mode: "Builder Mode", journey: RESIDUE, sessionId: "s-open", named: true },
-      NOW,
-    );
-    // History, which stays: a closed session's mode, the audit of the tree, and
-    // words that mention the slug in another Journey's conversation, a logged
-    // prompt and a run's parameters.
-    activateOperatingMode(
-      db,
-      { mode: "Builder Mode", journey: RESIDUE, sessionId: "s-closed" },
-      NOW,
-    );
-    upsertRuntimeSession(db, "s-closed", { active: false, closedAt: NOW }, NOW);
-    run(
-      "INSERT INTO journey_mutation_receipts (request_id, request_digest, source_version, result_version, operation, journey_id, created_at) VALUES ('r-1', 'x', '1', '2', 'create', ?, ?)",
-      RESIDUE,
-      NOW,
-    );
-    run(
-      "INSERT INTO conversations (id, title, summary, started_at, interface, journey) VALUES ('c-k', ?, ?, ?, 'test', 'keeper')",
-      `Comparing with ${RESIDUE}`,
-      `We compared this work with ${RESIDUE}.`,
-      NOW,
-    );
-    run(
-      "INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES ('msg-k', 'c-k', 'user', ?, ?)",
-      `How does this differ from ${RESIDUE}?`,
-      NOW,
-    );
-    run(
-      "INSERT INTO llm_calls (id, role, model, prompt, response, called_at) VALUES ('l-k', 'reception', 'm', ?, 'x', ?)",
-      `Journeys: keeper, ${RESIDUE}`,
-      NOW,
-    );
-    run(
-      "INSERT INTO operation_runs (id, operation_id, status, parameters_json, started_at, created_at) VALUES ('o-k', 'consolidate', 'completed', ?, ?, ?)",
-      JSON.stringify({ journey: RESIDUE }),
-      NOW,
-      NOW,
-    );
-  });
+  return inventoryColumns((place) => deletions.includes(place.deletion));
 }
 
 test("a deleted Journey's slug is left nowhere but in the history the inventory names", () => {
@@ -931,17 +754,19 @@ test("a deleted Journey's slug is left nowhere but in the history the inventory 
 
   // Exactly the history: a place left behind fails, and so does a history the deletion took.
   assert.deepEqual(namedIn(dbPath, RESIDUE), places("kept"));
-  // A session's mode is history only once the session is closed.
+  // A session's mode is history only once the session is closed. An open session's
+  // words may still mention the slug, as the keeper's explorer story does: words stay.
   assert.equal(
     count(
       dbPath,
-      "SELECT COUNT(*) FROM runtime_sessions WHERE active = 1 AND instr(COALESCE(metadata, ''), ?) > 0",
+      `SELECT COUNT(*) FROM runtime_sessions WHERE active = 1 AND CASE WHEN json_valid(metadata)
+         THEN COALESCE(json_extract(metadata, '$.operating_mode.active_journey'), json_extract(metadata, '$.active_journey')) END = ?`,
       RESIDUE,
     ),
     0,
   );
   assert.equal(
-    scalar(dbPath, "SELECT active FROM runtime_sessions WHERE session_id = 's-closed'"),
+    scalar(dbPath, "SELECT active FROM runtime_sessions WHERE session_id = 's-closed-r'"),
     0,
   );
 });
@@ -1081,35 +906,6 @@ test("a deleted Journey's project folder is untouched", () => {
 
 // --- CR202 ----------------------------------------------------------------
 
-/** An installed extension whose one context capability answers with a marker line. */
-function installProbe(mirrorHome: string): void {
-  const extension = join(mirrorHome, "extensions", "probe");
-  mkdirSync(extension, { recursive: true });
-  writeFileSync(
-    join(extension, "skill.yaml"),
-    "id: probe\nname: probe\ncategory: extension\nkind: command-skill\nsummary: fixture\n" +
-      "entrypoint:\n  module: extension\nruntimes:\n  pi:\n    command_name: ext-probe\n" +
-      "mirror_context_providers:\n  - id: context\n    description: fixture\n" +
-      "    provider_runtime:\n      protocol: mirror-context-v1\n      command: [node, provider.mjs]\n",
-  );
-  writeFileSync(join(extension, "extension.py"), "def register(api):\n    pass\n");
-  writeFileSync(
-    join(extension, "provider.mjs"),
-    'process.stdout.write(JSON.stringify({ protocol: "mirror-context-v1", text: "PROBE-MARKER" }));\n',
-  );
-}
-
-function extensionSections(dbPath: string, journeyId: string): string[] {
-  return write(dbPath, (db) =>
-    collectExtensionContext(db, {
-      mirrorHome: dirname(dbPath),
-      databasePath: dbPath,
-      journeyId,
-      user: "ana-souza",
-    }).sections.map((section) => section.text),
-  );
-}
-
 /**
  * CR202's reproduction, as its plan asks: create a Journey, bind a capability
  * to it, delete it, create it again, and load the extension context a Mirror
@@ -1134,13 +930,13 @@ test("CR202: a Journey created again under a deleted Journey's slug takes none o
   );
   assert.equal(bound.exitCode, 0, bound.stdout);
   // The probe works: the binding puts its section into the Journey's context.
-  assert.deepEqual(extensionSections(dbPath, "bound"), ["PROBE-MARKER"]);
+  assert.deepEqual(extensionSections(dbPath, "bound", "ana-souza"), ["PROBE-MARKER"]);
 
   const preview = previewJourneyDeletion(dbPath, { journeyId: "bound" });
   deleteJourneyWithRecords(dbPath, { journeyId: "bound", expectedDigest: preview.digest });
   add(dbPath, "bound");
 
-  assert.deepEqual(extensionSections(dbPath, "bound"), []);
+  assert.deepEqual(extensionSections(dbPath, "bound", "ana-souza"), []);
   assert.equal(count(dbPath, "SELECT COUNT(*) FROM _ext_bindings"), 0);
   // And the person was shown the binding before confirming.
   assert.deepEqual(preview.bindings, [{ extension: "probe", capability: "context" }]);
@@ -1164,11 +960,11 @@ test("CR202: an empty leaf deleted with `deleteJourney` takes its bindings too",
       { nowIso: () => NOW },
     ),
   );
-  assert.deepEqual(extensionSections(dbPath, "bound"), ["PROBE-MARKER"]);
+  assert.deepEqual(extensionSections(dbPath, "bound", "ana-souza"), ["PROBE-MARKER"]);
 
   deleteJourney(dbPath, { journeyId: "bound" });
   add(dbPath, "bound");
 
-  assert.deepEqual(extensionSections(dbPath, "bound"), []);
+  assert.deepEqual(extensionSections(dbPath, "bound", "ana-souza"), []);
   assert.equal(count(dbPath, "SELECT COUNT(*) FROM _ext_bindings"), 0);
 });

@@ -53,14 +53,21 @@ export type JourneyCallRejection =
   // `deleteJourneyWithRecords` (journeyDeletion.ts):
   | "journey_has_children"
   | "extension_rows_held"
-  | "backup_failed";
+  | "backup_failed"
+  // `renameJourney` (journeyRename.ts, CV9.DS11.US2):
+  | "journey_slug_in_use"
+  | "extension_rows_refused"
+  | "rename_incomplete";
 
 /** A call's refusal, named with the administration's codes where it had one. Nothing was written. */
 export class JourneyCallRejectedError extends Error {
   readonly reason: JourneyCallRejection;
   /**
    * For `journey_not_empty`: the association classes that hold records. For
-   * `journey_has_children`: the child Journeys. For `extension_rows_held`: the table.
+   * `journey_has_children`: the child Journeys. For `extension_rows_held` and
+   * `extension_rows_refused`: the table. For `journey_slug_in_use`: each place
+   * that holds the new slug, as `<place>=<rows>`. For `rename_incomplete`: the
+   * places that did not add up.
    */
   readonly populated: string[];
 
@@ -78,6 +85,11 @@ export interface JourneyCallResult {
 
 /** Python's `_validate_slug` pattern; this core's identity keys must also be kebab slugs. */
 const SLUG = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/;
+
+/** A slug a Journey can take: 3 to 80 characters, lowercase letters, digits and single hyphens. */
+export function isJourneySlug(slug: string): boolean {
+  return SLUG.test(slug) && isKebabSlug(slug);
+}
 const STATUSES = new Set(["active", "completed", "paused", "planned"]);
 /** No sibling position: ordered after every positioned sibling, as Python's 2**31. */
 const UNPOSITIONED = 2 ** 31;
@@ -138,7 +150,8 @@ function canonicalDirectory(value: unknown): string {
   }
 }
 
-function metadataOf(raw: unknown): Metadata {
+/** A Journey row's metadata, parsed as the administration read it: an object, else empty. */
+export function metadataOf(raw: unknown): Metadata {
   if (typeof raw !== "string" || raw.length === 0) return {};
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -297,7 +310,7 @@ export function addJourney(
   },
 ): JourneyCallResult {
   const slug = typeof request?.slug === "string" ? request.slug : "";
-  if (!SLUG.test(slug) || !isKebabSlug(slug)) reject("invalid_or_duplicate_slug");
+  if (!isJourneySlug(slug)) reject("invalid_or_duplicate_slug");
   const name = cleanName(request.name);
   const description = cleanDescription(request.description);
   const parent = optionalParent(request.parentId);

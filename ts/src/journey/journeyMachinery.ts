@@ -83,21 +83,42 @@ export function clearJourneyLiveChoices(db: WritableDatabase, journeyId: string)
     "UPDATE runtime_sessions SET journey = NULL, updated_at = ? WHERE session_id = ? AND journey = ?",
   ).run(now, GLOBAL_STICKY_DEFAULTS_SESSION_ID, journeyId);
   for (const { sessionId, global } of journeyModeSessions(db, journeyId)) {
-    const stored = db
-      .prepare("SELECT metadata FROM runtime_sessions WHERE session_id = ?")
-      .get(sessionId)?.metadata;
-    const metadata = decodeMetadata(typeof stored === "string" ? stored : null);
-    const mode = global ? metadata : metadata[OPERATING_MODE_METADATA_KEY];
-    (mode as Record<string, unknown>).active_journey = null;
-    if (global) {
-      db.prepare(
-        "UPDATE runtime_sessions SET metadata = ?, updated_at = ? WHERE session_id = ?",
-      ).run(pythonJsonDumps(metadata), now, sessionId);
-    } else {
-      db.prepare("UPDATE runtime_sessions SET metadata = ? WHERE session_id = ?").run(
-        pythonJsonDumps(metadata),
-        sessionId,
-      );
-    }
+    setModeJourney(db, sessionId, global, null, global ? now : null);
+  }
+}
+
+/**
+ * Point one mode row at `journey`, or at none with null, rewritten as its own
+ * writer writes it (`operatingMode.ts` pins the bytes). The global row's mode is
+ * its whole metadata; a session's is under `operating_mode`. `updatedAt` is
+ * written when given; null leaves the row's own.
+ *
+ * A deletion clears a mode with it, and a rename points it at the new slug
+ * (CV9.DS11.US2).
+ */
+export function setModeJourney(
+  db: WritableDatabase,
+  sessionId: string,
+  global: boolean,
+  journey: string | null,
+  updatedAt: string | null,
+): void {
+  const stored = db
+    .prepare("SELECT metadata FROM runtime_sessions WHERE session_id = ?")
+    .get(sessionId)?.metadata;
+  const metadata = decodeMetadata(typeof stored === "string" ? stored : null);
+  const mode = global ? metadata : metadata[OPERATING_MODE_METADATA_KEY];
+  (mode as Record<string, unknown>).active_journey = journey;
+  if (updatedAt === null) {
+    db.prepare("UPDATE runtime_sessions SET metadata = ? WHERE session_id = ?").run(
+      pythonJsonDumps(metadata),
+      sessionId,
+    );
+  } else {
+    db.prepare("UPDATE runtime_sessions SET metadata = ?, updated_at = ? WHERE session_id = ?").run(
+      pythonJsonDumps(metadata),
+      updatedAt,
+      sessionId,
+    );
   }
 }

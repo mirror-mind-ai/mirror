@@ -52,8 +52,9 @@ What `npm test` must cover for this story:
   - the closed-world test of US1 still holds: a table of the schema with no entry fails;
   - the column check reads the columns of a freshly created database. Before the
     inventory changes, its first failure is `identity.parent_journey`;
-  - `identity.parent_journey` is listed as a reference; the tags, the run results, and
-    the explorer story's text as words; and a pending Plan preauthorization as kept;
+  - `identity.parent_journey` is listed as a reference. Listed as words: the themes,
+    the run results, an explorer story's words and title, and the words its session
+    holds. A pending Plan preauthorization is listed as kept;
   - the rename's statements are registered by place, and the registered places equal
     the places that follow.
 - **The residue test for the rename**, on US1's home where every writer has written for
@@ -71,10 +72,12 @@ What `npm test` must cover for this story:
   pseudo-session ids, scene orientations, JSON modes, bindings, descriptors, and
   extension rows. Renaming `kia` leaves every row of `kia-backend` as it was.
 - **Symmetry:** the dry run of `old → new` before the rename equals the dry run of
-  `new → old` after it, kind by kind.
+  `new → old` after it, kind by kind. The pending Plan preauthorization is the one
+  exception: it still names the old slug, so a rename back makes it apply again.
 - **What follows, one assertion per kind:**
   - both identity rows and the scene orientation;
-  - each child's parent, in the metadata and in the column, with sibling order kept;
+  - each child's parent, in the metadata and in the column, with sibling order kept,
+    the metadata written in the format it was in;
   - every record kind;
   - the three pseudo-session ids;
   - the descriptor and the bindings;

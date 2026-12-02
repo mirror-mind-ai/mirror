@@ -650,6 +650,52 @@ governs.
      changed.
    - **Measured again.** `route.sh stale`, run after the slice, shows every writer
      refusing `ds11-gone`, and both sessions' conversations still under `ds11-real`.
+4. **Slice 2, as built** (2026-12-02; the Driver's calls, confirmed with the slice's
+   commit). Where this and a section above differ, this governs.
+   - **The inventory** moved to `ts/src/journey/journeyInventory.ts`. Each place has an
+     `id` and both decisions, and the map is checked with `satisfies`. This was measured
+     first: with `as`, an inline place without a decision compiled when it sat beside
+     helper calls in one array, as `runtime_sessions`'s do. The type test holds it.
+   - **Places it gained.** `identity.parent_journey` is a reference, and a child's
+     parent now follows a rename. Words, kept by both operations: a conversation's
+     and a memory's themes, a run's results, an explorer story's words and its title,
+     and the words its session holds. The residue test found the title: it is taken
+     from the story's words. A pending Plan preauthorization is kept by a rename and
+     deleted by a deletion. The Journey's own row and its `journey_path` row became
+     two places.
+   - **US1's column check** reads a freshly created database. Before the inventory
+     changed, its one failure was `identity.parent_journey`.
+   - **The residue home** moved to `ts/test/helpers/journeyResidue.ts`, keyed by
+     slug, for both operations' tests. US1's check that an open session no longer
+     names the deleted Journey now reads the modes' paths, not every word, since an
+     open session's words may mention the slug, and words stay.
+   - **A child's metadata keeps the format it was written in:** compact, as Mirror
+     Desktop's calls write it, or with the Python core's separators. This was found by
+     renaming `mirror` in a copy of the development home, whose children Python wrote.
+     Written compact, they changed bytes but not values, which a rename should not do.
+   - **One mode function** (`setModeJourney`, `journeyMachinery.ts`). A deletion clears
+     a mode with it, and a rename points the mode at the new slug.
+   - **Refusals.** `journey_slug_in_use` names each place that holds the new slug as
+     `<place>=<rows>`. An extension table's own constraint gives
+     `extension_rows_refused`, and the check before the commit gives
+     `rename_incomplete`. A refusal a read can see is answered before anything is
+     opened for writing, so not even the snapshot is taken. A rename to the slug the
+     Journey has changes nothing and writes nothing.
+   - **The preview's `pending_preauthorization`** is true only when the receipt names
+     the Journey being renamed. The symmetry test leaves it out, with its reason: the
+     receipt is the one kept place that names a slug, and a rename back makes it apply
+     again.
+   - **Mirror Desktop** exports `previewJourneyRename` and `renameJourney`.
+     `DESKTOP_API_VERSION` stays 1.
+   - **Order of work.** The module was written beside its tests, not after them. A new
+     module's tests cannot fail on behavior before it exists. Instead, four deliberate
+     breaks of the module were each caught by the test made for them: a statement left
+     out, the pseudo-session ids left as they were, a key matched by prefix, and no
+     check before the commit.
+   - **Measured on a copy of the development home,** on 2026-12-02. All 21 of its
+     Journeys were renamed and renamed back. Each came back byte for byte, but for the
+     Journey's and its children's `updated_at`, and each place held the new slug as
+     often as the old. The slowest pair took 307 ms.
 
 ## Approval Gate
 
