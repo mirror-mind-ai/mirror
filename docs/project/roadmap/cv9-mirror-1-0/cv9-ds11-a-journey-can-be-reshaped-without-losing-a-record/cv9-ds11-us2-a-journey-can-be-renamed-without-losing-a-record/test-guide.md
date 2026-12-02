@@ -149,7 +149,12 @@ What `npm test` must cover for this story:
   own dry run and renames, and the next scan says nothing about the slug.
 - **`pyHasLineBoundary`** finds each of Python's line boundaries, and nothing else.
 - **The `mm-journey` skill (CR224):** one test over the three copies fails when the stop
-  after a deletion's preview is missing from any of them.
+  after a deletion's preview is missing from any of them
+  (`ts/test/scripts/journeySkillContract.test.ts`). In each copy:
+  - the preview comes first, then the stop, then the command that deletes;
+  - the stop's sentences are there, and so is the rule that the agent never writes a
+    digest;
+  - the command that deletes appears nowhere else.
 
 ## E2E Decision
 

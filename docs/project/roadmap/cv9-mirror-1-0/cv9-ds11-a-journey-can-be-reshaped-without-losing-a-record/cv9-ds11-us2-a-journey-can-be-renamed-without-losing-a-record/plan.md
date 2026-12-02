@@ -819,6 +819,27 @@ governs.
      whose key is outside the grammar. The plan does not cover that advice, and a
      frozen golden may pin its text.
    - **Waiting for validation:** the worklog and the statuses.
+8. **Slice 6, CR224, as built** (2026-12-02; the Driver's calls, confirmed with the
+   slice's commit).
+   - **Where the test lives.** `ts/test/scripts/journeySkillContract.test.ts` sits beside
+     `mirrorSkillContract.test.ts`, the precedent CR224 names. It has two tests for
+     each copy, and each failure names the copy.
+   - **What it holds:**
+     - the preview command, the stop, and the command that deletes, in that order;
+     - the stop's three sentences, and "Never write a digest yourself";
+     - one command that deletes in the whole copy.
+   - **The sentences are held exactly,** with the prose's line breaks collapsed. A
+     rewording that keeps the meaning fails the test too, so it becomes a deliberate
+     edit to both. The commands are matched by their shape, because the two bodies
+     have their own placeholders.
+   - **Six deliberate breaks** were caught, each naming its copy:
+     - the stop dropped;
+     - the stop reworded into "confirm, then delete";
+     - the command that deletes duplicated before the stop;
+     - the same command swapped with the preview, which proves the order check on
+       its own;
+     - the digest rule dropped;
+     - a second command that deletes, added outside the deletion's section.
 
 ## Approval Gate
 

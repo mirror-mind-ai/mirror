@@ -53,6 +53,21 @@ decision 8). One test over the three copies fails when the stop after a deletion
 preview is missing from any of them. One body for the skill stays out of the story.
 Driver `@viniciusteles`, Delivery `main`.
 
+**2026-12-02, built** in CV9.DS11.US2. `ts/test/scripts/journeySkillContract.test.ts`
+holds, in each of the three copies, what the Expected Behavior names:
+
+- **The preview first.** In the deletion's section, the preview command, then the stop,
+  then the command that deletes, by position.
+- **The turn ended, and the printed command run only on the person's confirmation.**
+  The stop's three sentences, read with the prose's line breaks collapsed. A rewording
+  that keeps the meaning fails the test too, so it becomes a deliberate edit to both.
+- **No digest written by the agent.** "Never write a digest yourself."
+- **Nowhere else.** The command that deletes appears once in the whole copy.
+
+The two bodies are authored apart, with their own placeholders, so the commands are
+matched by their shape. The test sits beside `mirrorSkillContract.test.ts`, its
+precedent, and each failure names the copy.
+
 ## Evidence
 
 Read on 2026-12-01, at `04de3b3b`:
@@ -64,6 +79,19 @@ Read on 2026-12-01, at `04de3b3b`:
 - The story's [plan review](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/evidence/2026-11-07-plan-review.md),
   the security engineer's first finding.
 
+Built and tested, 2026-12-02, in CV9.DS11.US2:
+
+- `ts/test/scripts/journeySkillContract.test.ts`: two tests for each copy, six in all,
+  green on the copies as committed.
+- Six deliberate breaks, each restored afterwards. Each was caught, and the failure
+  named the copy:
+  - the stop dropped from the plugin copy;
+  - the stop reworded into "confirm, then delete" in the Claude Code body;
+  - in the Pi body, the command that deletes duplicated before the stop, and,
+    separately, swapped with the preview;
+  - the digest rule dropped from the Pi body;
+  - a second command that deletes, added to the Claude Code body's rename section.
+
 ## Outcome
 
-Open.
+Open. Built in CV9.DS11.US2, and awaits that story's validation.
