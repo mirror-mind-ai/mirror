@@ -26,11 +26,15 @@ const EVERY_REASON: readonly JourneyCallRejection[] = [
   "journey_has_children",
   "extension_rows_held",
   "backup_failed",
+  // CV9.DS11.US2: the rename's.
+  "journey_slug_in_use",
+  "extension_rows_refused",
+  "rename_incomplete",
 ];
 
 test("every reason is one line that leads with what did not happen", () => {
   for (const reason of EVERY_REASON) {
-    for (const verb of ["created", "moved", "deleted"] as const) {
+    for (const verb of ["created", "moved", "deleted", "renamed"] as const) {
       const line = renderJourneyRefusal(new JourneyCallRejectedError(reason, ["x"]), {
         verb,
         slug: "kia",
@@ -120,5 +124,50 @@ test("a key from before the grammar is printed escaped, and never put into a com
     line,
     "Error: no journey was deleted: 'x;touch PWNED\\n' no longer matches that preview. " +
       "Run `mirror journey delete <slug>` again and use the command it prints.",
+  );
+});
+
+function renamed(reason: JourneyCallRejection, populated: string[] = []): string {
+  return renderJourneyRefusal(new JourneyCallRejectedError(reason, populated), {
+    verb: "renamed",
+    slug: "kia",
+    newSlug: "billing",
+  });
+}
+
+test("a rename's refusals name the new slug, and say what holds it in words (CV9.DS11.US2)", () => {
+  assert.equal(
+    renamed("invalid_or_duplicate_slug"),
+    "Error: no journey was renamed: 'billing' is not a slug a journey can take. " +
+      "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.",
+  );
+  assert.equal(
+    renamed("journey_slug_in_use", ["journey=1", "conversations=4"]),
+    "Error: no journey was renamed: 'billing' is already a journey. Choose another slug.",
+  );
+  // A child's parent is counted in its metadata and in its projection: one child.
+  // The default journey is the one there is; an extension's rows name its table.
+  assert.equal(
+    renamed("journey_slug_in_use", [
+      "children=1",
+      "children_column=1",
+      "tasks=1",
+      "default_journey=1",
+      "closed_session_modes=66",
+      "ext_session_export_log.journey=2",
+    ]),
+    "Error: no journey was renamed: 'billing' is already in use, though no journey has it: " +
+      "held by 1 child journey, 1 task, the default journey, 66 closed sessions' modes, " +
+      "and 2 rows of extension table 'ext_session_export_log'. Choose another slug.",
+  );
+  assert.equal(
+    renamed("journey_slug_in_use", ["children_column=2"]),
+    "Error: no journey was renamed: 'billing' is already in use, though no journey has it: " +
+      "held by 2 child journeys. Choose another slug.",
+  );
+  assert.equal(
+    renamed("extension_rows_refused", ["ext_probe_strict"]),
+    "Error: no journey was renamed: the extension that owns 'ext_probe_strict' refused the change " +
+      "to its rows. That extension has to allow it first.",
   );
 });

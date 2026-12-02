@@ -35,14 +35,18 @@
 import { dirname, join, resolve } from "node:path";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { readJourneyTree } from "#conversation/hostReads.ts";
+import { openDatabaseReadOnly } from "#db/database.ts";
 import { newIdentityKeyProblem } from "#identity/identityKey.ts";
+import { getIdentityContent } from "#identity/identityRead.ts";
 import { addJourney, JourneyCallRejectedError, moveJourney } from "#journey/journeyCalls.ts";
 import { deleteJourneyWithRecords, previewJourneyDeletion } from "#journey/journeyDeletion.ts";
+import { previewJourneyRename, renameJourney } from "#journey/journeyRename.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 import {
   ParentJourneyValidationError,
   validateParentJourney,
 } from "#journey/validateParentJourney.ts";
+import { findJourneySeedFile } from "#seed/journeySeedFile.ts";
 import { expandHome } from "#util/paths.ts";
 import { PROGRAM } from "#util/program.ts";
 import { shellWord } from "#util/shellWord.ts";
@@ -56,7 +60,17 @@ import {
   renderJourneyDeletionPreview,
   renderJourneyDeletionReceipt,
 } from "./render/journeyDeletion.ts";
-import { type JourneyRefusalContext, renderJourneyRefusal } from "./render/journeyRefusal.ts";
+import {
+  commandSlug,
+  type JourneyRefusalContext,
+  renderJourneyRefusal,
+} from "./render/journeyRefusal.ts";
+import {
+  type RenameNotes,
+  renderJourneyAlreadyNamed,
+  renderJourneyRenamePreview,
+  renderJourneyRenameReceipt,
+} from "./render/journeyRename.ts";
 
 export interface JourneyCallsAnswer {
   stdout: string;
@@ -78,6 +92,7 @@ const CREATE_USAGE =
   "usage: journey create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR] [--mirror-home PATH]";
 const MOVE_USAGE = "usage: journey move <slug> (--parent SLUG | --root) [--mirror-home PATH]";
 const DELETE_USAGE = "usage: journey delete <slug> [--confirm DIGEST] [--mirror-home PATH]";
+const RENAME_USAGE = "usage: journey rename <slug> <new-slug> [--dry-run] [--mirror-home PATH]";
 
 function usageError(usage: string, program: string, message: string): JourneyCallsAnswer {
   return { stdout: "", stderr: `${usage}\n${program}: error: ${message}\n`, exitCode: 2 };
@@ -310,6 +325,94 @@ export function runJourneyDeleteRoute(
     if (digest !== preview.digest) throw new JourneyCallRejectedError("journey_changed");
     return renderJourneyDeletionReceipt(
       deleteJourneyWithRecords(dbPath, { journeyId: slug, expectedDigest: digest }),
+    );
+  });
+}
+
+/** The two slugs `rename` takes, or argparse's message for why the arguments are not those. */
+function twoSlugs(parsed: ParsedArgs): { slug: string; newSlug: string } | { problem: string } {
+  if (parsed.error !== null) return { problem: parsed.error };
+  const [slug, newSlug, ...extra] = parsed.positionals;
+  if (slug === undefined)
+    return { problem: "the following arguments are required: slug, new_slug" };
+  if (newSlug === undefined) return { problem: "the following arguments are required: new_slug" };
+  if (extra.length > 0) return { problem: `unrecognized arguments: ${extra.join(" ")}` };
+  return { slug, newSlug };
+}
+
+/** How many times `text` holds `slug` as a whole word: `kia` is not in `kia-backend`. */
+function mentions(text: string | null, slug: string): number {
+  if (!text) return 0;
+  const escaped = slug.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return text.match(new RegExp(`(?<![a-z0-9-])${escaped}(?![a-z0-9-])`, "gu"))?.length ?? 0;
+}
+
+/**
+ * What a rename leaves as it was, read before it runs: the seed file `mirror
+ * seed` would create the old slug from, the journey's documents that mention
+ * it, and the journey's name.
+ */
+function renameNotes(dbPath: string, slug: string): RenameNotes {
+  const db = openDatabaseReadOnly(dbPath);
+  let journey: string | null;
+  let journeyPath: string | null;
+  try {
+    journey = getIdentityContent(db, "journey", slug);
+    journeyPath = getIdentityContent(db, "journey_path", slug);
+  } finally {
+    db.close();
+  }
+  return {
+    seedFile: findJourneySeedFile(join(dirname(dbPath), "identity"), slug),
+    mentions: { journey: mentions(journey, slug), journey_path: mentions(journeyPath, slug) },
+    name: find(readJourneyTree(dbPath).roots, slug)?.name ?? slug,
+  };
+}
+
+/**
+ * `journey rename <slug> <new-slug> [--dry-run]` (CV9.DS11.US2): the slug changes,
+ * and everything that names the journey follows. One run, as `move` is: a rename
+ * destroys nothing, and renaming back restores it. `--dry-run` shows the same and
+ * writes nothing. A refusal the call can see on a read writes nothing at all.
+ */
+export function runJourneyRenameRoute(
+  args: readonly string[],
+  io: JourneyCallsIo,
+): JourneyCallsAnswer {
+  const parsed = parseArgs(args, {
+    flags: ["--dry-run"],
+    valued: [...HOME_OPTIONS],
+    positionals: true,
+  });
+  const given = twoSlugs(parsed);
+  if ("problem" in given) return usageError(RENAME_USAGE, "journey rename", given.problem);
+  const { slug, newSlug } = given;
+  const dbPath = io.resolveDbPath(args);
+  if (dbPath === null) return { stdout: "", stderr: "", exitCode: 2 };
+  io.ensureReady(dbPath);
+
+  return answering({ verb: "renamed", slug, newSlug }, () => {
+    const preview = previewJourneyRename(dbPath, { journeyId: slug, newJourneyId: newSlug });
+    if (preview.unchanged) return renderJourneyAlreadyNamed(slug);
+    const notes = renameNotes(dbPath, slug);
+    if (parsed.flags.has("--dry-run")) {
+      const home = HOME_OPTIONS.flatMap((option) => {
+        const value = parsed.values.get(option);
+        return value === undefined ? [] : [option, shellWord(value)];
+      });
+      const command = [
+        PROGRAM,
+        "journey",
+        "rename",
+        commandSlug(slug),
+        shellWord(newSlug),
+        ...home,
+      ];
+      return renderJourneyRenamePreview(preview, notes, command.join(" "));
+    }
+    return renderJourneyRenameReceipt(
+      renameJourney(dbPath, { journeyId: slug, newJourneyId: newSlug }),
+      notes,
     );
   });
 }

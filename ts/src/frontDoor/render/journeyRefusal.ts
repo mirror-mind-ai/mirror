@@ -15,6 +15,7 @@ import { PROGRAM } from "#util/program.ts";
 import { pyRepr } from "#util/pythonText.ts";
 import { shellWord } from "#util/shellWord.ts";
 import { isKebabSlug } from "#util/slug.ts";
+import { counted, type Noun, RECORDS } from "./journeyDeletion.ts";
 
 export interface JourneyRefusalContext {
   /** What the command would have done to a journey. */
@@ -35,14 +36,18 @@ export interface JourneyRefusalContext {
 const LIST = `Run \`${PROGRAM} journeys\` to list this home's.`;
 
 /**
- * The command that previews a deletion. A slug inside the grammar is a plain
- * word. One from before the grammar can hold anything, a newline included, and
- * a refusal must stay one line, so the command names the argument instead.
+ * A journey's slug, as a command Mirror prints carries it. A slug inside the
+ * grammar is a plain word. One from before the grammar can hold anything, a
+ * newline included, and a printed line must stay one line, so the command names
+ * the argument instead.
  */
+export function commandSlug(slug: string): string {
+  return isKebabSlug(slug) ? shellWord(slug) : "<slug>";
+}
+
+/** The command that previews a deletion. */
 function previewCommand(slug: string): string {
-  return isKebabSlug(slug)
-    ? `${PROGRAM} journey delete ${shellWord(slug)}`
-    : `${PROGRAM} journey delete <slug>`;
+  return `${PROGRAM} journey delete ${commandSlug(slug)}`;
 }
 
 /** The command that shows a journey. Only a slug a journey could be created under reaches it. */
@@ -52,13 +57,69 @@ function shown(slug: string): string {
 
 type Reason = (context: JourneyRefusalContext, populated: readonly string[]) => string;
 
+const GRAMMAR = "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.";
+
+/** What can hold a slug, by the rename's place, in the words its output uses. */
+const HOLDERS: Readonly<Record<string, Noun>> = {
+  ...RECORDS,
+  children: ["child journey", "child journeys"],
+  bindings: ["extension binding", "extension bindings"],
+  session_ids: ["Builder or Explorer record", "Builder or Explorer records"],
+  open_session_modes: ["open session's mode", "open sessions' modes"],
+  closed_session_modes: ["closed session's mode", "closed sessions' modes"],
+};
+
+/** The places there is only one of. */
+const ONLY: Readonly<Record<string, string>> = {
+  default_journey: "the default journey",
+  operating_mode: "the operating mode",
+};
+
+function joined(items: readonly string[]): string {
+  if (items.length <= 2) return items.join(" and ");
+  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
+}
+
+/**
+ * A new slug in use, in words (CV9.DS11.US2): what holds it, by the call's
+ * `<place>=<rows>`. A slug that is a journey is said so. A child's parent is
+ * one thing, though the call counts it in the metadata and in its projection.
+ */
+function inUse(slug: string, populated: readonly string[]): string {
+  const held = new Map(
+    populated.map((entry) => {
+      const at = entry.lastIndexOf("=");
+      return [entry.slice(0, at), Number(entry.slice(at + 1))] as const;
+    }),
+  );
+  if (held.has("journey")) return `${pyRepr(slug)} is already a journey. Choose another slug.`;
+  const column = held.get("children_column");
+  held.delete("children_column");
+  if (column !== undefined && !held.has("children")) held.set("children", column);
+  const words = [...held].map(([place, rows]) => {
+    const only = ONLY[place];
+    if (only !== undefined) return only;
+    const table = place.slice(0, place.lastIndexOf("."));
+    const noun: Noun = HOLDERS[place] ?? [
+      `row of extension table ${pyRepr(table)}`,
+      `rows of extension table ${pyRepr(table)}`,
+    ];
+    return counted(rows, noun);
+  });
+  return (
+    `${pyRepr(slug)} is already in use, though no journey has it: held by ${joined(words)}. ` +
+    "Choose another slug."
+  );
+}
+
 const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
   invalid_request: () => "the command is missing something the call needs.",
-  invalid_or_duplicate_slug: ({ slug, slugTaken }) =>
-    slugTaken === true
-      ? `${pyRepr(slug)} is already a journey. Choose another slug, or see it with ${shown(slug)}.`
-      : `${pyRepr(slug)} is already a journey, or is not a slug a journey can take. ` +
-        "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.",
+  invalid_or_duplicate_slug: ({ slug, newSlug, slugTaken }) =>
+    newSlug !== undefined
+      ? `${pyRepr(newSlug)} is not a slug a journey can take. ${GRAMMAR}`
+      : slugTaken === true
+        ? `${pyRepr(slug)} is already a journey. Choose another slug, or see it with ${shown(slug)}.`
+        : `${pyRepr(slug)} is already a journey, or is not a slug a journey can take. ${GRAMMAR}`,
   invalid_name: () => "a name has at least 1 character, and at most 160.",
   invalid_description: () => "a description has at least 20 characters, and at most 4000.",
   invalid_status: () => "a status is one of active, completed, paused, planned.",
@@ -85,8 +146,7 @@ const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
   backup_failed: () =>
     "the backup of the database could not be taken or verified. " +
     "Check the free space and the permissions of the home's backups folder.",
-  journey_slug_in_use: ({ newSlug }, populated) =>
-    `${pyRepr(newSlug ?? "")} is already in use (${populated.join(", ")}). Choose another slug.`,
+  journey_slug_in_use: ({ newSlug }, populated) => inUse(newSlug ?? "", populated),
   extension_rows_refused: (_context, populated) =>
     `the extension that owns ${populated.map((table) => pyRepr(table)).join(", ")} refused the change to its rows. ` +
     "That extension has to allow it first.",

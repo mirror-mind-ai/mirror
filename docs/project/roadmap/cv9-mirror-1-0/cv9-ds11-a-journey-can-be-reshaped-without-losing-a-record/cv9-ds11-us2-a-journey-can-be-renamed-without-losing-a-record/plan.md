@@ -696,6 +696,45 @@ governs.
      Journeys were renamed and renamed back. Each came back byte for byte, but for the
      Journey's and its children's `updated_at`, and each place held the new slug as
      often as the old. The slowest pair took 307 ms.
+5. **Slice 3, as built** (2026-12-02; the Driver's calls, confirmed with the slice's
+   commit). Where this and a section above differ, this governs.
+   - **`mirror journey rename <slug> <new-slug> [--dry-run]`** runs the calls, one run
+     as `move` is. `--dry-run` prints the same list and the command that renames,
+     with the home options it was given, quoted.
+   - **The output, in order:**
+     1. the line;
+     2. what follows, in the deletion's words, which its renderer now exports;
+     3. what still names the old slug: the seed file, the journey's document and
+        journey path with how often each mentions it, a pending Plan
+        preauthorization, and words;
+     4. the extensions whose own data may still name it;
+     5. the name, which stays and which Mirror Desktop changes;
+     6. the open sessions;
+     7. after a rename, the line for an agent.
+   - **The seed file** is found by the seed's own rule (`ts/src/seed/journeySeedFile.ts`),
+     in the home's `identity/journeys/`, where `mirror seed` reads. The line names
+     the edit: change `journey_id`, or rename the file when its name is the slug. The
+     file is left as it was.
+   - **Mentions are whole words, case and all.** A slug that is also a word, as
+     `mirror` is, is counted wherever that word appears. The line only points at the
+     document.
+   - **"In use" in words** (`render/journeyRefusal.ts`). A slug that is a journey is
+     said so. Otherwise the line names what holds it: a child is counted once,
+     though the call counts its metadata and its projection; the default journey
+     and the operating mode are named as "the"; and an extension's rows are named
+     by their table. A new slug outside the grammar is named as the new slug.
+   - **The CR104 guard.** `commandSlug` gives a slug inside the grammar through
+     `shellWord`, and any other slug as the literal `<slug>`. It is the rule the
+     deletion's preview used, now shared, and it is on the guard's list with that
+     reason. The two `identity edit` commands are written out in full, and the seed
+     command is on a line of its own, so the guard reads each command whole.
+   - **Measured on a copy of the development home,** with its `identity/` folder, on
+     2026-12-02. Renaming `mirror` to `mirror-mind` was refused: one task holds that
+     slug, though no journey has it. The dry run to `mirror-core` listed 270
+     memories, 177 tasks, 2 children, 27 rows of the session-export extension, 66
+     closed sessions' modes, and the seed file `mirror.yaml` with its edit.
+   - **Left to the docs slice:** REFERENCE, the skills, and the note for the Desktop
+     journey.
 
 ## Approval Gate
 

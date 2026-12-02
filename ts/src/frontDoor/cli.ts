@@ -119,6 +119,7 @@ import {
   runJourneyCreateRoute,
   runJourneyDeleteRoute,
   runJourneyMoveRoute,
+  runJourneyRenameRoute,
 } from "./journeyCallsRoute.ts";
 import { applyJourneySetPath } from "./journeyWriteRoute.ts";
 import { openLiveWriteDatabase } from "./liveBackup.ts";
@@ -912,13 +913,14 @@ function isJourneyUpdateWrite(argv: readonly string[]): boolean {
   return argv[0] === "journey" && argv[1] === "update";
 }
 
-/** The verbs that run a Journey call (CV9.DS11.US1), each with its route. */
+/** The verbs that run a Journey call (CV9.DS11.US1, US2), each with its route. */
 const JOURNEY_CALL_ROUTES: Readonly<
   Record<string, (args: readonly string[], io: JourneyCallsIo) => JourneyCallsAnswer>
 > = {
   create: runJourneyCreateRoute,
   move: runJourneyMoveRoute,
   delete: runJourneyDeleteRoute,
+  rename: runJourneyRenameRoute,
 };
 
 function isJourneyCall(argv: readonly string[]): boolean {
@@ -926,7 +928,7 @@ function isJourneyCall(argv: readonly string[]): boolean {
 }
 
 /**
- * Run `journey create`, `move`, or `delete` and print what it answered. The
+ * Run `journey create`, `move`, `delete`, or `rename` and print what it answered. The
  * route never runs inside `withLiveWriteDb`: the call opens its own connection
  * (`journeyCallsRoute.ts`).
  */

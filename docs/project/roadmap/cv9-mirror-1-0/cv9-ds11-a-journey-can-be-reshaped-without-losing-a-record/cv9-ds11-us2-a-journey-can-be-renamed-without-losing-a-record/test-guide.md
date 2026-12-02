@@ -116,7 +116,16 @@ What `npm test` must cover for this story:
   - `--dry-run` changes nothing;
   - a seed file that names the old slug is named in the output and unchanged, by
     `journey_id` and by file name;
-  - every printed command quotes its values;
+  - the default journey, the operating mode and an open session follow, and the
+    open session is named;
+  - a rename to the slug the journey has says so, exits 0, and writes nothing;
+  - each refusal is one line, exits 1, and writes nothing: an unknown journey, a
+    new slug outside the grammar, one that is a journey, and one that records hold
+    with no journey, said in words;
+  - the words for what holds a slug: a child counted once, the default journey, an
+    extension table's rows, a list of three (`journeyRefusalRender.test.ts`);
+  - every printed command quotes its values, and the command the dry run prints
+    renames when pasted;
   - `journey status rename` still reads a journey called `rename`.
 - **`repair-encoding`:** the golden's new case, a mojibake slug that is a journey's key
   and is on its records. The scan lists it apart, `--apply` leaves it, and the journey

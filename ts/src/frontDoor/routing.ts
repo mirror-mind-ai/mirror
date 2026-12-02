@@ -965,6 +965,10 @@ export function routeByFamily(
     if (argv[1] === "delete") {
       return { command, engine: "ts", reason: "CV9.DS11.US1 journey delete by previewed digest" };
     }
+    // CV9.DS11.US2, likewise: `journey status rename` still reads a journey called `rename`.
+    if (argv[1] === "rename") {
+      return { command, engine: "ts", reason: "CV9.DS11.US2 journey rename runs the call" };
+    }
     return { command, engine: "ts", reason: "DS7.US1 journey status read ported to TS" };
   }
 

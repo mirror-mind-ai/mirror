@@ -22,10 +22,13 @@ import type {
 } from "#journey/journeyDeletion.ts";
 import { pyRepr } from "#util/pythonText.ts";
 
-type Noun = readonly [one: string, many: string];
+export type Noun = readonly [one: string, many: string];
 
-/** Rules 1 and 5: the journey's own records, in the order they are listed. */
-const RECORDS: Readonly<Record<keyof JourneyOwnRecords, Noun>> = {
+/**
+ * Rules 1 and 5: the journey's own records, in the order they are listed. A
+ * rename lists what follows it by the same words (`journeyRename.ts`).
+ */
+export const RECORDS: Readonly<Record<keyof JourneyOwnRecords, Noun>> = {
   journey_paths: ["journey path", "journey paths"],
   scene_orientations: ["scene orientation", "scene orientations"],
   identity_integrations: ["identity integration", "identity integrations"],
@@ -73,12 +76,12 @@ const KEPT: Readonly<Record<keyof JourneyDetachedRecords, Noun>> = {
   ],
 };
 
-function counted(count: number, [one, many]: Noun): string {
+export function counted(count: number, [one, many]: Noun): string {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
 /** The lines of one table, for the kinds the preview counts above zero. */
-function lines<K extends string>(
+export function lines<K extends string>(
   counts: Readonly<Record<K, number>>,
   nouns: Readonly<Record<K, Noun>>,
   line: (count: number, noun: Noun) => string,
@@ -88,7 +91,7 @@ function lines<K extends string>(
     .map((kind) => line(counts[kind], nouns[kind]));
 }
 
-function section(title: string, body: readonly string[]): string[] {
+export function section(title: string, body: readonly string[]): string[] {
   return body.length === 0 ? [] : ["", `${title}:`, ...body.map((line) => `  ${line}`)];
 }
 

@@ -73,6 +73,10 @@ const UNQUOTED_BY_DESIGN = new Map([
   ["description", "prose printed after the usage line, not part of the command"],
   ["extensionId", "the extension id the user just typed, echoed in a usage line"],
   ["basename(targetDir)", "an installed extension's directory, named by its id"],
+  [
+    "commandSlug(slug)",
+    "shellWord of a journey slug inside the grammar, else the literal <slug> (render/journeyRefusal.ts)",
+  ],
 ]);
 
 function sourceFiles(directory: string): string[] {
