@@ -286,7 +286,191 @@
       }
     ]
   },
+  "journey_slug": {
+    "apply": {
+      "argv": [
+        "--apply",
+        "--no-backup"
+      ],
+      "exit_code": 0,
+      "noop_exit_code": 0,
+      "noop_stdout": "Database: <db>\nRepairable mojibake hits: 0\nJourney slugs with mojibake, which --apply does not repair: 1\n- 'jornada-Ã©pica' -> 'jornada-épica', on 1 conversation, 2 memories, and 1 task: mirror journey rename 'jornada-Ã©pica' <new-slug>\nRepairing only the records would file them under a slug no journey has. A rename changes the journey's slug and its records together, to a slug you choose.\nApplied repairs: 0\n",
+      "state_after": {
+        "attachments": [],
+        "conversations": [
+          {
+            "__rowid__": 1,
+            "id": "c1",
+            "journey": "jornada-Ã©pica",
+            "persona": null,
+            "summary": null,
+            "title": "ok"
+          }
+        ],
+        "identity": [
+          {
+            "__rowid__": 1,
+            "content": "Uma jornada épica",
+            "id": "j1",
+            "key": "jornada-Ã©pica",
+            "layer": "journey",
+            "metadata": null
+          },
+          {
+            "__rowid__": 2,
+            "content": "A ação",
+            "id": "j2",
+            "key": "ação",
+            "layer": "journey",
+            "metadata": null
+          }
+        ],
+        "memories": [
+          {
+            "__rowid__": 1,
+            "content": "Memória",
+            "id": "m1",
+            "journey": "jornada-Ã©pica",
+            "layer": "ego",
+            "source": null,
+            "summary": null
+          },
+          {
+            "__rowid__": 2,
+            "content": "clean",
+            "id": "m2",
+            "journey": "jornada-Ã©pica",
+            "layer": "ego",
+            "source": null,
+            "summary": null
+          },
+          {
+            "__rowid__": 3,
+            "content": "clean",
+            "id": "m3",
+            "journey": "ação",
+            "layer": "ego",
+            "source": null,
+            "summary": null
+          }
+        ],
+        "messages": [],
+        "tasks": [
+          {
+            "__rowid__": 1,
+            "description": null,
+            "id": "t1",
+            "journey": "jornada-Ã©pica",
+            "status": "pendente",
+            "title": "ok"
+          },
+          {
+            "__rowid__": 2,
+            "description": null,
+            "id": "t2",
+            "journey": "jornada-épica-antiga",
+            "status": "pendente",
+            "title": "ok"
+          }
+        ],
+        "unrelated_extension_table": []
+      },
+      "stdout": "Database: <db>\nRepairable mojibake hits: 4\n- identity.content row=1: Uma jornada Ã©pica -> Uma jornada épica\n- memories.content row=1: MemÃ³ria -> Memória\n- memories.journey row=3: aÃ§Ã£o -> ação\n- tasks.journey row=2: jornada-Ã©pica-antiga -> jornada-épica-antiga\nJourney slugs with mojibake, which --apply does not repair: 1\n- 'jornada-Ã©pica' -> 'jornada-épica', on 1 conversation, 2 memories, and 1 task: mirror journey rename 'jornada-Ã©pica' <new-slug>\nRepairing only the records would file them under a slug no journey has. A rename changes the journey's slug and its records together, to a slug you choose.\nApplied repairs: 4\n"
+    },
+    "dry_run": {
+      "argv": [],
+      "exit_code": 0,
+      "stdout": "Database: <db>\nRepairable mojibake hits: 4\n- identity.content row=1: Uma jornada Ã©pica -> Uma jornada épica\n- memories.content row=1: MemÃ³ria -> Memória\n- memories.journey row=3: aÃ§Ã£o -> ação\n- tasks.journey row=2: jornada-Ã©pica-antiga -> jornada-épica-antiga\nJourney slugs with mojibake, which --apply does not repair: 1\n- 'jornada-Ã©pica' -> 'jornada-épica', on 1 conversation, 2 memories, and 1 task: mirror journey rename 'jornada-Ã©pica' <new-slug>\nRepairing only the records would file them under a slug no journey has. A rename changes the journey's slug and its records together, to a slug you choose.\nDry-run only. Re-run with --apply to modify the database.\n"
+    },
+    "note": "CR063, written by hand in CV9.DS11.US2. A journey's slug with mojibake on both sides of the join, identity.key and the records under it: --apply leaves those cells and the scan lists the slug apart, with the rename. Beside it, a journey cell whose repaired value is a journey's key, repaired because that re-attaches its record; a value that only begins with the key, repaired because keys compare whole; and two text cells. It runs on fixture.ddl. The home comes from the environment, so the printed rename carries no home option.",
+    "rows": [
+      {
+        "table": "identity",
+        "values": {
+          "content": "Uma jornada Ã©pica",
+          "id": "j1",
+          "key": "jornada-Ã©pica",
+          "layer": "journey",
+          "metadata": null
+        }
+      },
+      {
+        "table": "identity",
+        "values": {
+          "content": "A ação",
+          "id": "j2",
+          "key": "ação",
+          "layer": "journey",
+          "metadata": null
+        }
+      },
+      {
+        "table": "memories",
+        "values": {
+          "content": "MemÃ³ria",
+          "id": "m1",
+          "journey": "jornada-Ã©pica",
+          "layer": "ego",
+          "source": null,
+          "summary": null
+        }
+      },
+      {
+        "table": "memories",
+        "values": {
+          "content": "clean",
+          "id": "m2",
+          "journey": "jornada-Ã©pica",
+          "layer": "ego",
+          "source": null,
+          "summary": null
+        }
+      },
+      {
+        "table": "memories",
+        "values": {
+          "content": "clean",
+          "id": "m3",
+          "journey": "aÃ§Ã£o",
+          "layer": "ego",
+          "source": null,
+          "summary": null
+        }
+      },
+      {
+        "table": "conversations",
+        "values": {
+          "id": "c1",
+          "journey": "jornada-Ã©pica",
+          "persona": null,
+          "summary": null,
+          "title": "ok"
+        }
+      },
+      {
+        "table": "tasks",
+        "values": {
+          "description": null,
+          "id": "t1",
+          "journey": "jornada-Ã©pica",
+          "status": "pendente",
+          "title": "ok"
+        }
+      },
+      {
+        "table": "tasks",
+        "values": {
+          "description": null,
+          "id": "t2",
+          "journey": "jornada-Ã©pica-antiga",
+          "status": "pendente",
+          "title": "ok"
+        }
+      }
+    ]
+  },
   "meta": {
+    "hand_edit_cr063": "The journey_slug case is new, and written by hand: see its note, and the row in ts/test/goldens/README.md. No other case changed.",
     "note": "Oracle: src/memory/cli/repair_encoding.py. Text and preview cases are graded exactly; the scan is an ORDERED hit list; dry-run stdout has the database path replaced by <db>; apply is graded as row state after one transaction. `--no-backup` keeps the backup port (plateau 2) out of this golden."
   },
   "missing_database": {

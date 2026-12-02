@@ -16,9 +16,19 @@
 //     exactly like Python's UnicodeEncodeError branch.
 //   - The preview collapses whitespace with Python's `str.split()` set, which
 //     is not JavaScript's `\s`, and caps by code point, not `.length`.
+//
+// A journey's slug is the one value the repair leaves (CR063, CV9.DS11.US2). A
+// record's journey is a join key to the journey's own row, whose key the scan
+// does not touch, so repairing the record's cell alone files the record under a
+// slug no journey has. A journey cell whose value is a journey's key is listed
+// apart, with the `mirror journey rename` that changes the key and every record
+// together. The new slug is the person's to choose: a repaired slug keeps its
+// accents, which a slug cannot have.
 
 import { type Database, type WritableDatabase, withTransaction } from "#db/database.ts";
-import { pythonWhitespaceRegex } from "#util/pythonText.ts";
+import { PROGRAM } from "#util/program.ts";
+import { pyHasLineBoundary, pyRepr, pythonWhitespaceRegex } from "#util/pythonText.ts";
+import { shellWord } from "#util/shellWord.ts";
 
 /** One repairable cell: where it is, what it holds, what it becomes. */
 export interface RepairHit {
@@ -214,6 +224,72 @@ export function scanDatabase(db: Database): RepairHit[] {
   return TEXT_TARGETS.flatMap(([table, columns]) => scanTable(db, table, columns));
 }
 
+/**
+ * The targets that file a record under a journey by its slug, in the order the
+ * rename's output lists its records, which the person reads next.
+ */
+const JOURNEY_COLUMNS: readonly (readonly [table: string, one: string, many: string])[] = [
+  ["conversations", "conversation", "conversations"],
+  ["memories", "memory", "memories"],
+  ["tasks", "task", "tasks"],
+];
+
+/** A journey's key the scan found with mojibake, and the cells that file records under it. */
+export interface JourneySlugHit {
+  /** The key, as it is stored. */
+  slug: string;
+  /** What `repairText` makes of it. */
+  repaired: string;
+  /** The journey cells that hold it, in scan order. `--apply` writes none of them. */
+  cells: RepairHit[];
+}
+
+/** A scan, split for `--apply`. */
+export interface EncodingScan {
+  /** The cells `--apply` repairs. */
+  repairs: RepairHit[];
+  /** The journeys' keys it leaves for a rename, in the order the scan met them. */
+  journeySlugs: JourneySlugHit[];
+}
+
+/** Every journey's key. A database too old to have journeys has none. */
+function journeyKeys(db: Database): Set<string> {
+  try {
+    return new Set(
+      db
+        .prepare("SELECT key FROM identity WHERE layer = 'journey'")
+        .all()
+        .flatMap((row) => (typeof row.key === "string" ? [row.key] : [])),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The scan, with every journey cell whose value is a journey's key set apart
+ * (CR063). Keys compare whole: a value that only begins with one names no
+ * journey. Every other hit is repaired, as before, including a journey cell
+ * whose repaired value is a journey's key, because that re-attaches its record.
+ */
+export function scanForRepair(db: Database): EncodingScan {
+  const keys = journeyKeys(db);
+  const repairs: RepairHit[] = [];
+  const slugs = new Map<string, JourneySlugHit>();
+  for (const hit of scanDatabase(db)) {
+    const journeyCell =
+      hit.column === "journey" && JOURNEY_COLUMNS.some(([table]) => table === hit.table);
+    if (!journeyCell || !keys.has(hit.before)) {
+      repairs.push(hit);
+      continue;
+    }
+    const slug = slugs.get(hit.before) ?? { slug: hit.before, repaired: hit.after, cells: [] };
+    slug.cells.push(hit);
+    slugs.set(hit.before, slug);
+  }
+  return { repairs, journeySlugs: [...slugs.values()] };
+}
+
 /** Apply every hit by `_rowid_` in one transaction; returns the count applied. */
 export function applyRepairs(db: WritableDatabase, hits: readonly RepairHit[]): number {
   return withTransaction(db, () => {
@@ -229,13 +305,66 @@ export function applyRepairs(db: WritableDatabase, hits: readonly RepairHit[]): 
 
 export interface ScanReportOptions {
   dbPath: string;
+  /** The cells `--apply` repairs. */
   hits: readonly RepairHit[];
   /** Maximum preview rows; negative values behave as zero, like `max(limit, 0)`. */
   limit: number;
+  /** The journeys' keys it leaves (CR063). Not capped by `limit`: each line carries its command. */
+  journeySlugs?: readonly JourneySlugHit[];
+  /** The options that named this run's home, quoted, for the command each slug's line prints. */
+  homeWords?: readonly string[];
 }
 
-/** Render the scan section of the report exactly as the oracle prints it. */
-export function renderScanReport({ dbPath, hits, limit }: ScanReportOptions): string {
+/** `1 conversation, 2 memories, and 1 task`: the records a slug's cells file. */
+function recordsOf(cells: readonly RepairHit[]): string {
+  const counts = JOURNEY_COLUMNS.flatMap(([table, one, many]) => {
+    const count = cells.filter((cell) => cell.table === table).length;
+    return count === 0 ? [] : [`${count} ${count === 1 ? one : many}`];
+  });
+  if (counts.length <= 2) return counts.join(" and ");
+  return `${counts.slice(0, -1).join(", ")}, and ${counts.at(-1)}`;
+}
+
+/**
+ * The rename that repairs a slug. It is printed whole, quoted, to be pasted; a
+ * slug that would break the line is named instead, the rule `journey delete`'s
+ * refusal has. The new slug is a placeholder: the person chooses it.
+ */
+function renameCommand(slug: string, homeWords: readonly string[]): string {
+  const command = pyHasLineBoundary(slug)
+    ? `${PROGRAM} journey rename <slug> <new-slug>`
+    : `${PROGRAM} journey rename ${shellWord(slug)} <new-slug>`;
+  return [command, ...homeWords].join(" ");
+}
+
+/** The journeys' keys a scan leaves, one line each, then why and what repairs them. */
+function journeySlugLines(
+  slugs: readonly JourneySlugHit[],
+  homeWords: readonly string[],
+): string[] {
+  if (slugs.length === 0) return [];
+  return [
+    `Journey slugs with mojibake, which --apply does not repair: ${slugs.length}`,
+    ...slugs.map(
+      ({ slug, repaired, cells }) =>
+        `- ${pyRepr(slug)} -> ${pyRepr(repaired)}, on ${recordsOf(cells)}: ${renameCommand(slug, homeWords)}`,
+    ),
+    "Repairing only the records would file them under a slug no journey has. " +
+      "A rename changes the journey's slug and its records together, to a slug you choose.",
+  ];
+}
+
+/**
+ * Render the scan section of the report exactly as the oracle prints it, then
+ * the journeys' keys the repair leaves, which the oracle never had (CR063).
+ */
+export function renderScanReport({
+  dbPath,
+  hits,
+  limit,
+  journeySlugs = [],
+  homeWords = [],
+}: ScanReportOptions): string {
   const shown = Math.max(limit, 0);
   const lines = [`Database: ${dbPath}`, `Repairable mojibake hits: ${hits.length}`];
   for (const hit of hits.slice(0, shown)) {
@@ -244,6 +373,7 @@ export function renderScanReport({ dbPath, hits, limit }: ScanReportOptions): st
     );
   }
   if (hits.length > shown) lines.push(`… ${hits.length - shown} more`);
+  lines.push(...journeySlugLines(journeySlugs, homeWords));
   return `${lines.join("\n")}\n`;
 }
 

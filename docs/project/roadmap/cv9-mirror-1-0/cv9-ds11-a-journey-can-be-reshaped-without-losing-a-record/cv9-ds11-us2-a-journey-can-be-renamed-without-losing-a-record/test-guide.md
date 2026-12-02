@@ -126,10 +126,25 @@ What `npm test` must cover for this story:
     extension table's rows, a list of three (`journeyRefusalRender.test.ts`);
   - every printed command quotes its values, and the command the dry run prints
     renames when pasted;
+  - a slug from before the grammar is printed whole in that command, which renames
+    when pasted, and one that would break the line is named `<slug>`;
   - `journey status rename` still reads a journey called `rename`.
 - **`repair-encoding`:** the golden's new case, a mojibake slug that is a journey's key
   and is on its records. The scan lists it apart, `--apply` leaves it, and the journey
-  still has its records. The existing cases are unchanged.
+  still has its records. The existing cases are unchanged. Beside the golden
+  (`ts/test/repair/encodingRepair.test.ts`):
+  - a journey cell is set apart only when its value is a journey's key, compared
+    whole; one whose repaired value is a key is repaired, and every cell the scan
+    finds is in one list or the other;
+  - a database with no journeys repairs its journey cells as before;
+  - the printed rename is quoted, carries the home the scan was given, and names a
+    slug that would break its line `<slug>`, one line per slug;
+  - `--limit` caps the hits it previews, never a slug's line.
+- **`repair-encoding`, end to end** (`repairEncodingJourneySlugCli.test.ts`): on a real
+  home, the report and `--apply` leave every record under its journey and say
+  `Applied repairs: 0`; the rename the report prints, given a slug, goes through its
+  own dry run and renames, and the next scan says nothing about the slug.
+- **`pyHasLineBoundary`** finds each of Python's line boundaries, and nothing else.
 - **The `mm-journey` skill (CR224):** one test over the three copies fails when the stop
   after a deletion's preview is missing from any of them.
 

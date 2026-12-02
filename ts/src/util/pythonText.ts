@@ -106,6 +106,17 @@ const PY_LINE_BOUNDARIES = new Set([
 ]);
 
 /**
+ * Whether `text` holds a boundary `str.splitlines()` breaks at. Printed whole, as
+ * a printed command prints a value, it would not stay on one line (CV9.DS11.US2).
+ */
+export function pyHasLineBoundary(text: string): boolean {
+  for (const char of text) {
+    if (char === "\r" || PY_LINE_BOUNDARIES.has(char)) return true;
+  }
+  return false;
+}
+
+/**
  * Python truthiness. JavaScript and Python agree on `null`/`undefined`,
  * `false`, `0`, `NaN`, and `""` -- and disagree on containers: `[]` and `{}`
  * are falsy in Python and truthy in JavaScript. Manifest validation leans on

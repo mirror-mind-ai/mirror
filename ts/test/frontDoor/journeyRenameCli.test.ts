@@ -133,6 +133,45 @@ test("`journey rename --dry-run` shows the same and changes nothing, and the com
   assert.match(pasted.stdout, /^Renamed journey 'kobana-billing' to 'billing'\.\n/u);
 });
 
+/** A journey whose slug predates the grammar: created under a plain one, then given `key`. */
+function beforeTheGrammar(w: World, key: string): void {
+  add(w, "before-the-grammar");
+  sql(w, "UPDATE identity SET key = ? WHERE layer = 'journey' AND key = 'before-the-grammar'", key);
+}
+
+/** The command a dry run prints last. */
+function printedCommand(stdout: string): string {
+  return stdout.trimEnd().split("\n").at(-1) ?? "";
+}
+
+test("a slug from before the grammar is printed whole in the dry run's command, which renames when pasted", () => {
+  const w = world();
+  beforeTheGrammar(w, "Kobana Billing");
+
+  const shown = w.run("journey", "rename", "Kobana Billing", "billing", "--dry-run");
+
+  assert.equal(shown.status, 0, shown.stderr);
+  const command = `mirror journey rename 'Kobana Billing' billing --mirror-home ${shellWord(w.homePath)}`;
+  assert.equal(printedCommand(shown.stdout), `  ${command}`);
+  const pasted = w.paste(command);
+  assert.equal(pasted.status, 0, pasted.stderr);
+  assert.ok(journeyPaths(w).includes("billing"));
+});
+
+test("a slug that would break the command's line is named <slug> in it", () => {
+  const w = world();
+  beforeTheGrammar(w, "kobana\nbilling");
+
+  const shown = w.run("journey", "rename", "kobana\nbilling", "billing", "--dry-run");
+
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.match(shown.stdout, /^Journey 'kobana\\nbilling': nothing has changed\./u);
+  assert.equal(
+    printedCommand(shown.stdout),
+    `  mirror journey rename <slug> billing --mirror-home ${shellWord(w.homePath)}`,
+  );
+});
+
 test("a seed file that names the old slug is named, with the edit that keeps `mirror seed` from creating it again", () => {
   const w = world();
   const byId = join(w.homePath, "identity", "journeys", "personal-growth.yaml");

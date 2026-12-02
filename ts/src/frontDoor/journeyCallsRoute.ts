@@ -49,6 +49,7 @@ import {
 import { findJourneySeedFile } from "#seed/journeySeedFile.ts";
 import { expandHome } from "#util/paths.ts";
 import { PROGRAM } from "#util/program.ts";
+import { pyHasLineBoundary } from "#util/pythonText.ts";
 import { shellWord } from "#util/shellWord.ts";
 import { type ParsedArgs, parseArgs } from "#util/strictArgs.ts";
 import {
@@ -60,11 +61,7 @@ import {
   renderJourneyDeletionPreview,
   renderJourneyDeletionReceipt,
 } from "./render/journeyDeletion.ts";
-import {
-  commandSlug,
-  type JourneyRefusalContext,
-  renderJourneyRefusal,
-} from "./render/journeyRefusal.ts";
+import { type JourneyRefusalContext, renderJourneyRefusal } from "./render/journeyRefusal.ts";
 import {
   type RenameNotes,
   renderJourneyAlreadyNamed,
@@ -400,14 +397,10 @@ export function runJourneyRenameRoute(
         const value = parsed.values.get(option);
         return value === undefined ? [] : [option, shellWord(value)];
       });
-      const command = [
-        PROGRAM,
-        "journey",
-        "rename",
-        commandSlug(slug),
-        shellWord(newSlug),
-        ...home,
-      ];
+      // A slug from before the grammar is printed whole, quoted, so the command
+      // pastes; one that would break the line is named instead.
+      const old = pyHasLineBoundary(slug) ? "<slug>" : shellWord(slug);
+      const command = [PROGRAM, "journey", "rename", old, shellWord(newSlug), ...home];
       return renderJourneyRenamePreview(preview, notes, command.join(" "));
     }
     return renderJourneyRenameReceipt(

@@ -13,7 +13,9 @@
 // (Python does not check the schema either — the scan is tolerant of old
 // databases by design) and goes through the caller-supplied live-write seam
 // for `--apply`, which adds the front door's own silent pre-write snapshot on
-// top of the dated zip Python takes.
+// top of the dated zip Python takes. A journey's slug is listed apart and left
+// (CR063): the line it gets prints the rename, carrying the home this run was
+// given, so the command reaches the same database.
 
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,11 +24,13 @@ import { Zip64RequiredError } from "#backup/zipWriter.ts";
 import { type Database, openDatabaseReadOnly, type WritableDatabase } from "#db/database.ts";
 import {
   applyRepairs,
+  type EncodingScan,
   renderApplyReport,
   renderScanReport,
-  scanDatabase,
+  scanForRepair,
 } from "#repair/encodingRepair.ts";
 import { expandHome } from "#util/paths.ts";
+import { shellWord } from "#util/shellWord.ts";
 import { parseArgs } from "#util/strictArgs.ts";
 import { MirrorHomeNotConfiguredError } from "./dbPath.ts";
 
@@ -158,10 +162,15 @@ export function runRepairEncodingRoute(argv: readonly string[], io: SafetyToolsI
   }
 
   const explicitHome = parsed.values.get("--mirror-home");
-  const report = (db: Database) => {
-    const hits = scanDatabase(db);
-    out(renderScanReport({ dbPath, hits, limit }).replace(/\n$/, ""));
-    return hits;
+  const homeWords = ["--mirror-home", "--db-path"].flatMap((option) => {
+    const value = parsed.values.get(option);
+    return value === undefined ? [] : [option, shellWord(value)];
+  });
+  const report = (db: Database): EncodingScan => {
+    const scan = scanForRepair(db);
+    const { repairs: hits, journeySlugs } = scan;
+    out(renderScanReport({ dbPath, hits, limit, journeySlugs, homeWords }).replace(/\n$/, ""));
+    return scan;
   };
 
   if (!apply) {
@@ -176,9 +185,12 @@ export function runRepairEncodingRoute(argv: readonly string[], io: SafetyToolsI
   }
 
   return io.withLiveWriteDb(dbPath, (db) => {
-    const hits = report(db);
+    const { repairs: hits, journeySlugs } = report(db);
     if (hits.length === 0) {
-      out("No changes needed.");
+      // A journey's slug still wants a rename, so "no changes needed" would be untrue.
+      out(
+        journeySlugs.length === 0 ? "No changes needed." : renderApplyReport(0).replace(/\n$/, ""),
+      );
       return 0;
     }
     if (!noBackup) {

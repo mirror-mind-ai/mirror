@@ -735,6 +735,47 @@ governs.
      closed sessions' modes, and the seed file `mirror.yaml` with its edit.
    - **Left to the docs slice:** REFERENCE, the skills, and the note for the Desktop
      journey.
+6. **Slice 4, CR063, as built** (2026-12-02; the Driver's calls, confirmed with the
+   slice's commit). Where this and a section above differ, this governs.
+   - **The report.** A section follows the hits: `Journey slugs with mojibake, which
+     --apply does not repair: N`. Then one line per slug: the slug and its repair,
+     escaped; the records it files, by kind, in the rename's order; and the rename,
+     with `<new-slug>` for the person to choose. Then one line says why the records
+     are not repaired alone and what the rename does. `Repairable mojibake hits`
+     counts only what `--apply` writes. Every other line is as it was.
+   - **One line per slug, not per cell.** The rename repairs the slug with every
+     record, so a row id adds nothing to act on.
+   - **`--limit` does not cap a slug's line.** It caps the previews of hits. Each
+     slug's line carries its command, and a home has few.
+   - **`--apply` with only slugs left** prints `Applied repairs: 0` and takes no
+     backup. "No changes needed" would be untrue.
+   - **The printed rename carries the home the run was given** (`--mirror-home`,
+     `--db-path`), quoted, so it reaches the same database.
+   - **The one-line rule (amendment 9).** A slug is printed whole through `shellWord`.
+     It is named `<slug>` only when it holds one of Python's line boundaries
+     (`pyHasLineBoundary`). The rule holds in the report and in the rename's dry-run
+     command.
+     - **Slice 3 departed from amendment 9 here,** and this slice corrects it. Its
+       dry run named every slug from before the grammar `<slug>`, the rule US1 wrote
+       for a refusal. The command the report prints led to a dry run whose own
+       command could not be pasted.
+     - `journey delete`'s refusal keeps US1's rule, in US1's code again.
+       `commandSlug` is gone, and so is its entry on the CR104 guard's list.
+   - **The golden** gains `journey_slug`, written by hand, with its row in
+     `ts/test/goldens/README.md`. Every other case is byte for byte as it was.
+   - **The process docs** say what the report does with a slug:
+     `docs/process/troubleshooting.md` and `docs/process/runtime-repair-policy.md`.
+   - **Measured on a copy of the development home,** on 2026-12-02.
+     - As it is: no hits, and the output is unchanged.
+     - With `casalpartiu` given a mojibake slug in its row and its three columns:
+       - the report listed it with its rename, and `--apply` left its 11 records;
+       - the printed rename to `casalpartiu` was refused: a session and a closed
+         session's mode still held that slug, because the simulation had not moved
+         them;
+       - to `casal-partiu`, the rename ran, and the next scan was clean.
+   - **Three deliberate breaks** were each caught by the test made for them: keys
+     matched by prefix, the slug cells written with the rest, and a slug that breaks
+     a line printed whole.
 
 ## Approval Gate
 

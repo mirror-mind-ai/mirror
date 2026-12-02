@@ -36,18 +36,14 @@ export interface JourneyRefusalContext {
 const LIST = `Run \`${PROGRAM} journeys\` to list this home's.`;
 
 /**
- * A journey's slug, as a command Mirror prints carries it. A slug inside the
- * grammar is a plain word. One from before the grammar can hold anything, a
- * newline included, and a printed line must stay one line, so the command names
- * the argument instead.
+ * The command that previews a deletion. A slug inside the grammar is a plain
+ * word. One from before the grammar can hold anything, a newline included, and
+ * a refusal must stay one line, so the command names the argument instead.
  */
-export function commandSlug(slug: string): string {
-  return isKebabSlug(slug) ? shellWord(slug) : "<slug>";
-}
-
-/** The command that previews a deletion. */
 function previewCommand(slug: string): string {
-  return `${PROGRAM} journey delete ${commandSlug(slug)}`;
+  return isKebabSlug(slug)
+    ? `${PROGRAM} journey delete ${shellWord(slug)}`
+    : `${PROGRAM} journey delete <slug>`;
 }
 
 /** The command that shows a journey. Only a slug a journey could be created under reaches it. */

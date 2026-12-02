@@ -244,6 +244,13 @@ mirror repair-encoding --apply
 The apply path creates a database backup first and aborts if backup fails. Use
 `--no-backup` only in disposable test databases.
 
+A journey's slug is the one value the repair leaves. When a record's journey holds
+mojibake and a journey has that exact slug, the report lists the slug apart, with
+the `mirror journey rename` that changes the journey's slug and every record under
+it together. Repairing only the records would file them under a slug no journey
+has. Replace `<new-slug>` with a slug you choose: the repaired one keeps its
+accents, which a slug cannot have.
+
 ### Policy
 
 This is not an automatic migration. The repair mutates user-owned text, so it

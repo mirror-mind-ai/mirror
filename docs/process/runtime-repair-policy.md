@@ -88,6 +88,9 @@ Policy:
 - Repair only reversible mojibake patterns; do not guess at irrecoverable
   replacement characters or rewrite semantically ambiguous text.
 - Preserve normal Portuguese text such as `Âncora`.
+- Never repair a journey's slug cell by cell: a record's journey is a join key to
+  the journey's own row. List it apart, and point to `mirror journey rename`, which
+  changes the key and every record together.
 
 Current repair route:
 

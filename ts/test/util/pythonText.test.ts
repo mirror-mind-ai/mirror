@@ -5,6 +5,7 @@ import {
   compareByCodePoint,
   comparePathComponents,
   pyFormat,
+  pyHasLineBoundary,
   pyRepr,
   pyRStrip,
   pySplitLines,
@@ -43,6 +44,26 @@ test("pySplitLines knows the eleven Python line boundaries", () => {
   assert.deepEqual(pySplitLines("a\n"), ["a"], "a trailing boundary adds no empty field");
   assert.deepEqual(pySplitLines("a\n\nb"), ["a", "", "b"], "an interior blank line survives");
   assert.deepEqual(pySplitLines(""), []);
+});
+
+test("pyHasLineBoundary finds each of them, so a value printed whole stays on one line (CV9.DS11.US2)", () => {
+  for (const boundary of [
+    "\n",
+    "\r",
+    "\v",
+    "\f",
+    "\u001c",
+    "\u001d",
+    "\u001e",
+    "\u0085",
+    "\u2028",
+    "\u2029",
+  ]) {
+    assert.equal(pyHasLineBoundary(`a${boundary}b`), true, `boundary ${escape(boundary)}`);
+  }
+  for (const plain of ["", "kia", "a b\tc", "jornada-\u00c3\u00a9pica", "a\u00a0b", "\u001f"]) {
+    assert.equal(pyHasLineBoundary(plain), false, escape(plain));
+  }
 });
 
 test("pyRStrip removes Python's trailing whitespace only", () => {
