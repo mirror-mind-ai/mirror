@@ -72,6 +72,12 @@ Change Request stays open until that story closes it.
 - **Homes that already deleted a bound journey** keep the binding. `mirror runtime
   diagnose` reports it as `orphaned_journey_reference`; it removes nothing.
 
+**2026-12-01, the rename half, planned.** The Navigator approved
+[CV9.DS11.US2](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/index.md)'s
+plan. A rename moves the journey's bindings, its descriptor, and every other place that
+names it, in one transaction, and a journey created later under the old slug takes none
+of them. Driver `@viniciusteles`, Delivery `main`.
+
 ## Evidence
 
 Read from code, 2026-11-07, not reproduced:

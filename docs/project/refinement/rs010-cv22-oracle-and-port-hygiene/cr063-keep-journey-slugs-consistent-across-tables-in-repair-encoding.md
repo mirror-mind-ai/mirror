@@ -2,10 +2,10 @@
 
 # CR063 — Keep journey slugs consistent across tables in repair-encoding
 
-**Status:** captured
+**Status:** planned
 **RS:** RS010
-**Driver:** —
-**Delivery:** —
+**Driver:** @viniciusteles
+**Delivery:** `main`
 
 ## Problem
 
@@ -43,6 +43,21 @@ Decide the behavior first (coordinated rename versus report-only); then TS
 first, Python second, golden and oracle baseline in the same commit. Not
 urgent; revisit before DS10 deletes the Python side so the decision is made
 while both cores can still be compared.
+
+**2026-12-01, planned in CV9.DS11.US2.** The Navigator approved
+[the story's plan](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/plan.md)
+with its decision 7: report, not a coordinated rename inside `repair-encoding`.
+
+- A hit in `memories.journey`, `conversations.journey`, or `tasks.journey` whose value is a
+  journey's key is listed apart, with the consequence and the `mirror journey rename`
+  that repairs the key and its records together. `--apply` leaves it.
+- A cell whose repaired value is a journey's key is still repaired, because that
+  re-attaches records.
+- The enumeration half (`memories.layer`, `tasks.status`) is not in the story. This
+  Change Request closes with the slug half, and that half becomes its own Change Request
+  at the story's Debt Review.
+
+Driver `@viniciusteles`, Delivery `main`.
 
 ## Evidence
 

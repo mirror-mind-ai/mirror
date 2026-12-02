@@ -46,6 +46,13 @@ covers `mm-journey`", and none does. Current Focus unchanged.
 
 Not planned.
 
+**2026-12-01, planned in CV9.DS11.US2.** The revisit trigger fired: that story changes the
+`mm-journey` skill. The Navigator decided to pay this Change Request there
+([plan](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/plan.md),
+decision 8). One test over the three copies fails when the stop after a deletion's
+preview is missing from any of them. One body for the skill stays out of the story.
+Driver `@viniciusteles`, Delivery `main`.
+
 ## Evidence
 
 Read on 2026-12-01, at `04de3b3b`:
