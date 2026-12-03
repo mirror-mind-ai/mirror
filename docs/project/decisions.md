@@ -76,15 +76,23 @@ After a rename, that is what a session still holding the old slug would do.
 **Left open, for the story's Debt Review:**
 
 - CR063's enumeration half: `repair-encoding` scans `memories.layer` and
-  `tasks.status`, which are enumerations, as free text.
+  `tasks.status`, which are enumerations, as free text. Captured as
+  [CR228](refinement/rs010-cv22-oracle-and-port-hygiene/cr228-repair-encoding-scans-two-columns-of-fixed-values-as-free-text.md).
 - `build set-cadence` refuses a slug that names no Journey with a hint toward `build
-  adopt`, which cannot help.
+  adopt`, which cannot help. Captured as
+  [CR229](refinement/rs010-cv22-oracle-and-port-hygiene/cr229-build-set-cadence-sends-a-slug-that-names-no-journey-to-build-adopt.md).
 - `memories.persona` is taken from a model's answer without checking that a persona
-  has it, as a Journey was before decision 8.
+  has it, as a Journey was before decision 8. Captured as
+  [CR230](refinement/rs010-cv22-oracle-and-port-hygiene/cr230-a-memorys-persona-is-taken-from-a-models-answer-unchecked.md).
 - `runtime diagnose` tells a person to recreate a Journey whose key is outside the
-  grammar. A rename now does that without losing a record.
+  grammar. A rename now does that without losing a record. Captured as
+  [CR231](refinement/rs010-cv22-oracle-and-port-hygiene/cr231-runtime-diagnose-says-to-recreate-a-journey-a-rename-now-repairs.md).
+- No test holds the `mm-journey` skill's rules for a rename, as none held the
+  deletion's stop before CR224. Captured as
+  [CR232](refinement/rs010-cv22-oracle-and-port-hygiene/cr232-no-test-holds-the-mm-journey-skills-rules-for-a-rename.md).
 - The rename counts a document's mentions of the old slug as whole words. A slug that
-  is also a word, as `mirror` is, is counted wherever the word appears.
+  is also a word, as `mirror` is, is counted wherever the word appears. No action, at
+  the Debt Review: the line only points at the document.
 
 ### A Journey is reshaped from the CLI through Mirror Desktop's calls, and a deletion leaves nothing a later Journey could inherit
 

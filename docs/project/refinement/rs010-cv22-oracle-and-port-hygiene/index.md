@@ -161,3 +161,8 @@ evidence stays honest as both cores move.
 - [CR225 · `mirror init` creates a home that `runtime diagnose` reports as `loose_permissions`](cr225-mirror-init-creates-a-home-that-runtime-diagnose-reports-as-loose.md)
 - [CR226 · A deleted journey's memories stay cited, and distilled, in pending consolidations](cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md)
 - [CR227 · Full copies of the database land wherever `backups/` leads, a deleted journey's included, and nothing says it may be a synced folder](cr227-full-copies-of-the-database-land-wherever-backups-leads.md)
+- [CR228 · `repair-encoding` scans `memories.layer` and `tasks.status`, which hold fixed values, as free text](cr228-repair-encoding-scans-two-columns-of-fixed-values-as-free-text.md)
+- [CR229 · `build set-cadence` sends a slug that names no journey to `build adopt`, which refuses it](cr229-build-set-cadence-sends-a-slug-that-names-no-journey-to-build-adopt.md)
+- [CR230 · A memory's persona is taken from a model's answer without checking that a persona has it](cr230-a-memorys-persona-is-taken-from-a-models-answer-unchecked.md)
+- [CR231 · `runtime diagnose` tells a person to recreate a journey whose key is outside the grammar, which a rename now does without losing a record](cr231-runtime-diagnose-says-to-recreate-a-journey-a-rename-now-repairs.md)
+- [CR232 · No test holds the `mm-journey` skill's rules for a rename](cr232-no-test-holds-the-mm-journey-skills-rules-for-a-rename.md)
