@@ -2,7 +2,7 @@
 
 # CV9.DS11.US2 — A Journey Can Be Renamed Without Losing a Record
 
-**Status:** 🟡 Planned
+**Status:** ✅ Done — 2026-12-03
 **Type:** User Story
 
 ---

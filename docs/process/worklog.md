@@ -12,6 +12,48 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-03 — CV9.DS11.US2: A Journey Renamed Without Losing a Record
+
+No release. `mirror journey rename <slug> <new-slug>` changes a journey's slug, and every
+place that names it follows, in one transaction:
+
+- its records, its child journeys' parent, and its sessions and every session's mode;
+- its Builder and Explorer records, its routing descriptor, and its extension bindings;
+- an extension's rows in a `journey_id` or `journey` column.
+
+Words keep the old slug. `--dry-run` shows the same list. A rename never merges, so a new
+slug that anything holds is refused, naming what holds it. Mirror Desktop gets the same
+rename as two calls, `previewJourneyRename` and `renameJourney`.
+
+The inventory US1 built for deletion now holds the rename's decision beside deletion's,
+for every place: a place without one does not compile, and the rename counts every place
+again before it commits. A measurement taken first found that a slug that names no
+journey was taken as given, so a session that still held the old slug would have filed
+records under it. Now every command that files a record under a journey it is given
+refuses a journey that does not exist, and a journey a model names is used only when a
+journey has it. Three Change Requests close with the story:
+
+- `repair-encoding` lists a journey's slug apart, with the rename that repairs it,
+  instead of detaching its records
+  ([CR063](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr063-keep-journey-slugs-consistent-across-tables-in-repair-encoding.md));
+- a journey's bindings follow a rename
+  ([CR202](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md),
+  its rename half);
+- a test holds the `mm-journey` skill's stop after a deletion's preview
+  ([CR224](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md)).
+
+Validated by the Navigator with the story's `route.sh`, on a scratch home and on a copy
+of the production home. On the copy, three journeys picked by their shape, one of them
+with 2057 records, were renamed there and back. All 39 tables came back as they were, and
+no rename kept other writers waiting more than 70 ms. Debt Review deferred five findings
+as CR228 to CR232. DS11 stays open: its validation is the Navigator's reorganization of
+his home.
+
+No schema change, no migration, no model or `prompts.ts` change. Story:
+[CV9.DS11.US2](../project/roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/index.md).
+Decision:
+[A Journey is renamed with every place that names it](../project/decisions.md#a-journey-is-renamed-with-every-place-that-names-it-and-a-slug-that-names-no-journey-is-refused).
+
 ### 2026-12-01 — CV9.DS11.US1: A Journey Created, Moved, and Deleted From the CLI
 
 No release. `mirror journey create`, `move`, and `delete` run the calls Mirror Desktop runs,

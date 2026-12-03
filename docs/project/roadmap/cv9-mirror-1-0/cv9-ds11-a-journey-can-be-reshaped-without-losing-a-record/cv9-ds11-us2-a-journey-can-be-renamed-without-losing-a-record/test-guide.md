@@ -351,3 +351,38 @@ Clone at `2418015c`, with this route uncommitted. Mirror 0.44.2, Node v26.13.1
 - **`untouched`:** 2 of 2, over the two real homes that have a database.
 
 Not run by the Driver: `copy` and `two` against the production home.
+
+### The Navigator's validation, 2026-12-03
+
+Accepted by the Navigator. Run at 11:09 CET from the clone at `2418015c`, with the
+route uncommitted; it was committed unchanged as `5a904685`. Mirror 0.44.2, Node
+v26.13.1 (`/opt/homebrew/bin/node`), macOS.
+
+- **`setup`:** every check passed.
+- **`stale`:** every writer refused `ds11-gone` and left nothing under it. Both
+  sessions' conversations stayed filed under `ds11-real`.
+- **`one`:** every check passed.
+  - The dry run and the rename listed 3 conversations, 1 memory, 1 task, 1
+    attachment, 2 sessions, the child, the probe's row and binding, the default
+    journey, the operating mode, and the open session.
+  - The rename back named the seed file, with its edit, and left it as it was.
+- **`copy`:** the production home (`~/.mirror-minds/vinicius`), opened read-only:
+  98 MB, 39 journeys, 199 count lines, and 39 tables.
+- **`two`:** every check passed.
+  - The shapes picked three journeys:
+    - `kia-desktop`, the most records (2057): 275 conversations, 876 memories, 749
+      tasks, 7 attachments, 246 sessions, an explorer story, 5 refinement stories,
+      106 change requests, a refinement cursor, 150 rows of the session-export
+      extension, the default journey, and 4 open and 235 closed sessions' modes;
+    - `kia`, with child journeys (3);
+    - `kia-backend`, with extension rows (134).
+
+    `kia-desktop` and `kia-backend` are children of `kia`, so two children were
+    renamed together with their parent.
+  - After the renames back, the tree of 39 journeys, all 199 count lines, and all 39
+    tables' rows were equal to the baseline, the renamed journeys' and their
+    children's `updated_at` excluded. No rename was refused.
+  - The write lock kept other writers waiting 70 and 58 ms (`kia-desktop` there and
+    back), 13 and 30 ms (`kia`), and 56 and 55 ms (`kia-backend`). Every connection
+    waits up to 30 000 ms.
+- **`untouched`:** every check passed. `clean` removed the scratch.

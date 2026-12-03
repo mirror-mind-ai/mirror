@@ -2,7 +2,7 @@
 
 # CR063 — Keep journey slugs consistent across tables in repair-encoding
 
-**Status:** planned
+**Status:** done
 **RS:** RS010
 **Driver:** @viniciusteles
 **Delivery:** `main`
@@ -95,9 +95,11 @@ Built and tested, 2026-12-02, in CV9.DS11.US2:
 
 ## Outcome
 
-Open. The slug half is built in CV9.DS11.US2 and awaits that story's validation. The
-enumeration half, `memories.layer` and `tasks.status` scanned as free text, is not in
-the story. It becomes its own Change Request at the story's Debt Review.
+Done. The slug half was implemented on `main` on 2026-12-02 (`6e2273ab`), in
+CV9.DS11.US2, and validated by the Navigator with that story on 2026-12-03. Not released
+yet. The enumeration half, `memories.layer` and `tasks.status` scanned as free text, is
+[CR228](cr228-repair-encoding-scans-two-columns-of-fixed-values-as-free-text.md),
+captured at the story's Debt Review.
 
 ## Provenance
 

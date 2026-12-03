@@ -126,5 +126,7 @@ Built, 2026-12-02, in CV9.DS11.US2:
 
 ## Outcome
 
-Open. The deletion half was built and accepted in CV9.DS11.US1. The rename half is
-built in CV9.DS11.US2 and awaits that story's validation.
+Done. The deletion half was implemented in CV9.DS11.US1 and validated by the Navigator
+on 2026-12-01. The rename half was implemented on `main` on 2026-12-02 (`41046486`, and
+the CLI in `5bcad1a2`), in CV9.DS11.US2, and validated by the Navigator with that story
+on 2026-12-03: the story's route checks it in route 1, step 7. Not released yet.

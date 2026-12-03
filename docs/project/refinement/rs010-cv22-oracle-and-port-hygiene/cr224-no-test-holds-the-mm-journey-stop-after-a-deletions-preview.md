@@ -94,4 +94,8 @@ Built and tested, 2026-12-02, in CV9.DS11.US2:
 
 ## Outcome
 
-Open. Built in CV9.DS11.US2, and awaits that story's validation.
+Done. Implemented on `main` on 2026-12-02 (`2418015c`), in CV9.DS11.US2, and validated by
+the Navigator with that story on 2026-12-03. Not released yet. The rename's rules for an
+agent, which no test holds either, are
+[CR232](cr232-no-test-holds-the-mm-journey-skills-rules-for-a-rename.md), captured at the
+story's Debt Review.
