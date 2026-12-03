@@ -209,10 +209,11 @@ Each step prints the commands it runs and one `ok` or `FAIL` line per check, end
 and what the scratch holds. It writes nothing.
 
 `setup` makes the scratch, records the real homes' journey trees and the real
-configuration file as a baseline, and creates and seeds the scratch home. It creates
-`ds11-real`, a journey that stands for one just renamed, and opens two sessions in it,
-each with its conversation. Route 1's probe extension, with one context capability and
-one table with a `journey` column, is added with route 1, in the last slice.
+configuration file as a baseline, and creates and seeds the scratch home. It installs
+the probe extension: one context capability, whose answer is a marker line, and one
+table, `ext_ds11_probe_notes`, with a `journey` column. It creates `ds11-real`, a
+journey that stands for one just renamed, and opens two sessions in it, each with its
+conversation.
 
 ### `stale`: a slug that names no journey
 
@@ -238,11 +239,11 @@ Everything it makes is named `ds11-…`.
 | 2 | `journey create` for a parent, `ds11-kobana-billing` under it, and a child under that; records of each core kind; the probe's row and binding; `mirror load` and `build load` in a named session | The home holds what the rename has to move, and the counts are recorded. |
 | 3 | `journey rename ds11-kobana-billing ds11-billing --dry-run` | The list names every kind step 2 made, the binding by extension, and the open session. No row changed. |
 | 4 | `journey rename ds11-kobana-billing ds11-billing` | One line, then what followed. `journeys` shows `ds11-billing` under the same parent with its child. Every count is equal, under the new slug. |
-| 5 | `mirror load --journey ds11-billing`, `build load ds11-billing` | The probe's marker is in the context. Builder shows the same position and folder. |
+| 5 | `mirror load --journey ds11-billing`, `build load ds11-billing` | The probe's marker is in the context. Builder shows the same method, position, and folder. Every `build load` starts a new conversation in its session, renamed journey or not: the step counts the one it starts. |
 | 6 | a turn logged by the session opened in step 2 | The conversation is filed under `ds11-billing`. |
 | 7 | `journey create ds11-kobana-billing`, then `mirror load --journey` for it | CR202's rename half: no marker in the new journey's context, and no binding. It is deleted again. |
 | 8 | the refusals: a slug that is a journey, a slug a task names with no journey, an unknown journey, a slug outside the grammar | One `Error:` line each, exit 1, no row changed, and `backups/` holds the same files. |
-| 9 | a seed file `ds11-billing.yaml`, then `journey rename ds11-billing ds11-kobana-billing` | The rename back names the file and leaves it unchanged. Every count is as step 2 recorded. |
+| 9 | a seed file `ds11-billing.yaml`, then `journey rename ds11-billing ds11-kobana-billing` | The rename back names the file and leaves it unchanged. Every count is equal under the old slug again, and is as step 2 recorded but for the conversation step 5's `build load` started. The tree is as step 2 recorded. |
 | 10 | `runtime diagnose` | No `orphaned_journey_reference`. |
 
 Steps 3 and 4 print their output in full. Read it: it is what a person decides from.
@@ -282,10 +283,10 @@ Otherwise his renames are first run at DS11's validation, each after its `--dry-
 |------|--------------|----------------|
 | 1 | the guard | The home is the copy. |
 | 2 | `journey rename <old> <new> --dry-run`, for each rename | Printed in full. No row changed. A refused rehearsal is a failure. A refused rename of the Navigator's is a `note` with its line: the route reports what the real home would refuse. |
-| 3 | `journey rename <old> <new>`, for each rename not refused | Each is renamed. The route records how long each holds the write lock. |
+| 3 | `journey rename <old> <new>`, for each rename not refused | Each is renamed. The route records how long each keeps other writers waiting: while it runs, another connection, with no busy timeout, asks for the write lock every 2 ms, and the longest stretch it is refused is the wait. |
 | 4 | the tree | Each renamed journey is where it was, under its new slug, with its children. Every other journey has the parent it had. |
 | 5 | the counts | Every count line is equal to the one `copy` recorded, with each old slug read as its new one. No line is left under an old slug. |
-| 6 | `journey rename <new> <old> --dry-run`, then `journey rename <new> <old>`, for each rename | Each dry run equals step 2's for its rename. After the renames back, the tree, every count line, and each table's hash equal `copy`'s baseline, the renamed journeys' and their children's `updated_at` excluded. |
+| 6 | `journey rename <new> <old> --dry-run`, then `journey rename <new> <old>`, for each rename, last first | Each dry run's list of what would follow equals step 2's. Child journeys are compared by number, because a child renamed in the same rehearsal reads under its other slug while it is. After the renames back, the tree, every count line, and each table's hash equal `copy`'s baseline, the renamed journeys' and their children's `updated_at` excluded. `copy` keeps a copy of the readied copy for this comparison. |
 | 7 | the summary | The journeys each shape picked, the refused renames with their lines, and each rename's lock time beside the 30 seconds every connection waits. |
 
 Read step 2's output yourself for an extension's rows and for what does not follow.
@@ -308,4 +309,45 @@ The real reorganization of the production home is DS11's validation.
 
 ## Validation Evidence
 
-Pending implementation and validation.
+### The Driver's run, 2026-12-02
+
+Clone at `2418015c`, with this route uncommitted. Mirror 0.44.2, Node v26.13.1
+(`/opt/homebrew/bin/node`), macOS.
+
+- **Automated:**
+  - `npm test`: 4010 tests, 0 failed, 3 skipped.
+  - `npm run typecheck` and `git diff --check`: clean.
+  - `npm run lint`: one warning, in `ts/test/scripts/testTempHomes.test.ts`, which this
+    story does not touch.
+  - The five repository checks: clean.
+  - The conversation lifecycle smoke: all checks passed. The Builder lifecycle smoke:
+    every sequence reached its end.
+- **`setup`:** 9 of 9.
+- **`stale`:** every writer refused `ds11-gone` and left nothing under it. Both
+  sessions' conversations stayed filed under `ds11-real`.
+- **`one`:** 73 of 73.
+  - The dry run and the rename listed 3 conversations, 1 memory, 1 task, 1
+    attachment, 2 sessions, the child, the probe's row and binding, the default
+    journey, the operating mode, and the open session.
+  - Step 5's `build load` started 1 conversation in session c. A control on a fresh
+    home showed that every `build load` does, with no rename involved.
+- **`copy` and `two`, on a copy of the development home** (`DS11_SOURCE_HOME` set to
+  `~/.mirror-minds/vinicius-dev`): 5 of 5 and 40 of 40, in 9 seconds.
+  - The copy held 41 MB, 21 journeys, 94 count lines, and 31 tables.
+  - The shapes picked three journeys:
+    - `mirror`, the most records (574): 100 conversations, 270 memories, 177 tasks,
+      67 sessions, 2 child journeys, and 27 rows of the session-export extension;
+    - `kia`, with child journeys (2);
+    - `mirror-ts-core`, with extension rows (57). It is a child of `mirror`, so a
+      child and its parent were renamed together.
+  - After the renames back, the tree, all 94 count lines, and all 31 tables' rows
+    were equal to the baseline, the renamed journeys' and their children's
+    `updated_at` excluded.
+  - The write lock kept other writers waiting 26 and 24 ms (`mirror` there and
+    back), 8 and 8 ms (`kia`), and 22 and 27 ms (`mirror-ts-core`). Every connection
+    waits up to 30 000 ms.
+  - The watcher was calibrated on its own: it read a 510 ms hold of the write lock as
+    510 ms.
+- **`untouched`:** 2 of 2, over the two real homes that have a database.
+
+Not run by the Driver: `copy` and `two` against the production home.

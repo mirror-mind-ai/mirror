@@ -840,6 +840,37 @@ governs.
        its own;
      - the digest rule dropped;
      - a second command that deletes, added outside the deletion's section.
+9. **Slice 7, the Navigator route, as built** (2026-12-02; the Driver's calls,
+   confirmed with the slice's commit). Where this and the test guide's first version
+   differ, this governs.
+   - **`setup` installs the probe extension,** with its context capability and a table,
+     `ext_ds11_probe_notes`, created by its own migration with a `journey` column.
+   - **`one` checks step 9 twice.**
+     - The rename back moves exactly what was there: the counts taken just before it,
+       read under the old slug.
+     - Compared with step 2, the only difference is the conversation that step 5's
+       `build load` starts.
+
+     Every `build load` starts a new conversation in its session, renamed journey or
+     not. A control on a fresh home showed it, and a `build load` with no session
+     starts one too. So the route counts that conversation instead of avoiding it.
+   - **`two` measures the write lock from outside.** While each rename runs, a second
+     connection with no busy timeout asks for the write lock every 2 ms. The longest
+     stretch it is refused is how long every other writer waited. The product does
+     not change for it. Calibrated on its own, it read a 510 ms hold as 510 ms.
+   - **`two`'s picks.** They take only slugs a shell word carries as they are, and none
+     of the Navigator's own renames. The renames go back last first. The dry runs'
+     lists compare child journeys by number, because a child renamed in the same
+     rehearsal reads under its other slug while it is.
+   - **`copy` keeps a copy of the readied copy.** `two`'s last comparison can then
+     leave out exactly the renamed journeys' and their children's `updated_at`,
+     whichever journeys `two` picks.
+   - **Measured** on a scratch home and on a copy of the development home, as US1's
+     Driver did. The test guide's Validation Evidence has the run. The production
+     copy is the Navigator's, at Validate.
+   - **Seen on the way, outside this story:** in the scratch, the conversations
+     each `build load` left behind stayed, with no messages. Whether a session's end
+     removes them was not checked.
 
 ## Approval Gate
 
