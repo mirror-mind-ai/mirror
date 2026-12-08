@@ -301,6 +301,16 @@ if [ -n "$REAL_SQLITE" ]; then
   # CV24.DS2: the four Conversation calls, on a scratch copy of a current home.
   mkdir -p "$WORK/lib-calls"
   sqlite3 "$HOME/.mirror-minds/smokeuser/memory.db" ".backup '$WORK/lib-calls/memory.db'"
+  # CV9.DS11.US2: a Conversation is filed only under a journey that exists, so the
+  # host makes its two journeys first, as Mirror Desktop does. `addJourney` takes
+  # the pre-write copy. It is removed here, so the check further down still says
+  # what the Conversation calls themselves took.
+  JOURNEYS_PROBE='const d = await import("mirror-mind/desktop");
+const made = ["smoke-journey", "other-journey"].map((slug) => d.addJourney(process.argv[1], { slug, name: slug, description: "A journey the package smoke files a Conversation under." }).journeyId);
+console.log(made.join("|"));'
+  check "a host makes the journeys its Conversations are filed under" \
+    "$(cd "$HOST" && node --input-type=module -e "$JOURNEYS_PROBE" "$WORK/lib-calls/memory.db" 2>/dev/null)" "smoke-journey|other-journey"
+  rm -rf "$WORK/lib-calls/backups"
   CALLS_PROBE='const d = await import("mirror-mind/desktop");
 const db = process.argv[1];
 const c = d.ensureConversation(db, { sessionId: "smoke-session", journeyId: "smoke-journey", title: "Smoke", interface: "smoke" });
@@ -335,7 +345,8 @@ mkdir -p "$WORK/lib-created"
 CREATE_PROBE='const d = await import("mirror-mind/desktop");
 const home = d.createHome({ homePath: process.argv[1], userName: "hostuser" });
 const state = d.inspectMigrationState(home.dbPath).state;
-const c = d.ensureConversation(home.dbPath, { sessionId: "s", journeyId: "j", title: "First", interface: "smoke" });
+d.addJourney(home.dbPath, { slug: "smoke-journey", name: "Smoke journey", description: "A journey the package smoke files a Conversation under." });
+const c = d.ensureConversation(home.dbPath, { sessionId: "s", journeyId: "smoke-journey", title: "First", interface: "smoke" });
 let again = "no";
 try { d.createHome({ homePath: process.argv[1], userName: "hostuser" }); } catch (e) { again = e instanceof d.CreateHomeRejectedError ? e.reason : "wrong"; }
 console.log([state, home.seeded.created >= 20, typeof c.conversationId, again].join("|"));'
@@ -351,7 +362,8 @@ if [ -n "$REAL_SQLITE" ]; then
 const db = process.argv[1];
 const shown = d.inspectMigrationState(db);
 const r = d.migrateHome(db, { expectedPending: shown.pending });
-const c = d.ensureConversation(db, { sessionId: "m", journeyId: "j", title: "After", interface: "smoke" });
+d.addJourney(db, { slug: "smoke-journey", name: "Smoke journey", description: "A journey the package smoke files a Conversation under." });
+const c = d.ensureConversation(db, { sessionId: "m", journeyId: "smoke-journey", title: "After", interface: "smoke" });
 let again = "no";
 try { d.migrateHome(db, { expectedPending: shown.pending }); } catch (e) { again = e instanceof d.MigrateHomeRejectedError ? e.reason : "wrong"; }
 console.log([shown.state, r.appliedIds.join(","), r.after.state, r.backup.sha256.length, typeof c.conversationId, again].join("|"));'
