@@ -54,7 +54,7 @@ command-line argument, never logged, and never included in an error message.
 
 **What it is:** the default directory for Mirror database backups, `<mirror home>/backups`.
 
-**Used by:** `backup`, `runtime backup`, the updater's backup stage, and the front door's pre-write snapshot.
+**Used by:** `backup`, `runtime backup`, the updater's backup stage, the front door's pre-write snapshot, and the dated archive the front door makes before a write once the newest is 20 hours old.
 
 **How to change it:** by changing the Mirror home. For one intentional destination, pass `backup --backup-dir <path>`. `BACKUP_DIR` is deprecated: `backup` warns and ignores it.
 

@@ -85,12 +85,17 @@ export async function claudeStop(stdin: string): Promise<number> {
 }
 
 /**
- * `log-session-end.sh`: close the session, then take the silent backup.
+ * `log-session-end.sh`: close the session.
  *
  * The runtime goes along as `--interface`, as Stop's does, for a session row
  * with no label. On a runtime that bounds this hook (Codex 1 s, Grok 1.5 s)
  * the close runs no LLM work and the next session start finishes the tail
- * (CV21.DS4.TS2); both calls then fit inside the bound.
+ * (CV21.DS4.TS2), so it fits inside the bound.
+ *
+ * Until CR233 this hook also ran `backup --silent`. A home is now archived
+ * before a write, once its newest archive is 20 hours old (`archiveStep.ts`),
+ * whether or not a session ever ends. An archive took 3 to 4 seconds on the
+ * two homes it was measured on, which is longer than those bounds.
  */
 export async function claudeSessionEnd(stdin: string): Promise<number> {
   const runtime = detectHookRuntime(parseHookPayload(stdin).raw);
@@ -99,7 +104,6 @@ export async function claudeSessionEnd(stdin: string): Promise<number> {
     ["conversation-logger", "session-end", "--interface", runtime],
     { stdin },
   );
-  await runFrontDoorQuietly("claude:session-end", ["backup", "--silent"]);
   return 0;
 }
 

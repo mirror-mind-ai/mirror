@@ -1166,10 +1166,10 @@ test("session_shutdown runs session-end-pi only after the pending user-prompt ha
       "/sessions/a.jsonl",
     ]);
     h.pi.execs[2]?.resolve("");
-    await tick();
-    assert.deepEqual(h.commands()[3], ["backup", "--silent"]);
-    h.pi.execs[3]?.resolve("");
     await shutdown;
+    // CR233: the close is the last thing a shutdown runs. The front door archives the
+    // home before a write, once its newest archive is 20 hours old, and no longer here.
+    assert.equal(h.pi.execs.length, 3, "no `backup` after the close");
   } finally {
     h.cleanup();
   }

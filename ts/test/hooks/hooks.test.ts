@@ -28,6 +28,7 @@ import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
 import { bootstrapDatabase } from "#db/bootstrap.ts";
 import { openDatabaseForBootstrap } from "#db/database.ts";
+import { recentArchive } from "#helpers/recentArchive.ts";
 import { parseHookPayload } from "#hooks/payload.ts";
 import { noteHookFailure } from "#hooks/runtime.ts";
 import {
@@ -1123,6 +1124,46 @@ describe("the entry point runs", () => {
 
     // Inside the checkout the project already carries the file.
     assert.equal(run("claude:session-start", REPO_ROOT), "", "Claude printed nothing before D13");
+  });
+
+  // CR233: a home is archived before a write, once its newest archive is 20
+  // hours old. Until then this hook ran `backup --silent` after the close: an
+  // archive for every session that ended, and none where a session end never
+  // reaches Mirror.
+  test("the session-end hook closes the session and makes no archive", () => {
+    const home = tmpHome();
+    bootstrapDatabase(join(home, "memory.db")).close();
+    // Archived an hour ago, under that hour's name: a second archive cannot hide behind it.
+    const archived = recentArchive(home, new Date(Date.now() - 60 * 60 * 1000));
+
+    execFileSync(
+      process.execPath,
+      [join(REPO_ROOT, "ts/src/hooks/main.ts"), "claude:session-end"],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          MEMORY_ENV: "production",
+          MIRROR_HOME: home,
+          MIRROR_USER: "",
+          DB_PATH: "",
+          OPENROUTER_API_KEY: "",
+          NODE_OPTIONS: "--no-warnings",
+        },
+        input: JSON.stringify({ session_id: "cr233-session-end" }),
+        timeout: 30_000,
+      },
+    );
+
+    assert.deepEqual(
+      readdirSync(join(home, "backups")).filter((name) => /^memory_.*\.zip$/.test(name)),
+      [archived],
+    );
+    const commands = readFileSync(join(home, "front-door.log"), "utf8")
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.split("\t")[2]);
+    assert.deepEqual(commands, ["conversation-logger"], "the close, and no `backup`");
   });
 
   test("a hook with no stdin at all does not hang or throw", () => {

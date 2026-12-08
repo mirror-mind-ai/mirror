@@ -19,7 +19,7 @@
  * - agent_settled      → the prompt's whole reply to `stop`, after the chain settles
  * - session_compact    → the folder left the transcript: `mirror doorman --forget`,
  *                        so the next ordinary turn is delivered whole (CV9.DS8.US5)
- * - session_shutdown   → close conversation (after the chain settles) + backup;
+ * - session_shutdown   → close conversation (after the chain settles);
  *                        the session's name cleared from the environment
  *
  * The session's name (CV9.DS8.US5, from TS1's P2 measurement on Pi 1.4.0): at
@@ -1013,10 +1013,14 @@ export default function (pi: ExtensionAPI) {
 		}),
 	);
 
-	// --- 6. session_shutdown → close conversation + backup ---
+	// --- 6. session_shutdown → close conversation ---
 	//
 	// Uses extract=False because extraction calls the LLM and can take 30s+.
 	// Extraction happens at the next session_start via extract_pending.
+	//
+	// Until CR233 this also ran `backup --silent`. The front door now archives
+	// the home before a write, once its newest archive is 20 hours old, so a
+	// session that stays open for days is archived too.
 
 	pi.on("session_shutdown", once("session_shutdown", async (_event, ctx) => {
 		const sessionId = ctx.sessionManager.getSessionFile() ?? null;
@@ -1034,8 +1038,5 @@ export default function (pi: ExtensionAPI) {
 			await runMirror(["conversation-logger", "session-end-pi", sessionId]);
 			log("INFO", `session closed: ${sessionId}`);
 		}
-
-		// The dated zip backup answers from TypeScript (CV22.DS7.TS1).
-		await runMirror(["backup", "--silent"]);
 	}));
 }

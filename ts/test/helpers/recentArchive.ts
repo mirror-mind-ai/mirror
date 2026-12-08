@@ -10,11 +10,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { archiveStamp } from "#backup/zipBackup.ts";
 
-/** Give `home` an archive dated now, so no write makes another. Answers its name. */
-export function recentArchive(home: string): string {
+/**
+ * Give `home` an archive written now, so no write makes another. Answers its
+ * name, which says `named`: a test that must tell this archive from one made
+ * in the same second names it for an earlier moment.
+ */
+export function recentArchive(home: string, named = new Date()): string {
   const backups = join(home, "backups");
   mkdirSync(backups, { recursive: true });
-  const name = `memory_${archiveStamp(new Date())}.zip`;
+  const name = `memory_${archiveStamp(named)}.zip`;
   // The rule reads its name and its time, and never opens it.
   writeFileSync(join(backups, name), "", { mode: 0o600 });
   return name;

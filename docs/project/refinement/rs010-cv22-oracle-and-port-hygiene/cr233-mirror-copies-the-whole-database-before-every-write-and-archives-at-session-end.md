@@ -666,6 +666,31 @@ five days old: the first run made `memory_20261208_215543.zip` there, in 3.8 s, 
 `front-door.log` records. It is a whole, valid archive, and it was left where it is.
 Until CR182 is mended, a suite run archives the developer's home whenever one is due.
 
+### Implementation, 2026-12-08: a session's end (the second of three commits)
+
+Built on `main`, after the archive check was pushed in `5756aa8a`.
+
+- **The change.** `claudeSessionEnd` in `ts/src/hooks/claude.ts` and the shutdown handler
+  in `.pi/extensions/mirror-logger.ts` close the session and no longer run
+  `backup --silent`. `mirror backup` is as it was.
+- **Tests.** `ts/test/hooks/hooks.test.ts`, "the session-end hook closes the session and
+  makes no archive", written first. Against the hook as it was, it failed for the reason
+  this CR names: a home archived an hour before gained a second archive at the session's
+  end. `ts/test/pi/mirrorLoggerExtension.test.ts` now holds that the close is the last
+  command a shutdown runs.
+- **Docs.** The runtime-interface spec's event table has four rows and says no runtime
+  owes Mirror a backup. Its four per-runtime tables say "Session end". Two sentences
+  that had the backup follow the close say what the hook does now, and Grok's
+  measurement keeps its record that the backup was written then.
+  `docs/reference/configuration.md` names the dated archive among what `backups/` holds.
+- **Checks.** `npm run typecheck` clean, `npm run lint` with the same one warning,
+  `npm test` 4,046 tests with 4,043 passed and 3 skipped, the four repository checks
+  clean, and the conversation lifecycle, MCP, and npm package smokes passed.
+
+The push of the first commit, on CI (run 48177497070, `5756aa8a`): all four jobs
+succeeded. `smoke` is green on `main` again, and `windows-install-kind` ran the archive
+check's two test files.
+
 ## Outcome
 
 Open.

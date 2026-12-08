@@ -91,14 +91,13 @@ required command, and any arguments the runtime must supply.
 | User prompt | `mirror conversation-logger user-prompt --interface <name>`, its JSON payload on stdin or as `--payload` | `session_id`, `prompt`, `turn_id` |
 | Assistant response | `mirror conversation-logger stop --interface <name>`, likewise; see the note below | `session_id`, `turn_id`, `last_assistant_message` |
 | Session end | `mirror conversation-logger session-end` or `session-end-pi <id>` | see note below |
-| Backup | `mirror backup --silent` | none |
 
-Backup runs at session end immediately after the session-end command.
-`--silent` hides progress, never failure (CR060): a backup that wrote no
-archive exits 1 with one stderr line, `backup: no archive was written: <why>`.
-The Pi extension logs that line as a WARN in `mirror-logger.log`, the hook
-wrappers record the exit in `hooks.log`, and the front-door log records why,
-as a content-free category such as `backup=database_missing`.
+No runtime owes Mirror a backup. The front door archives a home on its own,
+before a write, once its newest archive is more than 20 hours old
+([REFERENCE, Data at rest](../../../../REFERENCE.md#data-at-rest)). Until CR233
+a fifth row stood here: `mirror backup --silent`, run after the session-end
+command. It made an archive for every session that ended, and none for a
+session that stayed open or whose end never reached Mirror.
 
 **The hook runtimes do all of this in one process per event.** Claude Code
 and the packaged plugin register short shell wrappers (`.claude/hooks/`,
@@ -292,7 +291,7 @@ detection when the row has none):
   has ended binds a new conversation, so a `codex resume` does not write into a closed
   one; and a conversation already ended is not closed twice. It writes
   `ended_at`, marks the session inactive, backfills, flags the conversation
-  `close_tail_pending`, and returns; the backup follows inside the bound. The next
+  `close_tail_pending`, and returns, inside the bound. The next
   session start's maintenance, on any runtime, extracts the conversation
   (`extractPending`) and then finishes the tail (`Finished deferred close tails: N`,
   five per start, FIFO). A Codex conversation's memories, title, summary, and tags
@@ -516,7 +515,7 @@ What a turn costs, and where it is counted, is in
 | User prompt | `.claude/hooks/log-user-prompt.sh` | `claude:user-prompt` | `UserPromptSubmit` |
 | Mirror context, through the one doorman | `.claude/hooks/mirror-inject.sh` | `claude:inject` | `UserPromptSubmit` |
 | Assistant reply | `.claude/hooks/log-assistant-reply.sh` | `claude:stop` | `Stop` |
-| Session end + backup | `.claude/hooks/log-session-end.sh` | `claude:session-end` | `SessionEnd` |
+| Session end | `.claude/hooks/log-session-end.sh` | `claude:session-end` | `SessionEnd` |
 
 Hook wrappers are registered in `.claude/settings.json`, whose allowlist grants
 nothing under `ts/src/hooks` and never a bare `node *`, which would be an
@@ -601,7 +600,7 @@ to remove when the route is done.
 | Session start | `.pi/extensions/mirror-logger.ts` | `session_start` |
 | User prompt | `.pi/extensions/mirror-logger.ts` | `input`, then `before_agent_start` |
 | Assistant response | `.pi/extensions/mirror-logger.ts` | `agent_end`, then `agent_settled` |
-| Session end + backup | `.pi/extensions/mirror-logger.ts` | `session_shutdown` |
+| Session end | `.pi/extensions/mirror-logger.ts` | `session_shutdown` |
 | Mirror context, through the one doorman (`mirror doorman`, awaited) | `.pi/extensions/mirror-logger.ts` | `before_agent_start` |
 | The folder left the transcript (`mirror doorman --forget`) | `.pi/extensions/mirror-logger.ts` | `session_compact` |
 
@@ -650,7 +649,7 @@ active rule set. Skills are the plugin's, as `mm:*`, invoked as
 | Session start | plugin `SessionStart` hook | Session start |
 | User prompt | plugin `UserPromptSubmit` hooks | Each prompt |
 | Assistant response | plugin `Stop` hook | Each reply |
-| Session end + backup | plugin `SessionEnd` hook, with the deferred tail and the stale-orphan fallback close | Daemon reaps the idle thread |
+| Session end | plugin `SessionEnd` hook, with the deferred tail and the stale-orphan fallback close | Daemon reaps the idle thread |
 | Mirror context, through the one doorman | plugin `UserPromptSubmit` inject hook | Each prompt |
 
 Codex installs the shipped plugin from the package's marketplace
@@ -675,7 +674,7 @@ CV21.DS4.TS5.
 | Session start | plugin `SessionStart` hook (its `additionalContext` is discarded; the Operating Instructions arrive as the home-level rule) | Session start |
 | User prompt | plugin `UserPromptSubmit` hooks: the logger logs the prompt; the inject hook returns at once, since Grok discards prompt context (CR143) | Each prompt |
 | Assistant response | plugin `Stop` hook; Grok also fires a Stop at session end, which adds nothing | Each reply, and session end |
-| Session end + backup | plugin `SessionEnd` hook under Grok's 1.5 s bound, with the deferred tail | TUI quit, or the headless process ending |
+| Session end | plugin `SessionEnd` hook under Grok's 1.5 s bound, with the deferred tail | TUI quit, or the headless process ending |
 | Mirror load | the `/mm-mirror` skill, explicit | Explicit invocation |
 
 Grok Build installs the shipped plugin as a trusted copy —
@@ -694,8 +693,9 @@ Grok's guide gives a `SessionEnd` hook 1.5 s by default, a plugin's hook at most
 that default whatever its own `timeout`, and exit at most 10 s for all of them;
 the shared hook closes without its LLM tail and the next session start finishes
 it (CV21.DS4.TS2) — measured on 1.0.62: `ended_at` 213–259 ms after SessionEnd,
-the backup written, the tail finished at the next start with a key
-(CV21.DS10.US3). The MCP server attaches to every session (CV21.DS10.TS2); the
+the tail finished at the next start with a key (CV21.DS10.US3). That hook then
+also ran `backup --silent`, and the measurement found its backup written; CR233
+took the archive out of the hook. The MCP server attaches to every session (CV21.DS10.TS2); the
 model reaches its seven tools as `mirror-mind__<tool>` through Grok's
 `search_tool` and `use_tool` meta-tools, and the session-start count and the
 headless `init` snapshot are taken while the server is still `pending`. What
