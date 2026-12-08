@@ -672,7 +672,7 @@ Reports the installed version, the install (as `runtime status` does), repositor
 mirror runtime diagnose [--mirror-home PATH]
 ```
 
-Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_migration_pending`, `core_migration_unknown`, `extension_migration_pending`, `extension_migration_unknown`, `extension_migration_checksum_drift`, `extension_manifest_invalid`, `database_missing`, `mirror_home_missing`, `identity_key_outside_grammar`, `orphaned_journey_reference`; for the home's extensions plugin, `ext_plugin_codex_cache_stale`, `ext_plugin_agy_copy_stale`, `ext_plugin_grok_copy_stale`, `ext_plugin_claude_link_dangling`, `ext_plugin_grok_copies_duplicated`, each naming the one command that brings the runtime level). Each finding carries severity, subject, recommendation, and a repair route. Read-only. It grades the install's own checkout: run inside another project, it reports none of that project's files.
+Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_migration_pending`, `core_migration_unknown`, `extension_migration_pending`, `extension_migration_unknown`, `extension_migration_checksum_drift`, `extension_manifest_invalid`, `database_missing`, `mirror_home_missing`, `identity_key_outside_grammar`, `orphaned_journey_reference`, `archive_overdue`; for the home's extensions plugin, `ext_plugin_codex_cache_stale`, `ext_plugin_agy_copy_stale`, `ext_plugin_grok_copy_stale`, `ext_plugin_claude_link_dangling`, `ext_plugin_grok_copies_duplicated`, each naming the one command that brings the runtime level). Each finding carries severity, subject, recommendation, and a repair route. Read-only. It grades the install's own checkout: run inside another project, it reports none of that project's files.
 
 It also knows the plugin wiring (CV21.DS4.TS6). Codex copies the plugin into a versioned cache (`$CODEX_HOME/plugins/cache/mirror-mind/mirror-mind/<version>`, default `~/.codex`), so an npm update changes the install but not that copy: when the newest cached version is behind the installed one, diagnose reports `codex_plugin_cache_behind` (severity: warning) naming both versions and the level-up command — `codex plugin add mirror-mind@mirror-mind`, the re-add, because Codex 0.163.0 has no plugin-update verb. Claude Code links the plugin in place (`~/.claude/skills/mirror-mind`); a link whose target no longer reads is `claude_plugin_link_dangling` (severity: warning) with a relink route. Grok Build copies the plugin too, under `$GROK_HOME/installed-plugins/` (default `~/.grok`), keyed by the install path's spelling, and `grok plugin update` leaves a local copy as it is (CV21.DS10.US1, grok 1.0.62): a copy behind the installed version is `grok_plugin_copy_behind` (severity: warning), repaired by `grok plugin uninstall mirror-mind --confirm && grok plugin install "<pkg>/plugins/mirror-mind" --trust` with the install's own path; two copies — a plugin installed again from a differently spelt path — are `grok_plugin_copies_duplicated` (severity: warning), uninstalled until one remains and then reinstalled; the rule link `~/.grok/rules/mirror-mind.md` whose target no longer reads is `grok_rules_link_dangling` (severity: warning), relinked or removed. Antigravity stages a copy as well, under `~/.gemini/config/plugins/mirror-mind/`, and an update leaves it as it was (CV21.DS11.TS4, agy 1.4.7): a copy behind the installed version is `agy_plugin_copy_behind` (severity: warning), repaired by `agy plugin install "<pkg>/plugins/mirror-mind"` with the install's own path, the line `mirror init` prints; installing again replaces the copy. Absence is not drift: a machine with no Codex cache, no Claude link, no agy copy, and no Grok copy or rule reports none of them.
 
@@ -683,7 +683,9 @@ mirror runtime backup [--mirror-home PATH]
 mirror runtime backup --verify PATH_TO_BACKUP.zip
 ```
 
-A backup archive holds one member, `memory.db`: a consistent snapshot of the database as committed, in WAL mode, taken with `VACUUM INTO` and checked before it is written. The snapshot is staged in a private directory under the OS temp dir, never in the backups directory, so a backup needs free temp space about the size of the database; `TMPDIR` moves it, and a backup that cannot stage it fails with `backup: no archive was written:` and the reason. Archives written before CR061 may also carry `memory.db-wal` and `memory.db-shm`. Verification checks that the zip is readable, holds `memory.db` and nothing but SQLite's own files, and has no unsafe archive paths, then extracts `memory.db` and runs `PRAGMA quick_check` on it. Recovery is manual in this version: stop active runtime sessions, move current database files aside, extract the backup into the Mirror home, and rerun `runtime status`.
+A backup archive holds one member, `memory.db`: a consistent snapshot of the database as committed, in WAL mode, taken with `VACUUM INTO` and checked before it is written. The snapshot is staged in a private directory under the OS temp dir, never in the backups directory, so a backup needs free temp space about the size of the database; `TMPDIR` moves it, and a backup that cannot stage it fails with `backup: no archive was written:` and the reason. Archives written before CR061 may also carry `memory.db-wal` and `memory.db-shm`. Verification checks that the zip is readable, holds `memory.db` and nothing but SQLite's own files, and has no unsafe archive paths, then extracts `memory.db` and runs `PRAGMA quick_check` on it. Recovery is manual in this version: stop active runtime sessions, move current database files aside, extract the backup into the Mirror home, and rerun `runtime status`. The [troubleshooting guide](docs/process/troubleshooting.md#recovery--restore-a-dated-archive) has the commands.
+
+Mirror also makes this archive on its own, before a command writes, once the newest one is more than 20 hours old ([Data at rest](#data-at-rest)).
 
 ### Update planning
 
@@ -1053,13 +1055,31 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
 - **Pre-write backup:** every front-door live write first snapshots the
   database (WAL-safe `VACUUM INTO`) to `<mirror home>/backups/`
   `frontdoor-pre-write-backup.db`. The name is fixed and overwritten per write:
-  it is an undo of the most recent routed write, not an archive — scheduled
-  archives remain `mm-backup`'s job. Each write snapshots into a staging file
+  it is an undo of the most recent routed write, not an archive — the dated
+  archive, below, is. Each write snapshots into a staging file
   of its own and promotes it with an atomic rename, so concurrent writes —
   Claude Code's parallel prompt hooks, Pi's session maintenance and its
   opening prompt — never collide, and the fixed file is never half-written.
   A staging file left by a writer that was killed mid-snapshot is removed by
   the next write, once its process is gone and it is ten minutes old.
+- **Dated archive:** before a command writes, Mirror archives the home to
+  `<mirror home>/backups/memory_<stamp>.zip` when the newest such archive is
+  more than 20 hours old, or when there is none (CR233). So a home in use is
+  archived about once a day, on every runtime, however long a session stays
+  open. The write waits for the archive: 3 to 4 seconds on the two homes it
+  was measured on, with databases of 64 and 105 MB. `front-door.log` names each
+  one with the command that was about to write and the seconds it took.
+  - The age is the archive's modification time, not the local time in its
+    name, so a change of time zone does not move it.
+  - A command that only reads makes none. Neither does one that is refused
+    before it writes, or a call from Mirror Desktop.
+  - An archive that cannot be written never stops the write. It is one
+    `archive_failed` line a day in `front-door.log`, logged as information and
+    not as an error, and `mirror runtime diagnose` reports `archive_overdue`
+    once the database has been written after an archive more than two days
+    old.
+  - Archives are removed 30 days after the date in their name, when the next
+    one is made. `mirror backup` makes one whenever you ask.
 - **Deletion backup:** deleting a journey with its records, from
   `mirror journey delete` or from Mirror Desktop, first copies the whole
   database to `<mirror home>/backups/`

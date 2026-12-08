@@ -14,6 +14,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
@@ -24,6 +25,7 @@ import { KNOWN_MIGRATION_IDS } from "#db/schemaState.ts";
 import { checksum } from "#extensions/migrations.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import {
+  archiveOverdueFindings,
   type DriftFinding,
   deferredCloseTailFindings,
   diagnoseRuntime,
@@ -713,4 +715,112 @@ test("CR187: no key is an attention finding that names the file the key goes in"
 test("CR187: a configured key is no finding, and its value is printed nowhere", () => {
   const env = { OPENROUTER_API_KEY: "sk-or-canary-7f3a" } as NodeJS.ProcessEnv;
   assert.deepEqual(openRouterKeyFindings(env), []);
+});
+
+// --- CR233: a home whose dated archive is not being made --------------------------
+
+const ARCHIVE_HOUR = 3_600_000;
+
+/** A home with a database written just now, and an archive `hours` old, or none. */
+function homeWithArchive(hours: number | null): { dbPath: string; root: string } {
+  const root = tempDir("diagnose-archive-overdue-");
+  const dbPath = join(root, "memory.db");
+  const db = new DatabaseSync(dbPath);
+  db.exec("CREATE TABLE notes (id INTEGER PRIMARY KEY)");
+  db.close();
+  if (hours !== null) {
+    mkdirSync(join(root, "backups"));
+    const archive = join(root, "backups", "memory_20261201_090000.zip");
+    writeFileSync(archive, "only its name and time are read");
+    const made = new Date(Date.now() - hours * ARCHIVE_HOUR);
+    utimesSync(archive, made, made);
+  }
+  return { dbPath, root };
+}
+
+test("CR233: a home written after an archive three days old is one finding", () => {
+  const { dbPath } = homeWithArchive(72);
+
+  const findings = archiveOverdueFindings({ db_path: dbPath, db_exists: true });
+
+  assert.equal(findings.length, 1);
+  const finding = findings[0] as DriftFinding;
+  assert.equal(finding.code, "archive_overdue");
+  assert.equal(finding.severity, "attention");
+  assert.equal(finding.subject, "archive");
+  assert.equal(
+    finding.detail,
+    "the newest archive of this home is 3 days old, and the database was written after it",
+  );
+  assert.match(finding.recommendation, /`mirror backup`/u);
+  assert.equal(finding.repair_route, "mirror backup");
+});
+
+test("CR233: an archive as old, with nothing written since, is no finding", () => {
+  const { dbPath } = homeWithArchive(72);
+  const before = new Date(Date.now() - 80 * ARCHIVE_HOUR);
+  utimesSync(dbPath, before, before);
+
+  assert.deepEqual(archiveOverdueFindings({ db_path: dbPath, db_exists: true }), []);
+});
+
+test("CR233: an archive under two days old is no finding, and neither is a home just made", () => {
+  assert.deepEqual(
+    archiveOverdueFindings({ db_path: homeWithArchive(47).dbPath, db_exists: true }),
+    [],
+  );
+  assert.deepEqual(
+    archiveOverdueFindings({ db_path: homeWithArchive(null).dbPath, db_exists: true }),
+    [],
+  );
+  assert.deepEqual(archiveOverdueFindings({ db_path: null, db_exists: false }), []);
+  assert.deepEqual(
+    archiveOverdueFindings({
+      db_path: join(tempDir("diagnose-archive-overdue-"), "memory.db"),
+      db_exists: false,
+    }),
+    [],
+  );
+});
+
+// Where the filesystem keeps no birth time, the home's age is unknown and nothing is claimed.
+const NO_BIRTH_TIME = statSync(import.meta.filename).birthtimeMs <= 0;
+
+test("CR233: a home three days old, written, with no archive at all is a finding", {
+  skip: NO_BIRTH_TIME,
+}, () => {
+  const { dbPath } = homeWithArchive(null);
+  const written = new Date(Date.now() + ARCHIVE_HOUR);
+  utimesSync(dbPath, written, written);
+  // An hour past three days: the database was born in this same millisecond.
+  const threeDaysOn = new Date(Date.now() + 73 * ARCHIVE_HOUR);
+
+  const findings = archiveOverdueFindings({ db_path: dbPath, db_exists: true }, threeDaysOn);
+
+  assert.equal(findings.length, 1);
+  assert.equal(
+    (findings[0] as DriftFinding).detail,
+    "this home has no archive, and its database is 3 days old",
+  );
+});
+
+test("CR233: the finding quotes the last failed archive the log holds", () => {
+  const { dbPath, root } = homeWithArchive(72);
+  writeFileSync(
+    join(root, "front-door.log"),
+    [
+      "2026-12-06T09:00:00.000Z\tINFO\tmirror\tts\texit=0\tarchive_failed reason=ENOENT",
+      "2026-12-07T09:00:00.000Z\tINFO\tconversation-logger\tts\texit=0\tarchive_failed reason=EACCES",
+      "2026-12-07T09:00:01.000Z\tINFO\tconversation-logger\tts\texit=0\t",
+      "",
+    ].join("\n"),
+  );
+
+  const [finding] = archiveOverdueFindings({ db_path: dbPath, db_exists: true });
+
+  assert.equal(
+    finding?.detail,
+    "the newest archive of this home is 3 days old, and the database was written after it; " +
+      "the last archive failed at 2026-12-07T09:00:00.000Z (reason=EACCES)",
+  );
 });

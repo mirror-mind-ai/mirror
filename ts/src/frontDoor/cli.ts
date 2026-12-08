@@ -84,6 +84,7 @@ import { computeWeekRange } from "#tasks/weekView.ts";
 import { expandHome } from "#util/paths.ts";
 import { PROGRAM } from "#util/program.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
+import { withArchiveStep } from "./archiveStep.ts";
 import { hasOption, looksLikeAnOption, optionValue, stripOptionWithValue } from "./args.ts";
 import { canonicalArgv } from "./argvShape.ts";
 import { createBuildLoadRuntime } from "./buildLoadRuntime.ts";
@@ -1955,7 +1956,9 @@ export async function main(rawArgv = process.argv.slice(2)): Promise<number> {
     return answer.exitCode;
   }
   try {
-    const outcome = await dispatch(argv);
+    // For as long as the command runs, the home's dated archive is made before
+    // a live write it opens, when one is due (CR233).
+    const outcome = await withArchiveStep(decision.command, () => dispatch(argv));
     logFrontDoor(logPath, {
       command: decision.command,
       route: decision.engine,

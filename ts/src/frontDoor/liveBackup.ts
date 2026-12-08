@@ -48,6 +48,27 @@ export function backupPathFor(dbPath: string): string {
   return join(dirname(dbPath), BACKUP_DIR_NAME, BACKUP_FILE_NAME);
 }
 
+/** A step a process asks to have run before each live write it opens. It must not throw. */
+export type BeforeLiveWrite = (dbPath: string) => void;
+
+let beforeLiveWrite: BeforeLiveWrite | null = null;
+
+/**
+ * Name the step to run before each live write this process opens, and answer
+ * the one it replaces, so a caller can put it back. `null` names none.
+ *
+ * Mirror's own processes, the CLI and the hook entry, name the home's dated
+ * archive here for as long as a command runs (`archiveStep.ts`, CR233). It runs
+ * where the write is opened and nowhere earlier, so a command that is refused
+ * before it opens anything makes no archive, as it takes no copy. A host that
+ * embeds the core names nothing, and its calls open as they always did.
+ */
+export function setBeforeLiveWrite(step: BeforeLiveWrite | null): BeforeLiveWrite | null {
+  const previous = beforeLiveWrite;
+  beforeLiveWrite = step;
+  return previous;
+}
+
 /** The name a writer gives its staging file: `<fixed name>.<pid>-<12 hex>.staging`. */
 const STAGING_FILE = /^frontdoor-pre-write-backup\.db\.(\d+)-[0-9a-f]{12}\.staging$/;
 
@@ -55,6 +76,7 @@ const STAGING_FILE = /^frontdoor-pre-write-backup\.db\.(\d+)-[0-9a-f]{12}\.stagi
  * Open the live database for ONE routed write, behind a verified pre-write
  * snapshot. The only sanctioned way to open a live `memory.db` for writing.
  *
+ * 0. The step the process named with `setBeforeLiveWrite`, when it named one.
  * 1. Snapshot into a staging file unique to this process and call
  *    (WAL-correct via `VACUUM INTO`; owner-only: 0700 dir, 0600 file).
  * 2. The backup gate verifies the staging file's hash, and the database opens.
@@ -65,6 +87,7 @@ const STAGING_FILE = /^frontdoor-pre-write-backup\.db\.(\d+)-[0-9a-f]{12}\.stagi
  * staging file a KILLED writer left behind is swept first (finding N4).
  */
 export function openLiveWriteDatabase(dbPath: string): WritableDatabase {
+  beforeLiveWrite?.(dbPath);
   const backupPath = backupPathFor(dbPath);
   mkdirSync(dirname(backupPath), { recursive: true, mode: 0o700 });
   sweepAbandoned(dirname(backupPath), STAGING_FILE);

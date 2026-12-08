@@ -432,6 +432,32 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
    of its own.
 4. **Navigator.** Driver `@viniciusteles`, Delivery `main`.
 
+### Decisions taken during implementation
+
+1. **Driver, 2026-12-08, confirmed by the Navigator the same day: where the archive
+   step runs.**
+   Scope 4 had each route run the step beside the one that readies the database. Built
+   that way, a refused `journey create` made an archive: the journey call checks its
+   request after the route has handed it over, and this project holds that a refusal
+   writes nothing (`assertRefused`, and the decision that a refusal costs no pre-write
+   snapshot). So the step runs where a live write is opened. `openLiveWriteDatabase` runs
+   the step its process named, and only the CLI and the hook entry name one, for as long
+   as a command runs (`withArchiveStep`). What scope 4 was for holds: a read makes none, a
+   host's call makes none, and no route can forget the step. What it said in so many
+   words does not: the front door's own opener now runs the step, when its process asked.
+2. **Driver.** A failed archive is tried again at the next write. Only its log line is
+   once a day. The folder is tried before the database is copied, so a `backups/` that
+   cannot be written, or a link whose folder is gone, costs a system call each time and
+   not a snapshot.
+3. **Driver.** An archive dated up to a minute past the clock's reading still counts. A
+   file written a moment ago can carry a time a fraction past it.
+4. **Driver.** `archive_overdue` measures a home with no archive from its database's
+   birth, so a home just made is not reported for an archive it has not had time to
+   need. Where the filesystem keeps no birth time, nothing is claimed.
+5. **Driver.** `repair-encoding --apply --no-backup` skips the repair's own archive, as
+   before. The home's dated archive follows its own rule, so that command can still make
+   one when one is due.
+
 ### Release note draft
 
 > **Mirror no longer copies your whole database on every turn, and archives your home
@@ -578,6 +604,67 @@ Read at `a584feec`, for the review.
   `mirrorNodeRule.test.ts`.
 - **Tests that run through a narrowed writer.** `ts/test/db/conversationWriteHandle.test.ts`
   and `ts/test/db/ledgerOpen.test.ts`.
+
+### Implementation, 2026-12-08: the archive check (the first of three commits)
+
+Built on `main`. The session end's archive and the copy before a turn's write are as
+they were: they are the second and third commits.
+
+- **The rule,** `ts/src/backup/archiveDue.ts`: `archiveIsDue`, `newestArchiveInstant`,
+  and `archiveIfDue`, which makes the archive as `mirror backup --silent` does and
+  answers `not_due`, `made`, or `failed`.
+- **The step,** `ts/src/frontDoor/archiveStep.ts`: `archiveBeforeWrite` runs the rule and
+  writes the log line, and `withArchiveStep` names it for as long as a command runs.
+  `ts/src/frontDoor/liveBackup.ts` runs the named step where a live write opens.
+  `main` in `ts/src/frontDoor/cli.ts` and `runAsEntry` in `ts/src/hooks/main.ts` name it.
+- **The finding,** `archiveOverdueFindings` in `ts/src/runtime/diagnose.ts`.
+- **Tests,** written before the rule and the finding, and with the step:
+  `ts/test/backup/archiveDue.test.ts` (11), `ts/test/frontDoor/archiveStep.test.ts` (10),
+  `ts/test/frontDoor/archiveStepCli.test.ts` (8, through the real front door, two writers
+  at once among them), five in `ts/test/runtime/diagnose.test.ts`, and one in
+  `ts/test/hooks/agy.test.ts`: an Antigravity Stop makes the archive and keeps stdout to
+  its contract.
+- **What the step changed elsewhere.** Three tests counted the lines of `front-door.log`
+  or the files of `backups/` on a home never archived. They now start from a home
+  archived a moment ago (`ts/test/helpers/recentArchive.ts`). A fourth, "a journey that
+  cannot be created is refused in one line, and nothing is written", failed under scope
+  4's first placement and is the reason for decision 1 above. It passes unchanged.
+- **The Windows job** runs the rule's and the step's tests. It has not run yet.
+- **Docs.** REFERENCE (Data at rest, Backup, the finding's code) and the troubleshooting
+  guide's new restore, whose commands were run once on a scratch home: the archive
+  verified, and the restored home read as it had before the archive.
+
+Checks, on the Driver's machine, Node 26.13.1:
+
+- `npm run typecheck`, clean. `npm run lint`, one warning, in
+  `ts/test/scripts/testTempHomes.test.ts`, which this work does not touch.
+- `npm test`: 4,043 tests, 4,040 passed, 3 skipped, none failed.
+- `checkPackContents`, `checkDocLinks`, `checkSkillCommandParity`,
+  `buildClaudePlugin --check`, and `checkRetiredSurfaces`, clean. The last reads the git
+  index, where the new files are not yet.
+- The migration and bootstrap parity proofs, and the four end-to-end smokes, passed.
+  `smoke_mirror_mcp.sh` passed.
+
+Two gates were not green, and neither was this work's:
+
+- **`smoke_npm_package.sh` failed five checks, on `main` too.** Its host probes filed a
+  Conversation under `smoke-journey` and `j`, which no journey had, and since `31333343`
+  (CV9.DS11.US2, 2026-12-02) the host calls refuse that: `unknown_journey`. CI's `smoke`
+  job had failed at this step since the push of `a584feec` on 2026-12-03 (run
+  47088663437). The Navigator had it mended first, in `2a725bbc`: the probes make their
+  journeys with `addJourney`. With this work the smoke passes, 112 checks.
+- **`smoke_claude_plugin.sh` fails its missing-hook step on this machine,** which has a
+  global `mirror-hook`:
+  [CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md). It was not
+  run on a tree without this work.
+
+One thing the suite did to a real home. `npm test` writes a row into the developer's
+real home
+([CR182](cr182-the-consult-replay-test-writes-a-row-into-the-developer-s-real-home.md)).
+That write now runs the archive step, and the development home's newest archive was
+five days old: the first run made `memory_20261208_215543.zip` there, in 3.8 s, as its
+`front-door.log` records. It is a whole, valid archive, and it was left where it is.
+Until CR182 is mended, a suite run archives the developer's home whenever one is due.
 
 ## Outcome
 

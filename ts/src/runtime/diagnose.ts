@@ -26,6 +26,7 @@
 
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, posix, win32 } from "node:path";
+import { ARCHIVE_FAILED, backupsDirFor, newestArchiveInstant } from "#backup/archiveDue.ts";
 import { openDatabaseReadOnly } from "#db/database.ts";
 import {
   type ExtensionPluginReport,
@@ -251,6 +252,97 @@ export function frontDoorErrorFindings(
       recommendation:
         "inspect the front-door log; rule out routing, schema-guard, and backup failures",
       repair_route: "review front-door.log",
+    },
+  ];
+}
+
+/** An archive is due after 20 hours. One this old, with writes after it, is not being made. */
+const ARCHIVE_OVERDUE_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * When the database was born and when it was last written: its own time, or its
+ * write-ahead log's when that holds pages. A birth time of zero is a filesystem
+ * that keeps none.
+ */
+function databaseTimes(dbPath: string): { born: number | null; written: number } | null {
+  try {
+    const stats = statSync(dbPath);
+    let written = stats.mtimeMs;
+    try {
+      // A reader creates an empty log; only one holding pages records a write.
+      const wal = statSync(`${dbPath}-wal`);
+      if (wal.size > 0) written = Math.max(written, wal.mtimeMs);
+    } catch {
+      // No log: the database's own time stands.
+    }
+    return { born: stats.birthtimeMs > 0 ? stats.birthtimeMs : null, written };
+  } catch {
+    return null;
+  }
+}
+
+/** The last failed archive `front-door.log` holds, as the step recorded it, or null. */
+function lastArchiveFailure(dbPath: string): { at: string; reason: string } | null {
+  let lines: string[];
+  try {
+    lines = readFileSync(join(dirname(dbPath), "front-door.log"), "utf8").split("\n");
+  } catch {
+    return null;
+  }
+  for (const line of lines.slice(-FRONT_DOOR_TAIL_LINES).reverse()) {
+    const parts = line.split("\t");
+    const detail = parts[5] ?? "";
+    if (!detail.startsWith(`${ARCHIVE_FAILED} `)) continue;
+    if (parseLogTimestamp(parts[0] as string) === null) continue;
+    return { at: parts[0] as string, reason: detail.slice(ARCHIVE_FAILED.length + 1) };
+  }
+  return null;
+}
+
+/**
+ * CR233: the front door archives a home before the first write once its newest
+ * archive is 20 hours old, and that step never stops a write. So an archive that
+ * cannot be made costs nothing a person would notice, and this is where it is
+ * said: the database was written after its newest archive, and that archive is
+ * more than two days old.
+ *
+ * A home with no archive is measured from its database's birth, so a home just
+ * made is not reported for an archive it has not had time to need. Where the
+ * filesystem keeps no birth time, the age is unknown and nothing is claimed.
+ * A home nobody wrote to since its archive needs no newer one, however old.
+ */
+export function archiveOverdueFindings(
+  report: Pick<RuntimeStatusReport, "db_path" | "db_exists">,
+  now: Date = new Date(),
+): DriftFinding[] {
+  if (report.db_path === null || !report.db_exists) return [];
+  const times = databaseTimes(report.db_path);
+  if (times === null) return [];
+  const nowMs = now.getTime();
+  const newest = newestArchiveInstant(backupsDirFor(report.db_path), nowMs);
+  const reference = newest ?? times.born;
+  if (reference === null) return [];
+  if (nowMs - reference <= ARCHIVE_OVERDUE_MS || times.written <= reference) return [];
+
+  const days = Math.floor((nowMs - reference) / (24 * 60 * 60 * 1000));
+  const failure = lastArchiveFailure(report.db_path);
+  const state =
+    newest === null
+      ? `this home has no archive, and its database is ${days} days old`
+      : `the newest archive of this home is ${days} days old, and the database was written after it`;
+  return [
+    {
+      code: "archive_overdue",
+      severity: "attention",
+      subject: "archive",
+      detail:
+        failure === null
+          ? state
+          : `${state}; the last archive failed at ${failure.at} (${failure.reason})`,
+      recommendation:
+        "run `mirror backup` and read what it answers; an archive is made before the first " +
+        "write once the newest is 20 hours old, so one this old means that step cannot write it",
+      repair_route: "mirror backup",
     },
   ];
 }
@@ -490,6 +582,7 @@ export function diagnoseRuntime(
   const findings: DriftFinding[] = [];
   findings.push(...loosePermissionFindings(report, options.configFile));
   findings.push(...frontDoorErrorFindings(report, options.now));
+  findings.push(...archiveOverdueFindings(report, options.now));
   findings.push(...ftsConsistencyFindings(report));
   findings.push(...identityKeyFindings(report));
   findings.push(...orphanedJourneyReferenceFindings(report));

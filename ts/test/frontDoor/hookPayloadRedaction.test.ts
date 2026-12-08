@@ -15,6 +15,7 @@ import { test } from "node:test";
 import { openDatabaseCopyForWrite } from "#db/database.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
 import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
+import { recentArchive } from "#helpers/recentArchive.ts";
 import { createRuntimeTables } from "#helpers/runtimeSchema.ts";
 
 const MARKER = "zebracrossing-secret-payload-42";
@@ -92,6 +93,8 @@ test("a failing hook logs the error category, not the payload", () => {
 test("the log reports the answering engine for every dispatch branch", () => {
   const ws = hookHome();
   try {
+    // A home in use, so no invocation here adds an archive's line to its own (CR233).
+    recentArchive(ws.home);
     // One invocation per way the front door answers, in order: the plain TS
     // routes (`dispatchTs`), the conversation-logger route -- which reports its
     // own engine -- and the usage answer for a subcommand nothing routes

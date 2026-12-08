@@ -221,6 +221,14 @@ jobs:
         shell: bash
         run: node --test ts/test/hooks/mirrorNodeRule.test.ts
 
+      # CR233: the front door makes a home's dated archive before a write, on
+      # every platform, so the rule and the step are run where a file's time,
+      # its mode, and a rename over an existing file all behave differently.
+      # The failure these tests make is a `backups` that is a file: `chmod`
+      # cannot close a folder here.
+      - name: The dated archive's rule and the front door's step on Windows (node:test)
+        run: node --test ts/test/backup/archiveDue.test.ts ts/test/frontDoor/archiveStep.test.ts
+
   smoke:
     # End-to-end through the real front-door process, as SEQUENCES: the unit
     # suites grade each step, these grade what one step hands the next.

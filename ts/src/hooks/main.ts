@@ -35,6 +35,7 @@
 // why this file must exit 0: the wrappers read any other exit as Node failing.
 
 import { pathToFileURL } from "node:url";
+import { withArchiveStep } from "#frontDoor/archiveStep.ts";
 import { exitQuietlyOnBrokenPipe } from "#runtime/brokenPipe.ts";
 import { loadConfiguration, silenceExperimentalWarnings } from "#runtime/config.ts";
 import { agyPreInvocation, agySessionStart, agyStop } from "./agy.ts";
@@ -91,7 +92,10 @@ export async function runAsEntry(rawArgv = process.argv.slice(2)): Promise<numbe
   });
   loadConfiguration({ entryPath: import.meta.filename });
   try {
-    return await dispatch(name);
+    // A hook that writes on its own, as Antigravity's do, makes the home's dated
+    // archive first when one is due, as a front-door command does (CR233). A
+    // front-door command the hook runs names its own step, and puts this one back.
+    return await withArchiveStep(name || "hooks", () => dispatch(name));
   } catch (error) {
     // The last line of defense. A hook that throws must still not break the
     // turn, and must still leave a trace that it happened.

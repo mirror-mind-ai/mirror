@@ -732,8 +732,49 @@ chmod 600 memory.db
 
 The restore semantics (verify, copy back, clear sidecars) are implemented and
 tested in `ts/src/frontDoor/liveBackup.ts` (`restoreFromBackup`); the manual
-steps above are their operator form. For scheduled archives use `mm-backup` —
-the pre-write snapshot only rewinds the last routed write.
+steps above are their operator form. The pre-write snapshot only rewinds the
+last routed write; for anything older, restore a dated archive.
+
+### Recovery — restore a dated archive
+
+A dated archive, `<mirror home>/backups/memory_<stamp>.zip`, holds the whole
+database as it was when the archive was made. Mirror makes one before a
+command writes, once the newest is more than 20 hours old, and `mirror backup`
+makes one whenever you ask. Each is removed 30 days after the date in its name.
+
+The stamp in a name is the local time the archive was made. `front-door.log`
+names each archive Mirror made on its own, with the command that was about to
+write:
+
+```bash
+grep 'archive made=' <mirror home>/front-door.log | tail -5
+```
+
+To restore one, with **no session or process holding the database open**:
+
+```bash
+cd <mirror home>
+mirror runtime backup --verify backups/memory_<stamp>.zip   # readable, and its database passes quick_check
+mkdir before-restore
+mv memory.db* before-restore/        # what you are replacing, kept until the restore is proven
+unzip backups/memory_<stamp>.zip memory.db
+chmod 600 memory.db                  # unzip restores this mode; this makes sure of it
+```
+
+The database, its `-wal`, and its `-shm` move aside together: a write-ahead log
+left beside the restored file would replay over it. Then prove the state, as
+below. Everything written after the archive was made is in `before-restore/`
+and nowhere else, so keep that folder until you are sure.
+
+If the archive is in a synced folder that keeps files online-only, the sync
+client has to download it before `--verify` or `unzip` can read it.
+
+When no archive is being made, `mirror runtime diagnose` reports
+`archive_overdue`: the database was written after its newest archive, and that
+archive is more than two days old. An archive that cannot be written never
+stops a write, so this finding is where it shows. `front-door.log` holds the
+reason, one `archive_failed` line a day, and `mirror backup` run by hand says it
+in words.
 
 ### Verify — prove the state you restored
 

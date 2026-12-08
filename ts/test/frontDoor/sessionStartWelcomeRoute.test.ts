@@ -22,6 +22,7 @@ import {
   SESSION_START_WELCOME_SCHEMA_VERSION,
   type SessionStartWelcomeEnvelope,
 } from "#frontDoor/sessionStartWelcomeRoute.ts";
+import { recentArchive } from "#helpers/recentArchive.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 
 const CLI = fileURLToPath(new URL("../../src/frontDoor/cli.ts", import.meta.url));
@@ -209,6 +210,8 @@ test("an unresolvable home answers exactly as the standalone session-start does,
 test("the front-door log carries exactly one entry for the composite process", () => {
   const f = fixture();
   try {
+    // A home in use: the write this makes is not the one that archives it (CR233).
+    recentArchive(f.home);
     const result = runCli(f, COMPOSITE);
     assert.equal(result.status, 0, result.stderr);
     const lines = frontDoorLogLines(f);

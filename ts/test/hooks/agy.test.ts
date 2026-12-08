@@ -25,7 +25,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
@@ -428,6 +428,33 @@ describe("agy:stop", () => {
         "antigravity|assistant|It is 4.",
       ],
     );
+  });
+
+  // CR233: agy has no session end, so before it no Antigravity session ever
+  // archived a home. Stop writes on its own, without the front door's commands.
+  test("a Stop that writes makes the home's archive when one is due, and keeps stdout to its contract", () => {
+    const home = initializedHome();
+    bootstrapDatabase(join(home, "memory.db")).close();
+    const { stdout } = runHook(
+      "agy:stop",
+      JSON.stringify({ ...COMMON, transcriptPath: TWO_TURNS }),
+      home,
+    );
+    assert.equal(stdout.trim(), "{}");
+    assert.equal(
+      readdirSync(join(home, "backups")).filter((name) => /^memory_\d{8}_\d{6}\.zip$/.test(name))
+        .length,
+      1,
+    );
+    const archived = readFileSync(join(home, "front-door.log"), "utf8")
+      .split("\n")
+      .map((line) => line.split("\t"))
+      .filter((parts) => (parts[5] ?? "").startsWith("archive made="));
+    assert.deepEqual(
+      archived.map((parts) => parts[2]),
+      ["agy:stop"],
+    );
+    assert.equal(messages(home, COMMON.conversationId).length, 4);
   });
 
   test("a re-fired Stop on the same transcript logs nothing new (idempotent, step_index high-water)", () => {

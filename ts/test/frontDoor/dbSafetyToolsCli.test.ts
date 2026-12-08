@@ -19,6 +19,7 @@ import {
 } from "#db/database.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
 import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
+import { recentArchive } from "#helpers/recentArchive.ts";
 import { createRuntimeTables } from "#helpers/runtimeSchema.ts";
 import { inspectZip } from "#helpers/zipInspect.ts";
 
@@ -264,13 +265,16 @@ test("repair-encoding --apply: zip backup first, one transaction, then nothing l
 test("repair-encoding --apply --no-backup skips the zip; a bad --limit is an argparse error", () => {
   const ws = makeHome("repair-nobackup", seedRepairFixture);
   try {
+    // `--no-backup` skips the repair's own archive. The home's dated archive follows
+    // its own rule (CR233), so this home has one already: then the repair adds none.
+    const archived = recentArchive(ws.home);
     const result = spawnFrontDoor(
       ["repair-encoding", "--apply", "--no-backup", "--db-path", ws.dbPath],
       REPAIR_ON,
     );
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, String(REPAIR_GOLDEN.apply.stdout).replaceAll("<db>", ws.dbPath));
-    assert.equal(archives(ws.home).length, 0);
+    assert.deepEqual(archives(ws.home), [archived]);
 
     const bad = spawnFrontDoor(
       ["repair-encoding", "--limit", "x", "--db-path", ws.dbPath],
