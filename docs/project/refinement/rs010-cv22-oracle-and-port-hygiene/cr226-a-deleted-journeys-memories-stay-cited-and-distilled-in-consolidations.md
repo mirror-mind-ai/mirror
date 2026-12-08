@@ -50,7 +50,29 @@ Captured, unassigned, 2026-12-01, at the Navigator's direction, from
 [CV9.DS11.US1](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us1-a-journey-can-be-reshaped-without-losing-a-record/index.md)'s
 Debt Review. Current Focus unchanged.
 
-Not planned.
+Selected as Current Focus on 2026-12-03, batched with
+[CR227](cr227-full-copies-of-the-database-land-wherever-backups-leads.md) by the Navigator's
+decision: one branch and one Plan, recorded in
+[CR227's Plan Or Decision](cr227-full-copies-of-the-database-land-wherever-backups-leads.md#plan-or-decision);
+two CR records, two validations, two closures. Batched because both change what a
+journey's deletion leaves behind, and both change its preview, its receipt, and
+REFERENCE's account of it.
+
+This CR's part of the plan, pending Navigator approval:
+
+- **Decision required at approval** (CR227's decision 1). Recommended: every
+  consolidation that cites a deleted memory goes with it, whatever its status, as a
+  deleted conversation's provider calls go. What an accepted one wrote stays where it was
+  written. The alternative keeps an accepted one as history, the deleted ids removed from
+  its sources.
+- The deletion's rule 2 gains consolidations. The preview counts them and the accepted
+  among them, the digest covers both, and the text preview and receipt say them in words.
+- The inventory names the references no schema scan can see: a memory's id in a JSON
+  column (`consolidations.source_memory_ids`, deleted) and in words (a merged memory's
+  `Merged from:`, kept). The residue test gains a memory-id run that fails when a deleted
+  memory's id is left in any column the inventory does not keep.
+- No existing row is repaired: in both of the Navigator's homes no pending or rejected
+  consolidation cites a missing memory (Planning reads, below).
 
 ## Evidence
 
@@ -66,6 +88,30 @@ Read from code on 2026-12-01, at `04de3b3b`. Not reproduced:
   by id, so a missing source is a silent no-op; the scan's `journey` filter is optional.
 - `ts/src/journey/journeyDeletion.ts`: `deleteRecords` has no statement on
   `consolidations`.
+
+### Planning reads, 2026-12-03
+
+Read at `main`, from this checkout. The two homes were opened read-only (`immutable=1`),
+and only counts were read.
+
+- **Both homes.** 60 consolidations each: 11 pending, 32 accepted, 17 rejected, the same
+  counts in both. Every `source_memory_ids` is valid JSON. One accepted
+  `shadow_observation` cites a memory that no longer exists; no pending or rejected one
+  does. Neither home's `backups/` holds a journey deletion's copy.
+- **A fourth action.** `ConsolidationRow` lists `shadow_observation` beside the schema's
+  three, and `shadow apply` appends its text to the `shadow` identity layer
+  (`applyShadowApply`): a third way a proposal's text is written, beside a merge and an
+  identity update.
+- **An accepted row cannot be applied again.** `cultivationRoute.ts` answers
+  `already_reviewed` for any consolidation that is not pending.
+- **Journey deletion is the only path that deletes a memory.** It is the one
+  `DELETE FROM memories` in `ts/src`.
+- **The guards.** The reference test in `journeyDeletion.test.ts` reads
+  `PRAGMA foreign_key_list`. `namedIn` (`ts/test/helpers/journeyResidue.ts`) searches every
+  text column of every table for a substring, which is what a memory-id run needs.
+- **Scan prompts.** `consolidate scan` and `shadow scan` log their calls under the roles
+  `consolidation` and `shadow_scan`, with the clustered memories' text in the prompt and no
+  link to the memories. The development home's `llm_calls` holds no row with either role.
 
 ## Outcome
 
