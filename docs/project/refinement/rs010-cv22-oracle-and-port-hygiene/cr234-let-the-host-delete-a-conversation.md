@@ -1,0 +1,119 @@
+[< RS010](index.md) · [Canonical status](../index.md#change-requests)
+
+# CR234 · Let the host delete a Conversation
+
+## Problem
+
+Nautilus for Mirror offers "Delete Conversation" and refuses it with "Deleting
+Conversations is not available in Nautilus yet.", because `mirror-mind/desktop`
+(`lib/desktop.js`) exposes no deletion. It exports `ensureConversation`,
+`appendConversationMessages`, `renameConversation`, `rebindConversationJourney` and the
+reads, and nothing that removes a Conversation.
+
+The routine exists. `deleteConversation(db, conversationId)`
+(`ts/src/conversation/conversationDeletion.ts`) is what `discard-current`, the removal of
+imported Pi conversations (CR154) and the Journey deletion use. It deletes the
+Conversation's messages and summary embedding, keeps its memories, provider calls,
+session rows and identity integrations with their link cleared, and opens no transaction
+of its own.
+
+Two things stand between the routine and a host's call:
+
+- **The host's writer cannot delete.** Every Conversation call writes through
+  `openDatabaseForConversationWrites`, and that handle refuses any `DELETE` by design
+  ([decision](../../decisions.md#a-hosts-conversation-writes-are-narrowed-not-snapshotted)):
+  "What this decision gives up is the per-write undo, for writes that cannot destroy
+  anything." The decision also says a further narrowed writer is a new decision.
+- **A deleted Conversation's session stays open and unmarked.** The routine clears
+  `runtime_sessions.conversation_id` and leaves `active = 1`. CR216 keeps a guessed
+  session off a host's by the mark on the host's Conversation; with the Conversation
+  gone, `guessRuntimeSessionId` accepts the session (`conversation_id IS NULL`), and a
+  terminal's `mirror load` and `mirror log` that name no session could land in it again.
+  `discard-current` closes its session after the same deletion, for the same reason.
+
+## Expected Behavior
+
+- `deleteConversation(dbPath, { conversationId, journeyId })` in `mirror-mind/desktop`,
+  sibling of `renameConversation` and `rebindConversationJourney`, answering
+  `{ conversationId, journeyId }`.
+- Opens only a `current` database and never migrates: `DatabaseNotCurrentError`
+  otherwise.
+- An invalid request, a Journey that does not exist, a Conversation that does not exist,
+  and a Conversation of another Journey are refused with `ConversationCallRejectedError`
+  and change nothing. A second deletion of the same Conversation is refused as one that
+  does not exist.
+- The deletion is the routine's, unchanged, and permanent: no trash, no mark.
+- Everything moves in one transaction: a failure part way leaves the home as it was.
+- A session bound to the deleted Conversation is left closed, as `discard-current` leaves
+  its own, so no guess lands on it. The host's next `ensureConversation` for that session
+  starts a new Conversation and reopens it.
+
+## Impact
+
+A person cannot remove a Conversation from Nautilus; the only routes are
+`discard-current` for the one a terminal session is in, or deleting the whole Journey.
+
+## Plan Or Decision
+
+Captured 2026-12-09 at the Navigator's word, from Nautilus for Mirror. Driver:
+@alissonvale. Delivery: `cr234-let-the-host-delete-a-conversation`. The Nautilus side
+(calling the new function from `host.mjs`, the new Core pin, removing the refusal,
+the dialog's text) is a CR of the app's.
+
+Proposed, awaiting the Navigator:
+
+- **A narrowed deletion writer.** `openDatabaseForConversationDeletion`, a fourth narrowed
+  writer, opened only by this call. Its `prepare` accepts a single `SELECT`, the
+  statements `deleteConversation` forms, matched whole and derived from
+  `CONVERSATION_REFERENCES` so a table the schema test forces into the routine is in the
+  set too, and the session upsert `upsertRuntimeSession` forms; its `exec`, transaction
+  control. No copy is taken: the Navigator decided the deletion is permanent, and the
+  home's dated archive and `runtime backup` remain the ways back. Recorded as an
+  amendment to the host-writes decision.
+- **Close the bound session.** In the same transaction, each session bound to the
+  Conversation is written `active = false` through `upsertRuntimeSession`, as
+  `discard-current` does.
+
+### Non-goals
+
+- Changing `deleteConversation`, the schema, `discard-current`, or the CLI.
+- A preview, digest or named backup, as the Journey and persona deletions take: a
+  Conversation's deletion removes no machinery and no other record, and keeps what
+  outlives it.
+- The Nautilus side.
+
+### Acceptance
+
+- A Conversation of the named Journey is deleted: it leaves `listJourneyConversations`,
+  its messages and embedding are gone, and a memory extracted from it stays with
+  `conversation_id` null.
+- A Conversation of another Journey is refused, and nothing changes.
+- A Conversation that does not exist, or was already deleted, is refused.
+- A database that is not `current` raises `DatabaseNotCurrentError`, and is not migrated.
+- A failure part way through rolls everything back.
+- The test that reads the schema's foreign keys and demands a decision per table still
+  passes.
+- A host session bound to the deleted Conversation is closed, and a load naming no
+  session does not land on it.
+
+## Evidence
+
+Read on 2026-12-09 against `origin/main` (`a4dd8874`, v0.44.2 plus 36 commits):
+
+- `lib/desktop.js`: the Conversation exports end at `rebindConversationJourney`.
+- `ts/src/conversation/hostCalls.ts`: `withConversationWrites` checks the migration report
+  and opens `openDatabaseForConversationWrites`; `exactConversation` refuses an unknown id
+  with `conversation_unavailable`; `renameConversation` refuses another Journey's
+  Conversation the same way; `rebindConversationJourney` does not check the Journey it
+  moves from. Neither treats any Conversation as special.
+- `ts/src/db/database.ts`, `assertConversationStatement`: a `SELECT`, three whole
+  `INSERT … VALUES`, the two session upserts, an `UPDATE conversations` of four columns;
+  no `DELETE`.
+- `ts/src/conversation/logger.ts`, `getOrCreateSessionConversation`: a session whose
+  `conversation_id` is null gets a new Conversation. `discardCurrentConversation`
+  deletes, then writes its session `active: false`.
+- `ts/src/mirror/runtimeSession.ts`, `guessRuntimeSessionId`: accepts an active session
+  with `conversation_id IS NULL`.
+- The Core has no Conversation a Journey depends on: nothing names one as a Journey's
+  root. `exploratory_stories.source_conversations_json` lists Conversations by id, as
+  text; it is history and keeps the id, as it does after `discard-current`.
