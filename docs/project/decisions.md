@@ -61,7 +61,12 @@ reaches Mirror.
    door opens the narrowed writer for a turn's commands. The turn's functions
    also narrow whatever handle they are given, so every suite that calls them
    runs through the set, and a statement outside it fails a test before it
-   fails a turn.
+   fails a turn. A test holds the other direction: each statement in the set
+   is one its source still writes out whole, or still builds
+   (`ts/test/db/turnWriteSources.test.ts`). The plan kept the recorder as a
+   test utility for this. It was not built, and on 2026-12-09 the Navigator
+   chose this test in its place. It holds that the code which forms a
+   statement is there, and not that a turn still reaches it.
 5. **A refusal is said.** The turn writer fails closed, and a refused statement
    costs that turn its log. A hook never fails its turn, so the command still
    exits 0, and the refusal is an error line in `front-door.log`, in its own

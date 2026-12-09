@@ -217,6 +217,9 @@ after it without a sound.
    a statement-level check that matches whole statements. Its set comes from a recording
    run of the turn commands' suites and is then frozen. The recorder stays as a test
    utility, so the set can be made again and compared.
+   *Changed on 2026-12-09 by the Navigator's decision: no recorder is kept. A test holds
+   each statement of the set to the code that forms it (Decisions taken during
+   implementation, 13).*
 2. **Mirror Desktop's writer is held to the same match.** Its `INSERT` rule accepts any
    text after `VALUES (` today, so an upsert that rewrites a message's content passes
    it. It is matched whole, with the session row's upsert as the one it names. This was
@@ -492,21 +495,23 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
     read. `logLlmCall` swallows every failure, a refusal among them, so a test writes the
     row through `logLlmCall` itself: a change to one text and not the other fails that
     test, where it would otherwise stop the server's ledger without a sound.
-13. **Open, for the Navigator: the recorder was not kept.** Scope 1 says the recorder
-    stays as a test utility, so the set can be made again and compared. The review's
-    engineer asked for it, and it was folded in as a gate. It was not built, and the
-    third commit's notes did not say that this departs from scope 1. They say only that
-    the instrument is not in the tree.
+13. **Navigator, 2026-12-09: no recorder, and a test that holds each statement to its
+    source.** Scope 1 says the recorder stays as a test utility, so the set can be made
+    again and compared. The review's engineer asked for it, and it was folded in as a
+    gate. It was not built, and the third commit's notes did not say that this departs
+    from scope 1. They say only that the instrument is not in the tree. The Driver
+    reported it with the fifth commit, as open, with three choices. The Navigator chose
+    the third.
     - *What was done.* The recording was made by a temporary instrument inside
       `writableHandle`, switched on by an environment variable. Kept as it was, it would
       have been a new environment variable in the product, which the exclusions rule
       out. It was taken out before the commit, and no test utility was built in its
       place. The files it wrote were temporary and are gone. The table in the third
       commit's notes is what remains of the recording.
-    - *What stands in its place.* A turn's functions narrow every handle they are given
+    - *What stood in its place.* A turn's functions narrow every handle they are given
       (decision 7), so the whole suite runs through the set on every run, and a
       statement outside it fails a test. That is the comparison in one direction.
-    - *What is missing.* The other direction: a statement in the set that nothing forms
+    - *What was missing.* The other direction: a statement in the set that nothing forms
       any more stays accepted, and nothing reports it. And the set cannot be made again
       from a recording.
     - *The choices.* (a) Build the recorder as the plan says, outside the product: a
@@ -518,8 +523,14 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
       source forms. Seven of the ten are written out in their sources, and the three
       updates of a session's row are built at run time by one function a test can call.
       About 60 lines of test, and the set exported for it.
-    - *Recommended:* (c). It closes what the recorder was for, and it runs with the
-      suite, where a recorder runs only when someone thinks to run it.
+    - *Recommended by the Driver, and chosen:* (c). It runs with the suite, where a
+      recorder runs only when someone thinks to run it. Built in the sixth commit.
+    - *What it holds, and what it does not.* The Driver's recommendation said it closes
+      what the recorder was for. That was too much. It holds that the code which forms
+      each statement of the set is in its source. It does not hold that a turn still
+      reaches that code, which a recorder would have shown. And the set still cannot be
+      made again from a recording: it is changed by hand, when a refused statement or
+      this test says so.
 14. **Driver: the route is corrected in two places.** As first handed over it ran the
     tree's wrappers under `.claude/hooks/`, and it restored by unzipping the archive's
     database into a bare folder and counting its rows. Validation step 2 says the
@@ -976,7 +987,7 @@ aside held both.
 |---|---|
 | 1 | `turnWriterCli` (a prompt, a reply, the older forms), `mirrorModeCli` (the doorman by command), `claudeInject` (through Claude Code's hook), `agy` (Antigravity's delivery and Stop), `deliverContext` (a host's call) |
 | 2 | `turnWriteHandle`, a test for each class |
-| 3 | `TURN_WRITES` and `SESSION_UPSERTS` in `ts/src/db/database.ts`; decision 7; the suite passes with no statement refused |
+| 3 | `TURN_WRITES` and `SESSION_UPSERTS` in `ts/src/db/database.ts`; decision 7; the suite passes with no statement refused; `turnWriteSources`, since the sixth commit, for the other direction |
 | 4 | `identityWriteCli` and `turnWriterCli` (`identity set`, a session's start and end), `journeyDeleteCli`, `seedCli`, `cultivationCli` |
 | 5 | `archiveDue` (19 and 21 hours, no archive, an archive dated ahead), `archiveStepCli` (a read, a turn's command, a host's call) |
 | 6 | `archiveStepCli`, two writers at once; `archiveDue`, two archives in one second |
@@ -1011,6 +1022,42 @@ tests with 4,070 passed and 3 skipped, and no `mirror-*` folder left in the temp
 directory that was not there before; the four repository checks clean; the two parity
 proofs, the four end-to-end smokes, the MCP smoke, and the npm package smoke (112
 checks) passed.
+
+### Implementation, 2026-12-09: each statement held to its source (a sixth commit)
+
+Built on `main`, after the fourth and fifth commits were pushed in `1ef84c67`. It is
+decision 13's third choice.
+
+- **The test,** `ts/test/db/turnWriteSources.test.ts`, three tests.
+  - Each statement in the set is one of the strings its sources write out whole, or one
+    of the three that `updateRuntimeSessionColumns` builds. The test calls that function
+    with each choice of its columns, through a handle that notes what is prepared.
+  - A set with two statements more, one that nothing forms and one that is the
+    beginning of a longer statement in a source, is answered with exactly those two.
+  - The three built at run time are in the set, and are written out nowhere.
+- **Whole strings, read by the parser.** The estimate said seven statements would be
+  looked for as text in their sources. Looked for that way, one of the set's statements
+  is found inside another: `compareAndSwapRuntimeSessionMetadata`'s statement begins,
+  word for word, with the update of a session's metadata. That is the fault this CR
+  mends in two writers, and the test would have made it a third time. So the test reads
+  each source through the TypeScript parser, and takes its string literals and its
+  templates with nothing substituted. A piece of a longer statement is not one, and
+  neither is a statement quoted in a comment. `typescript` was already a development
+  dependency, and this is its first use by a test.
+- **The export,** `turnWriterStatements` in `ts/src/db/database.ts`: a copy of the set,
+  each statement as it is matched.
+- **Seen to fail for its reason,** twice, on trees since put back. With an eleventh
+  statement added to the set, and with `claimQueuedPrompt`'s statement changed in its
+  source, the test failed and named the statement.
+
+**Checks,** on the Driver's machine, Node 26.13.1: `npm run typecheck` clean;
+`npm run lint` with the same one warning; `scripts/test_leaves_nothing.sh`, the suite as
+CI runs it, 4,076 tests with 4,073 passed and 3 skipped, and nothing left behind; the
+five repository checks and `checkTestTempHomes` clean; the two parity proofs, the four
+end-to-end smokes, the MCP smoke, and the npm package smoke (112 checks) passed.
+
+The push of the fourth and fifth commits, on CI (run 48279338654, `1ef84c67`): all four
+jobs succeeded.
 
 ## Outcome
 

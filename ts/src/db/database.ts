@@ -508,7 +508,8 @@ export class StatementRefusedError extends Error {
  * caller does yet. There is no DELETE among them, and no write to `identity`,
  * `memories`, `tasks`, or `attachments`. The source of each is named beside
  * it; the text is that source's, and a change there that is not made here is
- * refused.
+ * refused. The other way about, a statement left here that its source no
+ * longer forms fails `ts/test/db/turnWriteSources.test.ts`.
  */
 const TURN_WRITES: ReadonlySet<string> = new Set(
   [
@@ -531,6 +532,16 @@ const TURN_WRITES: ReadonlySet<string> = new Set(
     "UPDATE runtime_sessions SET persona = ?, metadata = ?, updated_at = ? WHERE session_id = ?",
   ].map(normalizeStatement),
 );
+
+/**
+ * The turn writer's set, each statement as it is matched: a copy, for the test
+ * that holds every one to the code that forms it
+ * (`ts/test/db/turnWriteSources.test.ts`). The suites that run a turn's
+ * functions hold the other direction: a statement outside the set is refused.
+ */
+export function turnWriterStatements(): string[] {
+  return [...TURN_WRITES, ...SESSION_UPSERTS];
+}
 
 const TURN_READ = /^select\b/;
 const TURN_WRITER = "this connection may form only a turn's statements";
