@@ -23,12 +23,45 @@ function home(): string {
   return dbPath;
 }
 
+// The two upserts of a session's row, as `conversation/logger.ts` and
+// `mirror/runtimeSession.ts` write them. No other `ON CONFLICT … DO UPDATE` is formed.
+const SESSION_BOUND = `INSERT INTO runtime_sessions
+         (session_id, conversation_id, interface, mirror_active, persona, journey,
+          active, started_at, updated_at, closed_at, metadata)
+       VALUES (?, ?, ?, 0, ?, ?, 1, ?, ?, NULL, NULL)
+       ON CONFLICT(session_id) DO UPDATE SET
+         conversation_id = excluded.conversation_id,
+         interface = excluded.interface,
+         persona = COALESCE(excluded.persona, runtime_sessions.persona),
+         journey = COALESCE(excluded.journey, runtime_sessions.journey),
+         active = 1,
+         closed_at = NULL,
+         updated_at = excluded.updated_at`;
+const SESSION_ROW = `INSERT INTO runtime_sessions
+       (session_id, conversation_id, interface, mirror_active, persona, journey,
+        active, started_at, updated_at, closed_at, metadata)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(session_id) DO UPDATE SET
+       conversation_id = excluded.conversation_id,
+       interface = excluded.interface,
+       mirror_active = excluded.mirror_active,
+       persona = excluded.persona,
+       journey = excluded.journey,
+       active = excluded.active,
+       updated_at = excluded.updated_at,
+       closed_at = excluded.closed_at,
+       metadata = excluded.metadata`;
+const NEW_MESSAGE =
+  "INSERT INTO messages (id, conversation_id, role, content, created_at, token_count, metadata) VALUES (?, ?, ?, ?, ?, NULL, ?)";
+
 const ACCEPTED = [
   "SELECT id FROM conversations WHERE id = ?",
   "  select   journey\n FROM conversations WHERE id = ?  ;",
-  "INSERT INTO messages (id, conversation_id, role, content, created_at, token_count, metadata) VALUES (?, ?, ?, ?, ?, NULL, ?)",
+  NEW_MESSAGE,
   "INSERT INTO conversations\n (id, title, started_at, ended_at, interface, persona, journey, summary, tags, metadata)\n VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, NULL, NULL)",
-  "INSERT INTO runtime_sessions (session_id, conversation_id) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET conversation_id = excluded.conversation_id",
+  "INSERT INTO runtime_sessions (session_id, conversation_id) VALUES (?, ?)",
+  SESSION_BOUND,
+  SESSION_ROW,
   "UPDATE conversations SET title = ? WHERE id = ?",
   "UPDATE conversations SET title = ?, metadata = ? WHERE id = ?",
   "UPDATE conversations SET title = ?, journey = ?, interface = ? WHERE id = ?",
@@ -47,6 +80,15 @@ const REFUSED = [
   "INSERT INTO memories (id) VALUES (?)",
   "INSERT OR REPLACE INTO conversations (id) VALUES (?)",
   "INSERT INTO messages (id) SELECT id FROM conversations",
+  // CR233: an INSERT is matched whole. Until then the rule read its beginning, and an
+  // upsert behind an accepted `VALUES (` could rewrite any column, a message's words
+  // among them.
+  `${NEW_MESSAGE} ON CONFLICT(id) DO UPDATE SET content = excluded.content`,
+  "INSERT INTO conversations (id, title) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title",
+  `${NEW_MESSAGE} RETURNING content`,
+  "INSERT INTO runtime_sessions (session_id, conversation_id) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET conversation_id = excluded.conversation_id",
+  `${SESSION_BOUND}, metadata = NULL`,
+  `${SESSION_ROW}, started_at = excluded.started_at`,
   "SELECT 1; DELETE FROM conversations",
   "WITH x AS (SELECT 1) DELETE FROM conversations",
   "PRAGMA journal_mode=DELETE",

@@ -47,7 +47,7 @@
 
 import { createHash } from "node:crypto";
 import { isCommandTurn } from "#conversation/commandTurn.ts";
-import type { Database, WritableDatabase } from "#db/database.ts";
+import { type Database, narrowToTurnWrites, type WritableDatabase } from "#db/database.ts";
 import { memoriesById } from "#frontDoor/searchRoute.ts";
 import { getIdentityContent } from "#identity/identityRead.ts";
 import { getActiveOperatingMode } from "#mode/operatingMode.ts";
@@ -178,10 +178,12 @@ export const DOORMAN_REFRESH_METADATA_KEY = "doorman_refresh";
  * full, and the delivered list is forgotten with it. Unknown session: no-op.
  */
 export function forgetDoormanDelivery(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   sessionId: string,
   nowIso: string,
 ): void {
+  // A turn's write (CR233): only a turn's statements, whatever the handle.
+  const db = narrowToTurnWrites(handle);
   const session = getRuntimeSession(db, sessionId);
   if (!session) return;
   const metadata = decodeMetadata(session.metadata);
@@ -335,15 +337,20 @@ export interface RenderedDoorman {
 
 /**
  * Render and write for a decision already taken. The caller opened `db` for
- * writing only because the decision is `full` or `delta`: a `nothing` turn must
- * never reach a writable handle (the live-write path snapshots the database
- * first, 95 ms measured), which is why decide and run are two steps.
+ * writing only because the decision is `full` or `delta`: a `nothing` turn
+ * never reaches a writable handle, which is why decide and run are two steps.
+ * The rule was made when opening for writing meant copying the whole database
+ * first. Since CR233 a turn's open copies nothing, and the two steps stay: a
+ * turn that owes nothing should not hold a write connection either.
  */
 export async function runDoorman(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   decision: DoormanDecision,
   input: RunDoormanInput,
 ): Promise<RenderedDoorman> {
+  // A turn's write (CR233): the folder and the delta form only a turn's
+  // statements, whatever the handle, the full load's among them.
+  const db = narrowToTurnWrites(handle);
   if (decision.kind === "nothing") return { stdout: "", stderr: "" };
   if (decision.kind === "full") return runFull(db, decision.query, input);
   return runDelta(db, decision, input);

@@ -12,6 +12,7 @@ import { createZipBackup } from "#backup/zipBackup.ts";
 import { runConversationLoggerCommand, STDIN_SUBCOMMANDS } from "#conversation/loggerCli.ts";
 import { createLoggerRuntime } from "#conversation/loggerRuntime.ts";
 import type { WritableDatabase } from "#db/database.ts";
+import { frontDoorLogPath, logFrontDoor } from "#frontDoor/frontDoorLog.ts";
 import { takeStdin } from "#frontDoor/stdinSource.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
 
@@ -54,6 +55,26 @@ function takePayloadOption(args: readonly string[]): { payload: string | null; r
 }
 
 /**
+ * The subcommands a turn runs: a prompt and its reply, by the hooks' payload
+ * (`user-prompt`, `stop`) or by arguments (`log-user`, `log-assistant`).
+ */
+const TURN_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  "user-prompt",
+  "stop",
+  "log-user",
+  "log-assistant",
+]);
+
+/**
+ * Is this a turn's write (CR233)? The front door opens those through the turn
+ * writer, with no copy of the database first. Every other subcommand, a
+ * session's start and end among them, opens behind the copy as before.
+ */
+export function isTurnLoggerCommand(argv: readonly string[]): boolean {
+  return TURN_SUBCOMMANDS.has(subcommandOf(takePayloadOption(argv.slice(1)).rest));
+}
+
+/**
  * Where the route's lines go. The default is the process's own streams; the
  * `session-start --welcome` composite (CV9.E2.S32) captures them instead, so
  * the logger's stdout can travel inside one JSON envelope.
@@ -93,6 +114,18 @@ export async function runConversationLoggerRoute(
   const result = await runConversationLoggerCommand(db, args, runtime, {
     stdin: STDIN_SUBCOMMANDS.has(subcommand) ? (payload ?? readStdin()) : undefined,
   });
+  // A statement the turn writer refused cost this turn its log (CR233). The hook
+  // still exits 0, so the refusal is said here, as an error line `runtime
+  // diagnose` counts. Its text is the statement's head: code, never a value.
+  if (result.refused !== undefined) {
+    logFrontDoor(frontDoorLogPath(dbPath), {
+      command: "conversation-logger",
+      route: "ts",
+      exitCode: 0,
+      failure: true,
+      detail: result.refused,
+    });
+  }
   const out = io.stdout ?? ((line: string) => process.stdout.write(`${line}\n`));
   const err = io.stderr ?? ((line: string) => process.stderr.write(`${line}\n`));
   for (const line of result.stdout) out(line);

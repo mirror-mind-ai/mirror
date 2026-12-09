@@ -90,8 +90,9 @@ db/database.ts (node:sqlite)          providers/ (OpenRouter)
 ```
 
 - **The front door owns the process, not the behavior.** `cli.ts` parses
-  arguments, resolves the database path, applies the pre-write backup gate,
-  answers, and logs the outcome. `routing.ts` decides which route module
+  arguments, resolves the database path, applies the pre-write backup gate
+  or, for a turn's write, opens the turn writer that needs none (CR233), makes
+  the home's dated archive when one is due, answers, and logs the outcome. `routing.ts` decides which route module
   answers a command, and answers a name nothing owns with the front door's
   own usage error rather than guessing. A retired command answers with its
   cutoff *before* dispatch, so a removed write never reads its input.

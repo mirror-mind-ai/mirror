@@ -175,6 +175,12 @@ describe("agy:pre-invocation through the doorman (agy 1.4.7 carries lastUserInpu
     // The payload's transcript path names no file, and nothing was recorded:
     // the hook read the prompt from the payload, never from a transcript.
     assert.equal(hooksLog(h.dir), "");
+    // CR233: the delivery wrote through the turn writer, so it took no copy of
+    // the database. What `backups/` holds is the home's first archive.
+    assert.deepEqual(
+      snapshots(h.dir).filter((name) => !/^memory_\d{8}_\d{6}\.zip$/.test(name)),
+      [],
+    );
   });
 
   test("a new conversation: the first ordinary turn is the full folder; another domain is a delta, signed, one embedding", () => {
@@ -455,6 +461,8 @@ describe("agy:stop", () => {
       ["agy:stop"],
     );
     assert.equal(messages(home, COMMON.conversationId).length, 4);
+    // And through the turn writer: no copy of the database beside the archive.
+    assert.equal(existsSync(join(home, "backups", "frontdoor-pre-write-backup.db")), false);
   });
 
   test("a re-fired Stop on the same transcript logs nothing new (idempotent, step_index high-water)", () => {

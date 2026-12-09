@@ -97,6 +97,7 @@ import {
 } from "./contentTailRoute.ts";
 import {
   isConversationLoggerCommand,
+  isTurnLoggerCommand,
   runConversationLoggerRoute,
 } from "./conversationLoggerRoute.ts";
 import {
@@ -107,7 +108,7 @@ import {
 import { initCommandFor, MirrorHomeNotConfiguredError, resolveDbPath } from "./dbPath.ts";
 import { runBackupRoute, runRepairEncodingRoute } from "./dbSafetyToolsRoute.ts";
 import { defaultExploreRouteDeps, runExploreRoute } from "./exploreRoute.ts";
-import { frontDoorLogPath, logFrontDoor } from "./frontDoorLog.ts";
+import { errorDetail, frontDoorLogPath, logFrontDoor } from "./frontDoorLog.ts";
 import { applyIdentitySet } from "./identityWrite.ts";
 import {
   isImportedConversationsCommand,
@@ -123,7 +124,7 @@ import {
   runJourneyRenameRoute,
 } from "./journeyCallsRoute.ts";
 import { applyJourneySetPath } from "./journeyWriteRoute.ts";
-import { openLiveWriteDatabase } from "./liveBackup.ts";
+import { openLiveTurnDatabase, openLiveWriteDatabase } from "./liveBackup.ts";
 import { findMirrorHomes, homesRoot } from "./mirrorHomes.ts";
 import {
   isMirrorDoorman,
@@ -1531,6 +1532,33 @@ async function withMirrorWriteDb(
   }
 }
 
+/**
+ * `withMirrorWriteDb` for a turn's write (CR233): the same resolution, the same
+ * ready step, the same schema check, and the turn writer in place of the
+ * snapshot-gated handle. `write` can form a turn's statements and no other.
+ */
+async function withTurnWriteDb(
+  argv: readonly string[],
+  write: (db: WritableDatabase, dbPath: string) => Promise<number> | number,
+): Promise<number> {
+  const dbPath = resolveDbPathForCli(argv.slice(1));
+  if (dbPath === null) return 2;
+  ensureDatabaseReadyForCli(dbPath, argv[0] ?? null);
+  const db = openLiveTurnDatabase(dbPath);
+  try {
+    assertSchemaState(db);
+    return await write(db, dbPath);
+  } catch (error) {
+    if (error instanceof SchemaStateError) {
+      console.error(`Mirror TS front door: ${error.message}`);
+      return 2;
+    }
+    throw error;
+  } finally {
+    db.close();
+  }
+}
+
 function runMirrorWrite(argv: readonly string[]): Promise<number> | number {
   const refusal = mirrorLogSummaryRefusal(argv);
   if (refusal !== null) {
@@ -1558,8 +1586,9 @@ function runModeWrite(argv: readonly string[]): Promise<number> {
 }
 
 /**
- * `mirror doorman` (CV9.DS8.TS2): decide on a read-only handle, write behind
- * the pre-write snapshot only for a turn that delivers. The memory scores a
+ * `mirror doorman` (CV9.DS8.TS2): decide on a read-only handle, and write only
+ * for a turn that delivers, through the turn writer and with no snapshot
+ * (CR233). The memory scores a
  * delta turn ranks go to the front-door log as numbers -- content-free -- the
  * hybrid and the semantic the threshold reads (US5), every ranked memory's,
  * so the threshold is read against measurement.
@@ -1569,7 +1598,7 @@ function runMirrorDoorman(argv: readonly string[]): Promise<number> {
   const logPath = resolveLogPath(argv);
   return runMirrorDoormanRoute(argv, {
     withReadOnlyDatabase: (read) => withMirrorReadDb(argv, read),
-    withLiveWriteDatabase: (write) => withMirrorWriteDb(argv, write),
+    withLiveWriteDatabase: (write) => withTurnWriteDb(argv, write),
     onReceptionOutcome: reporter.onOutcome,
     onMemoryScores: (scores) =>
       logFrontDoor(logPath, {
@@ -1603,9 +1632,16 @@ function runExploreWrite(argv: readonly string[]): Promise<number> {
   );
 }
 
-/** CV22.DS7.US5: the conversation logger, the product's primary write path. */
+/**
+ * CV22.DS7.US5: the conversation logger, the product's primary write path.
+ *
+ * CR233: a prompt and its reply open through the turn writer, with no copy of
+ * the database first. A session's start and end, and the logger's other
+ * commands, open behind the copy as before.
+ */
 function runConversationLoggerWrite(argv: readonly string[]): Promise<number> {
-  return withMirrorWriteDb(argv, (db, dbPath) => runConversationLoggerRoute(db, dbPath, argv));
+  const open = isTurnLoggerCommand(argv) ? withTurnWriteDb : withMirrorWriteDb;
+  return open(argv, (db, dbPath) => runConversationLoggerRoute(db, dbPath, argv));
 }
 
 /**
@@ -1968,8 +2004,9 @@ export async function main(rawArgv = process.argv.slice(2)): Promise<number> {
     });
     return outcome.exitCode;
   } catch (error) {
-    // Metadata-only: the error's name/category, never argument values.
-    const detail = error instanceof Error ? error.name : "unknown error";
+    // Metadata-only: the error's name/category, never argument values
+    // (`errorDetail`, which also says a refused statement in its own words).
+    const detail = errorDetail(error);
     // A refusal no route answered is still a refusal: one line, by name, and
     // never a stack trace (`namedRefusal.ts`).
     const refusal = namedRefusal(error);

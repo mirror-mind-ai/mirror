@@ -1052,16 +1052,36 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
 - **Reported on drift:** `mirror runtime diagnose` emits a
   `loose_permissions` finding (severity: attention) when the mirror home or
   database is group/other-accessible, including the exact `chmod` to run.
-- **Pre-write backup:** every front-door live write first snapshots the
-  database (WAL-safe `VACUUM INTO`) to `<mirror home>/backups/`
-  `frontdoor-pre-write-backup.db`. The name is fixed and overwritten per write:
-  it is an undo of the most recent routed write, not an archive — the dated
-  archive, below, is. Each write snapshots into a staging file
+- **Pre-write backup:** a front-door write that can replace or delete what the
+  home holds first snapshots the database (WAL-safe `VACUUM INTO`) to
+  `<mirror home>/backups/` `frontdoor-pre-write-backup.db`: an identity edit,
+  a deletion, a session's start and end, and every other write but a turn's.
+  The name is fixed and overwritten per write: it is an undo of the most
+  recent such write, not an archive — the dated archive, below, is. Each write
+  snapshots into a staging file
   of its own and promotes it with an atomic rename, so concurrent writes —
   Claude Code's parallel prompt hooks, Pi's session maintenance and its
   opening prompt — never collide, and the fixed file is never half-written.
   A staging file left by a writer that was killed mid-snapshot is removed by
   the next write, once its process is gone and it is ten minutes old.
+- **A turn's writes take no copy (CR233):** logging a prompt, logging its
+  reply, and delivering Mirror's context open the database through a connection
+  that can form a turn's statements and no other. Until CR233 each of them
+  copied the whole database first: about a second on a 100 MB home, on every
+  prompt and every reply.
+  - What that connection can do: add a conversation, a message, and a ledger
+    row; write a session's row; give a new conversation its provisional title;
+    and note which turn a queued prompt ran as.
+  - What it cannot: delete a row, or change identity, a memory, a task, an
+    attachment, or a message's words. So there is nothing for a copy to undo.
+  - What it is not: a wall. It guards against a mistake in Mirror's own code,
+    not against other code running as you. It also governs statements, not
+    rows: a session's row and the named state kept beside sessions (the default
+    journey, the operating mode, a journey's Builder cursor) are written the
+    same way.
+  - A statement it refuses costs that turn its log, and is an error line in
+    `front-door.log` that `mirror runtime diagnose` counts
+    ([troubleshooting](docs/process/troubleshooting.md#a-prompt-or-a-reply-is-missing-and-front-doorlog-says-refused)).
 - **Dated archive:** before a command writes, Mirror archives the home to
   `<mirror home>/backups/memory_<stamp>.zip` when the newest such archive is
   more than 20 hours old, or when there is none (CR233). So a home in use is

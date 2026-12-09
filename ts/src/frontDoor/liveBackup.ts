@@ -1,6 +1,12 @@
 // Pre-write backup and restore for the front door's sanctioned live writes.
 //
-// Every routed live write takes a fresh snapshot first; `openDatabaseForWrite`
+// Since CR233 a turn's writes are not among them: a logged prompt, a logged
+// reply, and the doorman's delivery open through `openLiveTurnDatabase`, which
+// takes no snapshot, because its handle can form no statement a snapshot would
+// undo. What follows is every other routed write, the ones that can replace or
+// delete.
+//
+// Each of those takes a fresh snapshot first; `openDatabaseForWrite`
 // refuses to open without a hash-verified record of it. The snapshot is taken
 // with `VACUUM INTO` (WAL-correct — see `snapshotDatabaseTo`), stored under the
 // mirror home's `backups/` directory (the same convention the Python backup
@@ -38,7 +44,12 @@ import { chmodSync, copyFileSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path";
 import { stagingToken, sweepAbandoned } from "#backup/staging.ts";
 import { type BackupRecord, requireBackup, sha256File } from "#db/backupGate.ts";
-import { openDatabaseForWrite, snapshotDatabaseTo, type WritableDatabase } from "#db/database.ts";
+import {
+  openDatabaseForTurnWrites,
+  openDatabaseForWrite,
+  snapshotDatabaseTo,
+  type WritableDatabase,
+} from "#db/database.ts";
 
 const BACKUP_DIR_NAME = "backups";
 const BACKUP_FILE_NAME = "frontdoor-pre-write-backup.db";
@@ -106,6 +117,21 @@ export function openLiveWriteDatabase(dbPath: string): WritableDatabase {
     // A no-op after the rename; the cleanup when anything before it failed.
     rmSync(staging, { force: true });
   }
+}
+
+/**
+ * Open the live database for a turn's writes (CR233): a logged prompt, a logged
+ * reply, the doorman's delivery.
+ *
+ * No snapshot is taken. The handle can form a turn's statements and no other
+ * (`narrowToTurnWrites`), so it cannot delete a row or change what a person
+ * wrote, and there is nothing for a copy to undo. The step the process named
+ * runs first, as before any live write: the write that opens a day is the one
+ * that archives the home, and it is nearly always a turn's.
+ */
+export function openLiveTurnDatabase(dbPath: string): WritableDatabase {
+  beforeLiveWrite?.(dbPath);
+  return openDatabaseForTurnWrites(dbPath);
 }
 
 /**

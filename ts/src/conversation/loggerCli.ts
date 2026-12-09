@@ -40,6 +40,12 @@ export interface LoggerCliResult {
   stdout: string[];
   stderr: string[];
   exitCode: number;
+  /**
+   * A turn's log that the turn writer refused (CR233): the refusal's own text,
+   * the head of a statement and never a value. The hook exits 0 all the same,
+   * so the route records this where `runtime diagnose` reads it.
+   */
+  refused?: string;
 }
 
 export interface LoggerCliContext {
@@ -108,6 +114,18 @@ const ok = (stdout: string[]): LoggerCliResult => ({
   exitCode: 0,
 });
 
+/** `ok`, carrying the refusal when a failed turn's error is one. */
+function turnOutcome(
+  stdout: string[],
+  outcome: { action: string; error?: string },
+): LoggerCliResult {
+  const refused =
+    outcome.action === "failed" && outcome.error?.includes("; refused: ")
+      ? outcome.error
+      : undefined;
+  return refused === undefined ? ok(stdout) : { ...ok(stdout), refused };
+}
+
 export async function runConversationLoggerCommand(
   db: WritableDatabase,
   argv: readonly string[],
@@ -152,14 +170,16 @@ export async function runConversationLoggerCommand(
     case "user-prompt":
       // `--interface` is the runtime the hook detected (US8); without it the
       // label is Python's hook default.
-      handleUserPromptHook(
-        db,
-        context.stdin ?? "",
-        { mirrorHome: home, interface: interfaceOption(args, "claude_code") },
-        deps,
-      );
       // The hook is silent and always exits 0, whatever the outcome.
-      return ok([]);
+      return turnOutcome(
+        [],
+        handleUserPromptHook(
+          db,
+          context.stdin ?? "",
+          { mirrorHome: home, interface: interfaceOption(args, "claude_code") },
+          deps,
+        ),
+      );
 
     case "stop": {
       // The Stop hook's payload (US8): the turn's final answer, logged beside
@@ -183,7 +203,7 @@ export async function runConversationLoggerCommand(
           return ok(["reply not logged: muted"]);
         default:
           // The error text is the fault's, never the payload's.
-          return ok([`reply failed: ${outcome.error}`]);
+          return turnOutcome([`reply failed: ${outcome.error}`], outcome);
       }
     }
 

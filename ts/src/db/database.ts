@@ -346,8 +346,14 @@ export function openDatabaseForLedgerAppend(
  * dropped. Anything with a second statement fails before these are tried.
  */
 const CONVERSATION_READ = /^select\b/;
+/**
+ * Matched to its end (CR233). Until then the rule read an INSERT's beginning,
+ * and whatever followed `VALUES (` passed with it: an `ON CONFLICT(id) DO
+ * UPDATE SET content = …` behind an accepted beginning rewrote a message's
+ * words through a handle built to make that unreachable.
+ */
 const CONVERSATION_INSERT =
-  /^insert into (conversations|messages|runtime_sessions) ?\([^)]*\) values ?\(/;
+  /^insert into (conversations|messages|runtime_sessions) ?\([^)]*\) values ?\([^)]*\)$/;
 const CONVERSATION_COLUMN = "(title|journey|interface|metadata) = \\?";
 const CONVERSATION_UPDATE = new RegExp(
   `^update conversations set ${CONVERSATION_COLUMN}(, ?${CONVERSATION_COLUMN})* where id = \\?$`,
@@ -358,12 +364,55 @@ function normalizeStatement(sql: string): string {
   return sql.trim().replace(/\s+/g, " ").toLowerCase().replace(/ ?;$/, "");
 }
 
+/**
+ * The two upserts of a session's row, and the only `ON CONFLICT … DO UPDATE` a
+ * narrowed writer forms. An upsert is an update: it is named whole, here, and
+ * never matched by its beginning.
+ *
+ * The first binds a session to its conversation (`getOrCreateSessionConversation`,
+ * `conversation/logger.ts`); the second writes the row a caller read and rebuilt
+ * (`upsertRuntimeSession`, `mirror/runtimeSession.ts`). The text is theirs. If
+ * either changes there and not here, the narrowed writers refuse it, and the
+ * suites that run through them fail before a turn can.
+ */
+const SESSION_UPSERTS: ReadonlySet<string> = new Set(
+  [
+    `INSERT INTO runtime_sessions
+       (session_id, conversation_id, interface, mirror_active, persona, journey,
+        active, started_at, updated_at, closed_at, metadata)
+     VALUES (?, ?, ?, 0, ?, ?, 1, ?, ?, NULL, NULL)
+     ON CONFLICT(session_id) DO UPDATE SET
+       conversation_id = excluded.conversation_id,
+       interface = excluded.interface,
+       persona = COALESCE(excluded.persona, runtime_sessions.persona),
+       journey = COALESCE(excluded.journey, runtime_sessions.journey),
+       active = 1,
+       closed_at = NULL,
+       updated_at = excluded.updated_at`,
+    `INSERT INTO runtime_sessions
+       (session_id, conversation_id, interface, mirror_active, persona, journey,
+        active, started_at, updated_at, closed_at, metadata)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(session_id) DO UPDATE SET
+       conversation_id = excluded.conversation_id,
+       interface = excluded.interface,
+       mirror_active = excluded.mirror_active,
+       persona = excluded.persona,
+       journey = excluded.journey,
+       active = excluded.active,
+       updated_at = excluded.updated_at,
+       closed_at = excluded.closed_at,
+       metadata = excluded.metadata`,
+  ].map(normalizeStatement),
+);
+
 function assertConversationStatement(sql: string): void {
   const normalized = normalizeStatement(sql);
   const permitted =
     !normalized.includes(";") &&
     (CONVERSATION_READ.test(normalized) ||
       CONVERSATION_INSERT.test(normalized) ||
+      SESSION_UPSERTS.has(normalized) ||
       CONVERSATION_UPDATE.test(normalized));
   if (!permitted) {
     throw new Error(
@@ -417,6 +466,134 @@ export function openDatabaseForConversationWrites(
       driver.close();
     },
   };
+}
+
+/** A narrowed writer was asked for a statement outside its set. */
+export class StatementRefusedError extends Error {
+  /**
+   * `statement` is the head of the SQL text, which is code: values travel as
+   * bound parameters and never appear in it. So the message is safe for a log.
+   */
+  constructor(who: string, statement: string) {
+    super(`${who}; refused: ${statement.trim().replace(/\s+/g, " ").slice(0, 80)}`);
+    this.name = "StatementRefusedError";
+  }
+}
+
+/**
+ * The statements a turn writes (CR233): a logged prompt, a logged reply, and
+ * the doorman's delivery. Each is matched whole, after `normalizeStatement`.
+ *
+ * The set was recorded, not reasoned: every statement the turn's functions
+ * prepared across the whole suite, 3,884 of them, came to these, to the two
+ * session upserts, and to reads. One is here unrecorded: the last, the shape
+ * `updateRuntimeSessionColumns` forms when it is given both columns, which no
+ * caller does yet. There is no DELETE among them, and no write to `identity`,
+ * `memories`, `tasks`, or `attachments`. The source of each is named beside
+ * it; the text is that source's, and a change there that is not made here is
+ * refused.
+ */
+const TURN_WRITES: ReadonlySet<string> = new Set(
+  [
+    // `getOrCreateSessionConversation`, `conversation/logger.ts`.
+    `INSERT INTO conversations
+       (id, title, started_at, ended_at, interface, persona, journey, summary, tags, metadata)
+     VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, NULL, NULL)`,
+    // `addMessage`, `conversation/logger.ts`.
+    `INSERT INTO messages (id, conversation_id, role, content, created_at, token_count, metadata)
+     VALUES (?, ?, ?, ?, ?, NULL, ?)`,
+    // `logLlmCall`, `observability/llmCalls.ts`: the doorman's embedding and routing.
+    `INSERT INTO llm_calls (
+       id, role, model, prompt, response,
+       prompt_tokens, completion_tokens, latency_ms, cost_usd,
+       conversation_id, session_id, called_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    // `setProvisionalTitle`, `conversation/logger.ts`: a new conversation's title.
+    "UPDATE conversations SET title = ?, metadata = ? WHERE id = ?",
+    // `claimQueuedPrompt`, `conversation/logger.ts`: the turn a queued prompt ran as.
+    "UPDATE messages SET metadata = ? WHERE rowid = ?",
+    // `updateRuntimeSessionColumns`, `mirror/runtimeSession.ts`: the doorman's columns.
+    "UPDATE runtime_sessions SET persona = ?, updated_at = ? WHERE session_id = ?",
+    "UPDATE runtime_sessions SET metadata = ?, updated_at = ? WHERE session_id = ?",
+    "UPDATE runtime_sessions SET persona = ?, metadata = ?, updated_at = ? WHERE session_id = ?",
+  ].map(normalizeStatement),
+);
+
+const TURN_READ = /^select\b/;
+const TURN_WRITER = "this connection may form only a turn's statements";
+
+function assertTurnStatement(sql: string): void {
+  const normalized = normalizeStatement(sql);
+  const permitted =
+    !normalized.includes(";") &&
+    (TURN_READ.test(normalized) || TURN_WRITES.has(normalized) || SESSION_UPSERTS.has(normalized));
+  if (!permitted) throw new StatementRefusedError(TURN_WRITER, sql);
+}
+
+/** The views `narrowToTurnWrites` has made, so one is never wrapped in another. */
+const TURN_VIEWS = new WeakSet<WritableDatabase>();
+
+/**
+ * A view of `db` that can form a turn's statements and no other (CR233).
+ *
+ * What it cannot do is the reason a turn takes no copy of the database first:
+ * it cannot delete a row, and it cannot write identity, a memory, a task, an
+ * attachment, or a message's words. `prepare` accepts one SELECT or a statement
+ * of `TURN_WRITES` or `SESSION_UPSERTS`; `exec` accepts transaction control.
+ * Everything else is refused before the driver sees it.
+ *
+ * What it does not claim. It governs statements, not rows: `runtime_sessions`
+ * holds sessions and also named state (the default journey, the operating mode,
+ * a journey's Builder cursor, an Explorer story's session), the row's id is a
+ * bound parameter, and the view cannot tell one from another. It governs what
+ * is prepared, not what a trigger does. And it guards against a mistake in
+ * Mirror's own code, not against code that opens a connection of its own.
+ *
+ * A turn's functions narrow whatever handle they are given, so they hold to the
+ * set in every suite that calls them, and not only behind the front door.
+ */
+export function narrowToTurnWrites(db: WritableDatabase): WritableDatabase {
+  if (TURN_VIEWS.has(db)) return db;
+  const view: WritableDatabase = {
+    prepare(sql: string): WritablePreparedQuery {
+      assertTurnStatement(sql);
+      return db.prepare(sql);
+    },
+    exec(sql: string): void {
+      if (!TRANSACTION_CONTROL.test(normalizeStatement(sql))) {
+        throw new StatementRefusedError("this connection may run only transaction control", sql);
+      }
+      db.exec(sql);
+    },
+    close: (): void => {
+      db.close();
+    },
+  };
+  TURN_VIEWS.add(view);
+  return view;
+}
+
+/**
+ * Open a live database for a turn's writes and nothing else (CR233): the third
+ * narrowed writer, after the MCP server's ledger and a host's Conversations.
+ *
+ * It takes no pre-write snapshot. The snapshot is an undo of the last write,
+ * built for one deterministic command a person ran and could check. A turn
+ * writes on every prompt and every reply, so each copy was replaced seconds
+ * later by the next, and nothing restored from one. See `narrowToTurnWrites`
+ * for what makes the copy unnecessary, and the decision "A turn's writes are
+ * narrowed, not snapshotted, and a home is archived before a write".
+ *
+ * The front door reaches it through `openLiveTurnDatabase`
+ * (`frontDoor/liveBackup.ts`), which first runs the step its process named.
+ */
+export function openDatabaseForTurnWrites(
+  path: string,
+  options: OpenOptions = {},
+): WritableDatabase {
+  const driver = new DatabaseSync(path);
+  applyConnectionPragmas(driver, options);
+  return narrowToTurnWrites(writableHandle(driver));
 }
 
 /**

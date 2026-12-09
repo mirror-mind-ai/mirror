@@ -28,17 +28,20 @@
 //      with backoff; on a hanging network that is over a minute before the
 //      person's turn starts. A failed call degrades, as on the terminal.
 //
-// The write goes through the front door's sanctioned live-write seam, behind
-// its pre-write snapshot in the home's own `backups/`, exactly as
-// `mirror doorman` writes; and only for a `current` database, as every other
-// host call.
+// The write goes through the front door's turn writer, exactly as
+// `mirror doorman` writes, and only for a `current` database, as every other
+// host call. Until CR233 it went behind the pre-write snapshot: a copy of the
+// whole database before every turn that delivered, on the call the turn waits
+// on. The turn writer can form a turn's statements and no other, so it takes
+// none. A host names no step before a live write, so this call archives
+// nothing either.
 
 import { basename, dirname } from "node:path";
 import { isCommandTurn } from "#conversation/commandTurn.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { type Database, openDatabaseReadOnly } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
-import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { openLiveTurnDatabase } from "#frontDoor/liveBackup.ts";
 import type { ProviderConfig } from "#providers/config.ts";
 import { type EmbeddingProvider, LiveEmbeddingProvider } from "#providers/embedding.ts";
 import { LiveLlmProvider, type LlmProvider } from "#providers/llm.ts";
@@ -192,7 +195,7 @@ export async function deliverMirrorContext(
   const receptionEnabled = options.receptionEnabled !== false;
   const { llm, embedding, personaRouter } = options.providers ?? hostProviders(apiKey);
 
-  const db = openLiveWriteDatabase(dbPath);
+  const db = openLiveTurnDatabase(dbPath);
   try {
     const mirrorHome = dirname(dbPath);
     const rendered = await runDoorman(db, decision, {
@@ -252,9 +255,9 @@ export function forgetMirrorContext(dbPath: string, request: { sessionId: string
   } finally {
     read.close();
   }
-  // Nothing to mark, so no snapshot is paid for it.
+  // Nothing to mark, so the database is not opened for writing.
   if (!known) return;
-  const db = openLiveWriteDatabase(dbPath);
+  const db = openLiveTurnDatabase(dbPath);
   try {
     forgetDoormanDelivery(db, sessionId, nowIso());
   } finally {

@@ -25,7 +25,7 @@ import {
 } from "#conversation/hookPayload.ts";
 import { sessionEndRunsLlmTail } from "#conversation/runtimePolicy.ts";
 import { backfillAssistantMessages } from "#conversation/transcriptBackfill.ts";
-import { type WritableDatabase, withTransaction } from "#db/database.ts";
+import { narrowToTurnWrites, type WritableDatabase, withTransaction } from "#db/database.ts";
 import { mirrorForm } from "#mirror/mirrorForm.ts";
 import {
   decodeMetadata,
@@ -248,14 +248,21 @@ function addMessage(
   );
 }
 
-/** Python `log_user_message`: discard-marker reset, bind, title-on-first, append. */
+/**
+ * Python `log_user_message`: discard-marker reset, bind, title-on-first, append.
+ *
+ * A turn's write (CR233): whatever handle it is given, it forms only a turn's
+ * statements, so every suite that calls it holds to the set the front door's
+ * turn writer enforces.
+ */
 export function logUserMessage(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   sessionId: string,
   content: string,
   options: LogMessageOptions,
   deps: LoggerDeps,
 ): void {
+  const db = narrowToTurnWrites(handle);
   let existing = getRuntimeSession(db, sessionId);
   if (discardMarkerActive(existing)) {
     upsertRuntimeSession(
@@ -285,14 +292,18 @@ export function logUserMessage(
   addMessage(db, conversationId, "user", content, deps, options.metadata ?? null);
 }
 
-/** Python `log_assistant_message`: silent no-op while the discard marker holds. */
+/**
+ * Python `log_assistant_message`: silent no-op while the discard marker holds.
+ * A turn's write, narrowed as `logUserMessage` is.
+ */
 export function logAssistantMessage(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   sessionId: string,
   content: string,
   options: LogMessageOptions,
   deps: LoggerDeps,
 ): void {
+  const db = narrowToTurnWrites(handle);
   const existing = getRuntimeSession(db, sessionId);
   if (discardMarkerActive(existing)) return;
   const conversationId = getOrCreateSessionConversation(
@@ -635,11 +646,13 @@ function recordSkippedTurn(
  * (CV21.DS4.TS3), stays a command.
  */
 export function handleUserPromptHook(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   rawPayload: string,
   options: HookLoggingOptions,
   deps: LoggerDeps,
 ): UserPromptHookOutcome {
+  // A turn's write (CR233): only a turn's statements, whatever the handle.
+  const db = narrowToTurnWrites(handle);
   try {
     const payload = parsePayload(rawPayload);
     if (!payload) return { action: "skipped", reason: "malformed_payload" };
@@ -832,11 +845,13 @@ function claimQueuedPrompt(db: WritableDatabase, row: MessageRow, turnId: string
  * 2026-10-13).
  */
 export function handleStopHook(
-  db: WritableDatabase,
+  handle: WritableDatabase,
   rawPayload: string,
   options: HookLoggingOptions,
   deps: LoggerDeps,
 ): StopHookOutcome {
+  // A turn's write (CR233): only a turn's statements, whatever the handle.
+  const db = narrowToTurnWrites(handle);
   try {
     const payload = parsePayload(rawPayload);
     if (!payload) return { action: "skipped", reason: "malformed_payload" };

@@ -717,11 +717,14 @@ command is a bug to report, and a bad write is undone from a backup.
 
 ### Recovery — restore the pre-write snapshot
 
-Every front-door live write first takes a WAL-safe snapshot at
-`<mirror home>/backups/frontdoor-pre-write-backup.db`. It holds the state
-immediately before the **most recent** routed write (fixed name, overwritten
-per write — an undo, not an archive). To restore, with **no session or
-process holding the database open**:
+A front-door write that can replace or delete first takes a WAL-safe snapshot
+at `<mirror home>/backups/frontdoor-pre-write-backup.db`: an identity edit, a
+deletion, a session's start and end, and every other write but a turn's. It
+holds the state immediately before the **most recent** such write (fixed name,
+overwritten per write — an undo, not an archive). A logged prompt, a logged
+reply, and the doorman's delivery take no snapshot (CR233), so they no longer
+replace it. To restore, with **no session or process holding the database
+open**:
 
 ```bash
 cd <mirror home>
@@ -789,6 +792,39 @@ before writing anything.
 
 ---
 
+
+## A prompt or a reply is missing, and `front-door.log` says `refused:`
+
+**Status:** not expected; a defect in Mirror if it happens (CR233)
+**Affected component:** the turn writer: a logged prompt, a logged reply, the doorman's delivery
+**Severity:** that turn's log, or its Mirror context, is lost; nothing already in the home changes
+
+### Symptom
+
+A prompt or a reply never reaches `mirror conversations`, or a turn goes
+without Mirror's context, and `mirror runtime diagnose` reports
+`front_door_errors`. The log names the statement:
+
+```text
+<mirror home>/front-door.log:  ERROR conversation-logger ts exit=0 this connection may form only a turn's statements; refused: UPDATE conversations SET …
+```
+
+### Root cause
+
+A turn's writes go through a connection that can form a turn's statements and
+no other, which is why they take no copy of the database first. The set is
+fixed in `ts/src/db/database.ts`. A statement outside it means Mirror's own
+code changed what a turn writes and the set was not changed with it. The
+refusal comes before the statement reaches the database, so nothing is half
+written.
+
+### Fix
+
+There is nothing to repair in the home. Report the line: it names the
+statement, and it holds no word you typed. Updating Mirror past the fix is the
+remedy; the turns lost in between are not replayed.
+
+---
 
 ## Concurrent writes fail with `table conversations already exists` or `disk I/O error`
 

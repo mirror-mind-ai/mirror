@@ -40,7 +40,7 @@ import { readAgyTurns } from "#conversation/agyTranscript.ts";
 import { isCommandTurn } from "#conversation/commandTurn.ts";
 import { logAssistantMessage, logUserMessage } from "#conversation/logger.ts";
 import { resolveDbPath } from "#frontDoor/dbPath.ts";
-import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { openLiveTurnDatabase } from "#frontDoor/liveBackup.ts";
 import { forgetDoormanDelivery } from "#mirror/doorman.ts";
 import { decodeMetadata, getRuntimeSession, upsertRuntimeSession } from "#mirror/runtimeSession.ts";
 import { activateOperatingMode } from "#mode/operatingMode.ts";
@@ -127,7 +127,7 @@ export async function agySessionStart(stdin: string): Promise<number> {
   if (conversationId) {
     try {
       const dbPath = resolveDbPath([], process.env);
-      const db = openLiveWriteDatabase(dbPath);
+      const db = openLiveTurnDatabase(dbPath);
       try {
         const now = nowIso();
         upsertRuntimeSession(
@@ -183,7 +183,7 @@ export async function agyStop(stdin: string): Promise<number> {
   }
 
   try {
-    const db = openLiveWriteDatabase(dbPath);
+    const db = openLiveTurnDatabase(dbPath);
     try {
       const sessionId = payload.conversationId;
       const existing = getRuntimeSession(db, sessionId);

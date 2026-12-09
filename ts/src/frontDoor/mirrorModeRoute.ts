@@ -61,7 +61,9 @@ export function isMirrorWrite(argv: readonly string[]): boolean {
  * `mirror doorman` is a write surface with its own handle discipline
  * (CV9.DS8.TS2): it is not `isMirrorWrite`, because the front door's shared
  * write seam opens the live-write path -- a database snapshot -- before any
- * route runs, and a doorman turn that owes nothing must never pay that.
+ * route runs, and a doorman turn that owes nothing must never pay that. A
+ * turn that delivers no longer pays it either (CR233): it writes through the
+ * turn writer.
  */
 export function isMirrorDoorman(argv: readonly string[]): boolean {
   return argv[0] === "mirror" && argv[1] === "doorman";
@@ -70,7 +72,7 @@ export function isMirrorDoorman(argv: readonly string[]): boolean {
 export interface DoormanRouteDeps {
   /** The database, read-only: enough to decide. */
   withReadOnlyDatabase: (read: (db: Database) => DoormanDecision) => DoormanDecision | number;
-  /** The database behind the pre-write snapshot: only for a turn that delivers. */
+  /** The database, through the turn writer (CR233): only for a turn that delivers. */
   withLiveWriteDatabase: (
     write: (db: WritableDatabase, dbPath: string) => Promise<number>,
   ) => Promise<number>;

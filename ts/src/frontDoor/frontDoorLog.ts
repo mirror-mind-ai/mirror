@@ -13,6 +13,7 @@
 
 import { appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { StatementRefusedError } from "#db/database.ts";
 
 export interface FrontDoorLogEntry {
   command: string | null;
@@ -36,6 +37,26 @@ export interface FrontDoorLogEntry {
    * and which each diagnose with findings then fed, one line per run.
    */
   verdict?: boolean;
+  /**
+   * The reverse of `verdict`: the command exits 0 by contract, and something it
+   * was for did not happen. A hook must never fail its turn, so a prompt whose
+   * log the turn writer refused still exits 0 (CR233). Logged at ERROR, so
+   * `front_door_errors` counts it.
+   */
+  failure?: boolean;
+}
+
+/**
+ * What an error gives the log: its name, a category. Never its message, which
+ * can quote what a person typed.
+ *
+ * One exception (CR233): a statement a narrowed writer refused is said in its
+ * own words. They are the head of the SQL text, which is code: a value travels
+ * as a bound parameter and is never in it.
+ */
+export function errorDetail(error: unknown): string {
+  if (error instanceof StatementRefusedError) return error.message;
+  return error instanceof Error ? error.name : "unknown error";
 }
 
 /** The log path for a resolved database path (sibling of the DB). */
@@ -47,7 +68,7 @@ export function frontDoorLogPath(dbPath: string): string {
 export function logFrontDoor(logPath: string | null, entry: FrontDoorLogEntry): void {
   if (!logPath) return;
   try {
-    const level = entry.exitCode === 0 || entry.verdict ? "INFO" : "ERROR";
+    const level = !entry.failure && (entry.exitCode === 0 || entry.verdict) ? "INFO" : "ERROR";
     const detail = entry.detail ? entry.detail.replace(/[\r\n\t]+/g, " ") : "";
     const line = [
       new Date().toISOString(),

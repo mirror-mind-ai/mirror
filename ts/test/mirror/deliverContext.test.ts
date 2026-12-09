@@ -102,9 +102,13 @@ test("the Conversation's first ordinary turn gets the full folder, with its Jour
   assert.equal(delivered.journey, journey);
   assert.equal(session(dbPath)?.mirror_active, 1);
   assert.equal(used.llm.calls.length, 1, "reception ran once");
-  assert.ok(
-    existsSync(join(dbPath, "..", "backups", "frontdoor-pre-write-backup.db")),
-    "written behind the snapshot",
+  // CR233: a delivery goes through the turn writer. Until then it wrote a copy of
+  // the whole database first, on the call the turn waits on. A host names no
+  // archive step either, so the home gains no `backups/` at all.
+  assert.equal(
+    existsSync(join(dbPath, "..", "backups")),
+    false,
+    "a delivery takes no copy of the database, and a host's call archives nothing",
   );
 });
 

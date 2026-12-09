@@ -11,6 +11,95 @@ resolved.
 
 ## Completed Decisions
 
+### A turn's writes are narrowed, not snapshotted, and a home is archived before a write
+
+**Date:** 2026-12-08
+**Reference:** [CR233](refinement/rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md), its plan, review, and evidence
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed the plan (database-architect, security-engineer, engineer, devops-engineer, quality-assurance, quartermaster)
+
+Every routed write copied the whole database first. The gate came with the
+TypeScript port (CV22.DS4), for deterministic commands a person ran one at a
+time, and the conversation logger inherited it: each logged prompt and each
+logged reply copied the database, about a second and a full copy on a 100 MB
+home. The Navigator's production home logged 182 such writes in one day. The
+copy held the state before the last write only, the next write replaced it,
+and nothing restored from it. The dated archive, which is the copy a person
+can go back to, was made when a session ended: eleven on a busy day, none
+while a session stayed open, and none on a runtime whose session end never
+reaches Mirror.
+
+**Decided:**
+
+1. **A turn's writes take no copy.** A logged prompt, a logged reply, and the
+   doorman's delivery open the database through a third narrowed writer
+   (`openDatabaseForTurnWrites`), after
+   [the MCP server's](#the-mcp-servers-one-write-is-narrowed-instead-of-backup-gated)
+   and [a host's Conversations](#a-hosts-conversation-writes-are-narrowed-not-snapshotted).
+   It can form a turn's statements and no other, so there is nothing for a
+   copy to undo.
+2. **The set was recorded, not reasoned.** Every statement the turn's functions
+   prepared across the suite came to reads and to nine writes: a conversation,
+   a message, and a ledger row added; a session's row, by two upserts and by
+   an update of its persona or of its metadata; a new conversation's
+   provisional title; and the turn a queued prompt ran as. A tenth is in the
+   set unrecorded: the update of both columns at once, which the same function
+   can form. No DELETE, and no write to identity, a memory, a task, or an
+   attachment. The plan had guessed wider, from a scan of the modules: a
+   memory's use count and a session row's deletion are not a turn's.
+3. **A statement is matched whole.** Never by its beginning. The rule a host's
+   writer used read an INSERT up to `VALUES (`, so an `ON CONFLICT(id) DO
+   UPDATE SET content = …` behind it rewrote a message through a handle built
+   to make that unreachable. That writer is mended with this one. The two
+   upserts of a session's row are the only ones either forms, and each is
+   named in full.
+4. **The handle draws the line, and the turn's functions hold to it.** The front
+   door opens the narrowed writer for a turn's commands. The turn's functions
+   also narrow whatever handle they are given, so every suite that calls them
+   runs through the set, and a statement outside it fails a test before it
+   fails a turn.
+5. **A refusal is said.** The turn writer fails closed, and a refused statement
+   costs that turn its log. A hook never fails its turn, so the command still
+   exits 0, and the refusal is an error line in `front-door.log`, in its own
+   words, which `runtime diagnose` counts. Its words are the head of the SQL
+   text, which holds no value.
+6. **The first cut is a turn's commands.** A session's start and end,
+   `mirror load`, and `mirror log` keep the copy: they write more kinds of row
+   and run a few times a day.
+7. **A home is archived before a write, once its newest archive is more than 20
+   hours old.** Chosen over the session's end, alone or replacing the day's
+   archive, and over the operating system's scheduler. The age is the
+   archive's modification time, not the local time in its name. A home with
+   none is due. A read makes none, and neither does a command refused before
+   it opens anything.
+8. **Mirror's own processes archive, and a host's calls do not.** The step runs
+   where a live write is opened, in a process that named it: the CLI and the
+   hook entry, for as long as a command runs. A host that embeds the core
+   names nothing. A pause of seconds inside another product's call is that
+   product's to choose.
+9. **Never at the cost of the write.** An archive that cannot be written is one
+   line a day, logged as information, and the write goes ahead. `runtime
+   diagnose` reports `archive_overdue` once the database has been written after
+   an archive more than two days old. Nothing marks one process as the maker:
+   two writers at the same moment may each make an archive, because a mark
+   left by a killed process would stop every archive after it without a sound.
+10. **A session's end makes no archive, and no runtime owes Mirror a backup.**
+
+**What the narrowing does not claim.** It governs statements, not rows:
+`runtime_sessions` holds sessions and also named state (the default journey,
+the operating mode, a journey's Builder cursor, an Explorer story's session),
+and the row's id is a bound parameter. It governs what is prepared, not what a
+trigger does. And it guards against a mistake in Mirror's own code, not
+against code that opens a connection of its own.
+
+**Left for later, each with its trigger.** SQLite's authorizer would decide by
+table and column with no patterns to keep; it exists from Node 24.10.0, and
+the package supports 24.0, so it waits for the supported Node to rise. The
+archive moves to a background process when a logged archive passes 10 seconds.
+A guard on the named rows waits for a turn's bug that touches one. Where the
+copies that remain are written is
+[CR227](refinement/rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md)'s
+decision.
+
 ### A Journey is renamed with every place that names it, and a slug that names no Journey is refused
 
 **Date:** 2026-12-01, with decisions 8 and 9 taken during implementation on 2026-12-01 and 2026-12-02

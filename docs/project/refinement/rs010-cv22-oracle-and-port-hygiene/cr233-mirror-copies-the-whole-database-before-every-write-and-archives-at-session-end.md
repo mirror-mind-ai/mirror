@@ -457,6 +457,27 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
 5. **Driver.** `repair-encoding --apply --no-backup` skips the repair's own archive, as
    before. The home's dated archive follows its own rule, so that command can still make
    one when one is due.
+6. **Driver: the turn writer's set is narrower than the rule's list.** That list was the
+   planning scan's, and the recording corrected it. A turn's functions never update a
+   memory's `last_accessed_at` or `use_count` and never write `memory_access_log`: the
+   doorman searches with `logAccess: false`. They never move a message to another
+   conversation, and they delete nothing. So the turn writer refuses all of those too.
+7. **Driver: a turn's functions narrow whatever handle they are given.**
+   `handleUserPromptHook`, `handleStopHook`, `logUserMessage`, `logAssistantMessage`,
+   `runDoorman`, and `forgetDoormanDelivery` each begin with `narrowToTurnWrites`. The
+   front door's opener alone would have left the unit suites, which hand these functions
+   a whole handle, outside the set. This is how acceptance 3 is met for every suite.
+8. **Driver: two session upserts are named, not one.** `getOrCreateSessionConversation`
+   binds a session to its conversation, and `upsertRuntimeSession` writes back a row it
+   read. Both narrowed writers accept exactly those two texts.
+9. **Driver: how a refusal is recorded.** `logFrontDoor` gains `failure`: an error line
+   for a command that exits 0 by contract. `user-prompt` and `stop` hand the refusal to
+   their route, which writes it. A refusal that is thrown, as the doorman's and
+   `log-user`'s are, reaches the log through `errorDetail`. Antigravity's own writes
+   record theirs in `hooks.log`, where their other failures go.
+10. **Driver: only a refusal is recorded.** A prompt whose log fails for another reason,
+    a locked database for one, still leaves no line, as before. It is the same gap,
+    wider than this CR, and it is not closed here.
 
 ### Release note draft
 
@@ -689,7 +710,99 @@ Built on `main`, after the archive check was pushed in `5756aa8a`.
 
 The push of the first commit, on CI (run 48177497070, `5756aa8a`): all four jobs
 succeeded. `smoke` is green on `main` again, and `windows-install-kind` ran the archive
-check's two test files.
+check's two test files. The push of this one (run 48183331230, `8dc7f8c9`): all four
+jobs succeeded.
+
+### Implementation, 2026-12-08: the turn writer (the third of three commits)
+
+Built on `main`, after the session end's change was pushed in `8dc7f8c9`.
+
+**The recording.** For one run of the whole suite, every statement a writable handle
+prepared or executed was written to a file with its call stack, when the stack held one
+of the turn's functions: the four logger functions, `runDoorman` and the two it hands
+to, `forgetDoormanDelivery`, the two Antigravity handlers, and the two host calls. The
+instrument was temporary and is not in the tree. It recorded 3,884 statements: 27
+distinct reads, none beginning with `WITH`, two transaction statements, and nine
+writes.
+
+| Statement | From |
+|---|---|
+| `INSERT INTO conversations (…) VALUES (…)` | `getOrCreateSessionConversation` |
+| `INSERT INTO messages (…) VALUES (…)` | `addMessage` |
+| `INSERT INTO llm_calls (…) VALUES (…)` | `logLlmCall`, for the doorman |
+| `INSERT INTO runtime_sessions … ON CONFLICT(session_id) DO UPDATE SET …`, seven columns | `getOrCreateSessionConversation` |
+| `INSERT INTO runtime_sessions … ON CONFLICT(session_id) DO UPDATE SET …`, nine columns | `upsertRuntimeSession` |
+| `UPDATE conversations SET title = ?, metadata = ? WHERE id = ?` | `setProvisionalTitle` |
+| `UPDATE messages SET metadata = ? WHERE rowid = ?` | `claimQueuedPrompt` |
+| `UPDATE runtime_sessions SET metadata = ?, updated_at = ? WHERE session_id = ?` | `updateRuntimeSessionColumns` |
+| `UPDATE runtime_sessions SET persona = ?, updated_at = ? WHERE session_id = ?` | `updateRuntimeSessionColumns` |
+
+The set holds these and one more, unrecorded: the update of both columns at once, which
+`updateRuntimeSessionColumns` forms when given both.
+
+**What was built.**
+
+- **The turn writer,** `ts/src/db/database.ts`: `TURN_WRITES` and `SESSION_UPSERTS`, each
+  statement matched whole after normalizing; `narrowToTurnWrites`, a view of any writable
+  handle; `openDatabaseForTurnWrites`; and `StatementRefusedError`.
+- **Mirror Desktop's writer,** same file: `CONVERSATION_INSERT` is anchored at its end,
+  and the two session upserts are accepted by their whole text.
+- **The opener,** `openLiveTurnDatabase` in `ts/src/frontDoor/liveBackup.ts`: the step the
+  process named, then the turn writer, and no snapshot.
+- **Who uses it.** `withTurnWriteDb` in `ts/src/frontDoor/cli.ts`, for
+  `conversation-logger user-prompt`, `stop`, `log-user`, and `log-assistant`
+  (`isTurnLoggerCommand`) and for `mirror doorman`; `deliverMirrorContext` and
+  `forgetMirrorContext` in `ts/src/mirror/deliverContext.ts`; and the two Antigravity
+  handlers in `ts/src/hooks/agy.ts`.
+- **The refusal's record:** `failure` and `errorDetail` in
+  `ts/src/frontDoor/frontDoorLog.ts`, `refused` in the logger's result, and the line the
+  logger's route writes.
+
+**Tests.**
+
+- `ts/test/db/turnWriteHandle.test.ts`, written first: the accepted list, nine refused
+  classes with a test each, `exec`, a real write, the refusal's text, and the view.
+- `ts/test/db/conversationWriteHandle.test.ts`: six statements added to its refused
+  list. Against the rule as it was, the first failed for the reason scope 2 names:
+  `INSERT INTO messages … ON CONFLICT(id) DO UPDATE SET content = …` was accepted.
+- `ts/test/frontDoor/turnWriterCli.test.ts`, through the real front door: a prompt and
+  its reply take no copy; they leave another command's copy as it was; `log-user` and
+  `log-assistant` take none; a session's start and end still take it; and with a
+  `backups` that is a file, two prompts are logged, with one `archive_failed` line that
+  is not an error.
+- `ts/test/frontDoor/turnRefusal.test.ts`: a refused prompt log exits 0 and is one error
+  line in the refusal's words, holding no word of the prompt, and `front_door_errors`
+  counts it; a refused reply log says so on stdout and in the log; a failure that is
+  not a refusal writes no line.
+- `ts/test/mirror/deliverContext.test.ts` asserted the copy after a delivery. It now
+  asserts the home has no `backups/` at all. `ts/test/hooks/agy.test.ts` holds the same
+  for an Antigravity delivery and Stop.
+- With the turn's functions narrowed, the whole suite ran through the set: no statement
+  was refused.
+
+**Docs.** REFERENCE's Data at rest: which writes take the copy, and what the turn writer
+can and cannot do. The troubleshooting guide: what the copy now holds, and a new entry
+for a refused statement. `docs/product/architecture.md`. The decision entry, "A turn's
+writes are narrowed, not snapshotted, and a home is archived before a write".
+
+**Checks,** on the Driver's machine, Node 26.13.1: `npm run typecheck` clean;
+`npm run lint` with the same one warning; `npm test` 4,070 tests with 4,067 passed and 3
+skipped; the four repository checks clean; the two parity proofs, the four end-to-end
+smokes, the MCP smoke, and the npm package smoke (112 checks) passed. One run of the
+suite failed one test, "MIRROR_TEST_FRONT_DOOR_DELAY_MS delays the exec only under
+MEMORY_ENV=test", which races a timer
+([CR220](cr220-the-delay-knob-test-fails-ci-on-a-slow-runner.md)). It passed three times
+alone and in every run after.
+
+**The route.** [`cr233-route.sh`](cr233-route.sh) is the Validation section's eight steps
+as one script on a scratch home. The Driver ran it at this tree: 19 checks, all ok. It
+is the Navigator's to run before `validated`. The soak of acceptance 15 has not begun.
+
+**Found, and not mended here.** The MCP server's writer accepts a statement that begins
+with `WITH`, as a read. Run against a scratch database,
+`WITH x AS (SELECT 1) DELETE FROM conversations` was accepted and deleted the row. The
+plan left that writer unchanged, so it is as it was, and the Navigator decides where it
+is mended.
 
 ## Outcome
 
