@@ -315,6 +315,8 @@ the same commit.
 15. Before release, not before merge: at least a day of the Navigator's ordinary use on
     the development home, on Pi and on Claude Code, leaves no `refused:` line in its
     `front-door.log`.
+    *Changed on 2026-12-09 by the Navigator's decision: a prerelease may carry it before
+    the soak ends (Decisions taken during implementation, 16). A stable release may not.*
 
 ### Validation
 
@@ -549,6 +551,14 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
     what the copy holds and not what restoring it loses. REFERENCE, the troubleshooting
     guide, the runtime-interface spec's note on `identity set`, and the decision entry
     now say it, and the guide's steps first copy aside the database they replace.
+16. **Navigator, 2026-12-09: v0.45.0-next.1 ships CR233 as a prerelease, before the soak
+    ends.** Alisson Vale cut that prerelease for CR234 from `main` while it held CR233's
+    six commits, and its note says CR233 is there unclosed. Three paths were offered: let
+    it ship, hold publishing until the soak ends, or ask its maintainer. The Driver
+    recommended holding. The Navigator chose to let it ship, so anyone on the `next`
+    channel joins the soak. Acceptance 15 now holds for a stable release only. What to
+    watch for in a home: a `refused:` line in `front-door.log`, and `archive_overdue` in
+    `mirror runtime diagnose`.
 
 ### Release note draft
 
