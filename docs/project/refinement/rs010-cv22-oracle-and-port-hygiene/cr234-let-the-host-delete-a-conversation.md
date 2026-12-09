@@ -35,7 +35,7 @@ Two things stand between the routine and a host's call:
 
 - `deleteConversation(dbPath, { conversationId, journeyId })` in `mirror-mind/desktop`,
   sibling of `renameConversation` and `rebindConversationJourney`, answering
-  `{ conversationId, journeyId }`.
+  `{ conversationId, journeyId, backup: { path, sha256, sizeBytes } }`.
 - Opens only a `current` database and never migrates: `DatabaseNotCurrentError`
   otherwise.
 - An invalid request, a Journey that does not exist, a Conversation that does not exist,
@@ -43,6 +43,9 @@ Two things stand between the routine and a host's call:
   and change nothing. A second deletion of the same Conversation is refused as one that
   does not exist.
 - The deletion is the routine's, unchanged, and permanent: no trash, no mark.
+- The whole database is copied first, to a backup named for the Conversation and never
+  reused, checked to read as the Conversation about to go, and never removed by the core.
+  A copy that fails or does not verify refuses the deletion with `backup_failed`.
 - Everything moves in one transaction: a failure part way leaves the home as it was.
 - A session bound to the deleted Conversation is left closed, as `discard-current` leaves
   its own, so no guess lands on it. The host's next `ensureConversation` for that session
@@ -60,26 +63,30 @@ Captured 2026-12-09 at the Navigator's word, from Nautilus for Mirror. Driver:
 (calling the new function from `host.mjs`, the new Core pin, removing the refusal,
 the dialog's text) is a CR of the app's.
 
-Proposed, awaiting the Navigator:
+Decided by the Navigator on 2026-12-09, after two options were laid out (a narrowed
+deletion writer with no copy, or a copy before each deletion):
 
-- **A narrowed deletion writer.** `openDatabaseForConversationDeletion`, a fourth narrowed
-  writer, opened only by this call. Its `prepare` accepts a single `SELECT`, the
-  statements `deleteConversation` forms, matched whole and derived from
-  `CONVERSATION_REFERENCES` so a table the schema test forces into the routine is in the
-  set too, and the session upsert `upsertRuntimeSession` forms; its `exec`, transaction
-  control. No copy is taken: the Navigator decided the deletion is permanent, and the
-  home's dated archive and `runtime backup` remain the ways back. Recorded as an
-  amendment to the host-writes decision.
+- **A copy before each deletion.** The call does not use the narrowed handle, which keeps
+  refusing every `DELETE`. It opens as the persona and Journey deletions do, through
+  `openLiveWriteDatabase`, behind the pre-write snapshot. Inside one immediate transaction
+  it checks the request, takes the named backup
+  (`backups/pre-conversation-deletion-<id>-<UTC stamp>-<random>.db`, 0600), checks that
+  the backup reads as the live Conversation (its row and the count of each referencing
+  table), and only then deletes. A deletion that fails after the copy removes it; one that
+  commits keeps it. Recorded as an amendment to the host-writes decision.
 - **Close the bound session.** In the same transaction, each session bound to the
-  Conversation is written `active = false` through `upsertRuntimeSession`, as
-  `discard-current` does.
+  Conversation (the two global ones aside) is written `active = false` with a `closed_at`
+  through `upsertRuntimeSession`, as `discard-current` does.
+
+The cost, accepted: about a second and a file the size of the database per deletion, kept
+until the person removes it.
 
 ### Non-goals
 
 - Changing `deleteConversation`, the schema, `discard-current`, or the CLI.
-- A preview, digest or named backup, as the Journey and persona deletions take: a
-  Conversation's deletion removes no machinery and no other record, and keeps what
-  outlives it.
+- A preview and digest, as the Journey and persona deletions take: a Conversation's
+  deletion removes no machinery and no other record, and keeps what outlives it. The host
+  confirms in its own dialog.
 - The Nautilus side.
 
 ### Acceptance
@@ -95,6 +102,9 @@ Proposed, awaiting the Navigator:
   passes.
 - A host session bound to the deleted Conversation is closed, and a load naming no
   session does not land on it.
+- The backup is owner-only, reads as the home before the deletion, and stays; a refused
+  or failed deletion keeps none; a backup that does not verify refuses with
+  `backup_failed`.
 
 ## Evidence
 
