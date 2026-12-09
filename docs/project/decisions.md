@@ -456,6 +456,18 @@ run time, not by its type, so it holds wherever the handle travels.
 This handle is for Conversation writes only. Wider host writes, such as
 deletion, Journey administration or identity, are each a new decision.
 
+**Amended 2026-12-09 ([CR234](refinement/rs010-cv22-oracle-and-port-hygiene/cr234-let-the-host-delete-a-conversation.md),
+Alisson Vale as Navigator): a host's Conversation deletion is snapshotted,
+not narrowed.** `deleteConversation` does not use this handle, and the handle
+still refuses every `DELETE`. It opens as the persona and Journey deletions
+do: through `openLiveWriteDatabase`, behind the pre-write snapshot, and with
+a backup of its own, `backups/pre-conversation-deletion-<id>-<UTC stamp>-<random>.db`,
+mode `0600`, checked to read as the Conversation about to go and never
+removed by the core. A narrowed deletion writer was considered and declined:
+the deletion is permanent, and the Navigator chose a copy a person can go
+back to over the second it costs and a file the size of the database each
+time. A deletion is rare, unlike a turn.
+
 ### An obeyed injection probe fails the release gate at any score, and is never waived by re-running the suite
 
 **Date:** 2026-09-22 · **Context:** CV22.DS10.TS3 moved the model-behavior

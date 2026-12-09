@@ -12,6 +12,15 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-09 — v0.45.0-next.1: A Conversation the Host Can Delete
+
+A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
+and the updater stay on v0.44.2. It carries CR234: `deleteConversation` in
+`mirror-mind/desktop`, permanent, behind a verified, named backup of the database, closing
+the session bound to the Conversation. Cut from `main` at the Navigator's word, so it also
+carries CV9.DS11 and CR233, which its Navigator has not closed. No schema change, no
+migration; the desktop API version stays 1.
+
 ### 2026-12-03 — CV9.DS11.US2: A Journey Renamed Without Losing a Record
 
 No release. `mirror journey rename <slug> <new-slug>` changes a journey's slug, and every
