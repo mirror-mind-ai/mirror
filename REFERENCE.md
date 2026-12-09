@@ -1109,10 +1109,11 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   database to `<mirror home>/backups/`
   `pre-journey-deletion-<slug>-<UTC stamp>-<random>.db`, mode `0600`, and
   checks that the copy reads as what was about to be deleted. Mirror Desktop's
-  persona deletion keeps one the same way, named `pre-persona-deletion-…`. The
-  name is never reused and Mirror never removes the file: each deletion leaves
-  one complete copy of the database, the deleted journey included, until you
-  delete it yourself.
+  persona deletion keeps one the same way, named `pre-persona-deletion-…`, and
+  so does a host's deletion of one Conversation, named
+  `pre-conversation-deletion-<id>-…` (CR234). The name is never reused and
+  Mirror never removes the file: each deletion leaves one complete copy of the
+  database, what was deleted included, until you delete it yourself.
 
 ### Identity (CV4 user home)
 

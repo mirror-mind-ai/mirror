@@ -79,6 +79,7 @@ describe("mirror-mind/desktop from node_modules", () => {
       "appendConversationMessages",
       "createHome",
       "createPersona",
+      "deleteConversation",
       "deleteJourney",
       "deleteJourneyWithRecords",
       "deletePersona",
