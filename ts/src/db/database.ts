@@ -273,19 +273,35 @@ export interface LedgerAppendDatabase extends Database, StatementRunner {
 }
 
 /**
- * The one statement shape this handle may form. Matched on the normalized text
- * so formatting (the multi-line template `logLlmCall` builds) is irrelevant,
- * while anything with a second statement, a different table, or a different
- * verb fails. Reads are allowed so the writer can verify its own row.
+ * The one statement this handle writes: the append `logLlmCall` forms
+ * (`observability/llmCalls.ts`), matched whole after `normalizeStatement`, so
+ * its line breaks do not matter and nothing can follow it. A read is one
+ * SELECT, so the writer can verify its own row.
+ *
+ * Until CR233 both rules read a statement's beginning. `WITH` counted as a
+ * read, so `WITH x AS (SELECT 1) DELETE FROM conversations` was prepared and
+ * ran. And whatever followed `INSERT INTO llm_calls (` passed with it: an `ON
+ * CONFLICT(id) DO UPDATE` that rewrites a row of the ledger, or a SELECT that
+ * copies another table's text into it. No caller formed either.
+ *
+ * `logLlmCall` swallows every failure, a refusal among them. If its text
+ * changes and this does not, the server's ledger stops without a sound, and the
+ * wallet guard that counts its rows counts none. So
+ * `ts/test/db/ledgerOpen.test.ts` writes a row through `logLlmCall` itself.
  */
-const LEDGER_APPEND = /^insert\s+into\s+llm_calls\s*\(/;
-const READ_ONLY_STATEMENT = /^(select|with)\b/;
+const LEDGER_APPEND = normalizeStatement(
+  `INSERT INTO llm_calls (
+     id, role, model, prompt, response,
+     prompt_tokens, completion_tokens, latency_ms, cost_usd,
+     conversation_id, session_id, called_at
+   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+);
+const LEDGER_READ = /^select\b/;
 
 function assertLedgerStatement(sql: string): void {
-  const normalized = sql.trim().replace(/\s+/g, " ").toLowerCase();
-  const singleStatement = !normalized.replace(/;\s*$/, "").includes(";");
+  const normalized = normalizeStatement(sql);
   const permitted =
-    singleStatement && (LEDGER_APPEND.test(normalized) || READ_ONLY_STATEMENT.test(normalized));
+    !normalized.includes(";") && (normalized === LEDGER_APPEND || LEDGER_READ.test(normalized));
   if (!permitted) {
     throw new Error(
       `this connection may prepare only the llm_calls append or a read; refused: ${sql.trim().slice(0, 60)}`,
@@ -312,9 +328,10 @@ function assertLedgerStatement(sql: string): void {
  * handle that can form no other statement and exposes no `exec`. It cannot
  * UPDATE, DELETE, DROP, open a transaction, or touch `memories`, `identity`,
  * `conversations`, or any other table — so the failure modes the gate protects
- * against are unreachable rather than undone. `logLlmCall` is already
- * fail-soft, matching Python, whose MCP server writes this same row through an
- * ungated connection.
+ * against are unreachable rather than undone. That sentence was not true of a
+ * statement behind a `WITH`, or of an upsert, until CR233 (`LEDGER_APPEND`).
+ * `logLlmCall` is already fail-soft, matching Python, whose MCP server writes
+ * this same row through an ungated connection.
  *
  * The sole sanctioned caller is `ts/src/mcp/main.ts`, which keeps its tools on a
  * driver-level read-only handle and hands them only a sink function.
@@ -503,11 +520,7 @@ const TURN_WRITES: ReadonlySet<string> = new Set(
     `INSERT INTO messages (id, conversation_id, role, content, created_at, token_count, metadata)
      VALUES (?, ?, ?, ?, ?, NULL, ?)`,
     // `logLlmCall`, `observability/llmCalls.ts`: the doorman's embedding and routing.
-    `INSERT INTO llm_calls (
-       id, role, model, prompt, response,
-       prompt_tokens, completion_tokens, latency_ms, cost_usd,
-       conversation_id, session_id, called_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    LEDGER_APPEND,
     // `setProvisionalTitle`, `conversation/logger.ts`: a new conversation's title.
     "UPDATE conversations SET title = ?, metadata = ? WHERE id = ?",
     // `claimQueuedPrompt`, `conversation/logger.ts`: the turn a queued prompt ran as.

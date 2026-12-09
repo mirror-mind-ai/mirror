@@ -352,6 +352,8 @@ Before release, the soak of acceptance 15.
 - Where the copies that remain are written is
   [CR227](cr227-full-copies-of-the-database-land-wherever-backups-leads.md)'s decision 2.
 - The MCP server's writer is not changed, and no narrowed writer is merged with another.
+  *Changed on 2026-12-09 by the Navigator's decision: that writer is mended here
+  (Decisions taken during implementation, 11). No writer is merged with another.*
 - A host's calls and the MCP server's ledger row make no archive. Whether a host gets one
   of its own is Mirror Desktop's to raise.
 - SQLite's authorizer, until the supported Node reaches 24.10.
@@ -478,6 +480,18 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
 10. **Driver: only a refusal is recorded.** A prompt whose log fails for another reason,
     a locked database for one, still leaves no line, as before. It is the same gap,
     wider than this CR, and it is not closed here.
+11. **Navigator, 2026-12-09: the MCP server's writer is mended in this CR,** as Mirror
+    Desktop's was, and not in a Change Request of its own. The Driver found the fault
+    while writing the turn writer's docs and reported it with the third commit. The
+    exclusion that left that writer unchanged is amended where it stands.
+12. **Driver: that writer's append is matched whole, and a `WITH` is refused.** The fault
+    reported was one rule, `WITH` taken for a read. Mending it showed the other rule read
+    a beginning too: anything could follow `INSERT INTO llm_calls (`. The server forms one
+    statement through that handle, `logLlmCall`'s append, so the handle now names it by
+    its text, the same constant the turn writer accepts, and takes one `SELECT` for a
+    read. `logLlmCall` swallows every failure, a refusal among them, so a test writes the
+    row through `logLlmCall` itself: a change to one text and not the other fails that
+    test, where it would otherwise stop the server's ledger without a sound.
 
 ### Release note draft
 
@@ -802,7 +816,63 @@ is the Navigator's to run before `validated`. The soak of acceptance 15 has not 
 with `WITH`, as a read. Run against a scratch database,
 `WITH x AS (SELECT 1) DELETE FROM conversations` was accepted and deleted the row. The
 plan left that writer unchanged, so it is as it was, and the Navigator decides where it
-is mended.
+is mended. He decided the next day: here, in a fourth commit (below).
+
+### Implementation, 2026-12-09: the MCP server's writer (a fourth commit)
+
+Built on `main`, after the turn writer was pushed in `fbf61668`.
+
+**What was run first,** against a scratch database, through
+`openDatabaseForLedgerAppend` as it stood at `fbf61668`. Each of these was prepared and
+ran:
+
+| Statement | What it did |
+|---|---|
+| `WITH x AS (SELECT 1) DELETE FROM conversations` | deleted the one conversation |
+| `WITH x AS (SELECT 1) UPDATE conversations SET title = 'Rewritten'` | rewrote its title |
+| `WITH x AS (SELECT 1) INSERT INTO conversations (…) VALUES (…)` | added a conversation |
+| `INSERT INTO llm_calls (…) VALUES (…) ON CONFLICT(id) DO UPDATE SET role = …, session_id = …` | rewrote a ledger row, and the marker the wallet guard counts by |
+
+`INSERT INTO llm_calls (…) SELECT … FROM conversations` passed the rule as well, and
+failed afterwards on a constraint of the probe's own making. `INSERT OR REPLACE`,
+`REPLACE INTO`, a second statement, and a `PRAGMA` were refused.
+
+Nothing in Mirror formed any of these. The server's only statement through the handle is
+`logLlmCall`'s append; its tools read through a connection the driver itself opens
+read-only. So this was a handle that did not hold what its decision says it holds, and
+not a path anything took.
+
+**What was built.** In `ts/src/db/database.ts`, `LEDGER_APPEND` is the text `logLlmCall`
+forms, normalized, and `assertLedgerStatement` accepts a statement equal to it or one
+`SELECT`. `TURN_WRITES` names the same constant, so that statement has one text for both
+writers. Nothing else in the handle changed: it still has no `exec`.
+
+**Tests,** written first, in `ts/test/db/ledgerOpen.test.ts`:
+
+- A write behind a `WITH` is refused, four of them, and so is a read behind one. The
+  conversation and the ledger row are as they were. Against the rule as it stood, this
+  failed on the first statement: no refusal.
+- The append with an upsert behind it, with `RETURNING`, as `INSERT … SELECT`, with a
+  subquery for a value, with another column list, and as `DEFAULT VALUES` is refused. This
+  failed first on the upsert.
+- `logLlmCall` writes its row through the handle. It passed before and passes after: it
+  is there for the day the two texts differ (decision 12).
+
+The MCP suites and the observability suite pass as before, 178 tests with 2 skipped, and
+so does the MCP smoke.
+
+**Docs.** The decision that made this writer is amended in
+[its own entry](../../decisions.md#the-mcp-servers-one-write-is-narrowed-instead-of-backup-gated),
+and CR233's entry says the same in its third point.
+
+**Checks,** on the Driver's machine, Node 26.13.1, on a tree with this commit alone:
+`npm run typecheck` clean, and `npm test` 4,073 tests with 4,069 passed, 3 skipped, and 1
+failed. The failure was `repair-encoding --apply: zip backup first, one transaction, then
+nothing left to repair`, which has depended on the clock since the first commit. It is
+not this commit's, and it is mended in the commit after this one.
+
+The push of the third commit, on CI (run 48266457323, `fbf61668`): all four jobs
+succeeded.
 
 ## Outcome
 

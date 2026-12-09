@@ -51,7 +51,12 @@ reaches Mirror.
    UPDATE SET content = …` behind it rewrote a message through a handle built
    to make that unreachable. That writer is mended with this one. The two
    upserts of a session's row are the only ones either forms, and each is
-   named in full.
+   named in full. The MCP server's writer read beginnings too, and is mended
+   the same way, at the Navigator's decision of 2026-12-09: `WITH` counted as a
+   read, so a DELETE behind one was prepared and ran, and anything could follow
+   `INSERT INTO llm_calls (`. It now accepts one SELECT and the one append
+   `logLlmCall` forms
+   ([amended there](#the-mcp-servers-one-write-is-narrowed-instead-of-backup-gated)).
 4. **The handle draws the line, and the turn's functions hold to it.** The front
    door opens the narrowed writer for a turn's commands. The turn's functions
    also narrow whatever handle they are given, so every suite that calls them
@@ -678,6 +683,18 @@ parity.
 
 This narrowing is deliberately not a general-purpose ungated write. Any future
 caller wanting one is a new decision, not a precedent already set.
+
+**Amended 2026-12-09 (CR233): the handle is held to what this entry says of
+it.** Its two rules read a statement's beginning. `WITH` counted as a read, so
+`WITH x AS (SELECT 1) DELETE FROM conversations` was prepared and ran. And
+whatever followed `INSERT INTO llm_calls (` passed with it: an
+`ON CONFLICT(id) DO UPDATE` rewrote a row of the ledger, the marker the wallet
+guard counts by included. Both were run against a scratch database and did
+what this entry says cannot be done; nothing in Mirror formed either. The
+append is now matched whole, by the text `logLlmCall` forms, and a read is one
+`SELECT`. `logLlmCall` swallows a refusal as it swallows every failure, so a
+test writes the row through `logLlmCall` itself: if the two texts ever differ,
+that test fails before the ledger can stop without a sound.
 
 ### The plugin manifest launches a launcher, not an engine
 
