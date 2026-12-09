@@ -1059,6 +1059,30 @@ end-to-end smokes, the MCP smoke, and the npm package smoke (112 checks) passed.
 The push of the fourth and fifth commits, on CI (run 48279338654, `1ef84c67`): all four
 jobs succeeded.
 
+The push of this commit, on CI (run 48283975154, `a4dd8874`): all four jobs succeeded.
+
+### Validation, 2026-12-09
+
+**Accepted by the Navigator on 2026-12-09.** He ran [`cr233-route.sh`](cr233-route.sh) on
+his machine at `a4dd8874` (Mirror 0.44.2, Node 26.13.1), at 17:56 CET: 24 checks, all ok,
+across the Validation section's eight steps. Among them:
+
+- a logged prompt and reply left the copy as it was;
+- at 21 hours a prompt made an archive, and at 19 hours none;
+- that archive, restored into a second home by the troubleshooting guide's steps, held
+  the turns and the identity change written before it, and not the prompt that made it;
+- a session's end made no archive;
+- with `backups/` unwritable, two prompts were logged, the failure was one INFO line,
+  and `runtime diagnose` reported `archive_overdue`;
+- no real home's `front-door.log` gained a line.
+
+**The soak (acceptance 15) has begun.** A minute after the route, at 17:58 CET, the
+development home made its first archive under the new rule, `memory_20261209_175810.zip`,
+in 1.7 s, before a `mirror` command wrote. Its `front-door.log` held no `refused:` line.
+
+**Before `done`:** the soak, at least a day of ordinary use on Pi and on Claude Code with
+no `refused:` line; the debt review; and the note to Mirror Desktop's maintainers.
+
 ## Outcome
 
-Open.
+Validated on 2026-12-09. Not released.
