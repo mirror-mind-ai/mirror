@@ -111,6 +111,17 @@ function archives(home: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((n) => /^memory_\d{8}_\d{6}\.zip$/.test(n)) : [];
 }
 
+/**
+ * A home whose dated archive is already made (CR233), named a minute back. A
+ * repair then makes one archive, its own. On a home with none, the front door
+ * makes the home's first and the repair makes its own a moment later: one file
+ * when both names fall in the same second, two when they do not, which is what
+ * these tests cannot depend on.
+ */
+function alreadyArchived(home: string): string {
+  return recentArchive(home, new Date(Date.now() - 60_000));
+}
+
 function partials(home: string): string[] {
   const dir = join(home, "backups");
   return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith(".partial")) : [];
@@ -223,13 +234,15 @@ test("repair-encoding dry run: oracle stdout, rows untouched, log redacted", () 
 test("repair-encoding --apply: zip backup first, one transaction, then nothing left to repair", () => {
   const ws = makeHome("repair-apply", seedRepairFixture);
   try {
+    const archived = alreadyArchived(ws.home);
     const result = spawnFrontDoor(
       ["repair-encoding", "--apply", "--db-path", ws.dbPath],
       REPAIR_ON,
     );
     assert.equal(result.status, 0, result.stderr);
-    const [archive] = archives(ws.home);
+    const [archive, ...others] = archives(ws.home).filter((name) => name !== archived);
     assert.ok(archive, "dated zip backup created before the repair");
+    assert.deepEqual(others, [], "and one only");
     const expectedTail = String(REPAIR_GOLDEN.apply.stdout).replaceAll("<db>", ws.dbPath);
     // Python prints the scan report, then backup()'s lines, then the apply line.
     const scanReport = expectedTail.slice(0, expectedTail.lastIndexOf("Applied repairs:"));
@@ -251,7 +264,11 @@ test("repair-encoding --apply: zip backup first, one transaction, then nothing l
       again.stdout,
       String(REPAIR_GOLDEN.apply.noop_stdout).replaceAll("<db>", ws.dbPath),
     );
-    assert.equal(archives(ws.home).length, 1, "no backup when there is nothing to apply");
+    assert.deepEqual(
+      archives(ws.home).sort(),
+      [archived, archive].sort(),
+      "no backup when there is nothing to apply",
+    );
 
     const db = openDatabaseReadOnly(ws.dbPath);
     const row = db.prepare("SELECT title, persona FROM conversations WHERE id = 'c1'").get();
@@ -298,13 +315,15 @@ test("repair-encoding --apply --no-backup skips the zip; a bad --limit is an arg
 test("repair-journeys --apply routes to TS under the backup gate and takes the dated zip first", () => {
   const ws = makeHome("journey-apply", seedJourneyRepairFixture);
   try {
+    const archived = alreadyArchived(ws.home);
     const result = spawnFrontDoor(
       ["conversation-logger", "repair-journeys", "--apply", "--db-path", ws.dbPath],
       BACKUP_ON,
     );
     assert.equal(result.status, 0, result.stderr);
-    const [archive] = archives(ws.home);
+    const [archive, ...others] = archives(ws.home).filter((name) => name !== archived);
     assert.ok(archive, "dated zip backup created before the repair");
+    assert.deepEqual(others, [], "and one only");
     const rendered = String(JOURNEY_GOLDEN.repair.rendered.applied);
     assert.ok(
       result.stdout.endsWith(rendered),

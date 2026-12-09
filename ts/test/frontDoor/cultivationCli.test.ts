@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -202,6 +202,9 @@ test("front door `consolidate apply` (identity_update) writes through the allowl
     assert.equal(result.status, 0);
     assert.match(result.stdout, /✓ Updated identity: ego\/behavior/);
     assert.match(result.stdout, /marked as accepted/);
+    // CR233 took the copy away from a turn's writes, and from no other: `apply`
+    // rewrites identity, and still opens behind it.
+    assert.ok(existsSync(join(ws.tmpDir, "backups", "frontdoor-pre-write-backup.db")));
   } finally {
     ws.cleanup();
   }

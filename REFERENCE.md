@@ -1057,7 +1057,11 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   `<mirror home>/backups/` `frontdoor-pre-write-backup.db`: an identity edit,
   a deletion, a session's start and end, and every other write but a turn's.
   The name is fixed and overwritten per write: it is an undo of the most
-  recent such write, not an archive — the dated archive, below, is. Each write
+  recent such write, not an archive — the dated archive, below, is. Restoring
+  it returns the home to that moment, so the turns logged since go with the
+  write being undone; the
+  [troubleshooting guide](docs/process/troubleshooting.md#recovery--restore-the-pre-write-snapshot)
+  has the commands, which keep what they replace. Each write
   snapshots into a staging file
   of its own and promotes it with an atomic rename, so concurrent writes —
   Claude Code's parallel prompt hooks, Pi's session maintenance and its

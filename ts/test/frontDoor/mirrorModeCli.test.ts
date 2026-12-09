@@ -441,6 +441,9 @@ test("mirror doorman: the explicit form delivers the folder once, then an ordina
       1,
     );
     db.close();
+    // CR233: both deliveries wrote, through the turn writer, and neither took a
+    // copy of the database first.
+    assert.equal(existsSync(join(fixtureDir, "backups", "frontdoor-pre-write-backup.db")), false);
     const log = readFileSync(join(fixtureDir, "front-door.log"), "utf8");
     assert.doesNotMatch(log, /help me debug|next step|Engineer context/);
     // Both numbers per ranked memory, content-free (US5): the hybrid, and the

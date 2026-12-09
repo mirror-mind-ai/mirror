@@ -141,6 +141,9 @@ test("the printed command deletes exactly what the preview showed, and names the
   assert.ok(backup, deleted.stdout);
   assert.match(backup, /backups\/pre-journey-deletion-billing-\d{8}T\d{6}Z-[0-9a-f]{12}\.db$/u);
   assert.ok(existsSync(backup));
+  // CR233 took the front door's copy away from a turn's writes, and from no
+  // other: a deletion still opens behind it, beside the backup it names.
+  assert.ok(existsSync(join(w.homePath, "backups", "frontdoor-pre-write-backup.db")));
   assert.deepEqual(
     journeys(w).filter((key) => key === "billing" || key === "keeper"),
     ["keeper"],

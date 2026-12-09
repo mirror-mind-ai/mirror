@@ -1001,12 +1001,14 @@ runtimes, shaping every later response.
 **Current mitigations, honestly stated:** runtime tool-permission gates (the
 agent asks before running commands), `mm-identity` being user-invocable rather
 than ambient, and the pre-write snapshot (`backups/frontdoor-pre-write-
-backup.db`) which can rewind the most recent routed write.
+backup.db`) which can rewind the home to before the most recent write that
+took one. `identity set` takes one; a logged turn does not (CR233).
 
 **Known limits:** identity mutations leave no forensic trail — identity
 storage has no audit, provenance, or history mechanism; an overwrite is silent
-except `updated_at`. The snapshot is overwritten by the *next* routed write,
-so detection must be prompt for the undo to help.
+except `updated_at`. The snapshot is overwritten by the *next* write that
+takes one, a session's start or end among them, so detection must be prompt
+for the undo to help. Rewinding to it also takes back the turns logged since.
 
 **Direction:** the front-door log records `command + layer/key + route` —
 never content (see the CV22 index, Security Riders) — as the interim trail;

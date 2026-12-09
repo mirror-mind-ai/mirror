@@ -32,6 +32,7 @@ import { after, describe, test } from "node:test";
 import { bootstrapDatabase } from "#db/bootstrap.ts";
 import { openDatabaseForBootstrap } from "#db/database.ts";
 import {
+  copies,
   type DoormanHome,
   doormanHome,
   doormanHookEnv,
@@ -177,10 +178,8 @@ describe("agy:pre-invocation through the doorman (agy 1.4.7 carries lastUserInpu
     assert.equal(hooksLog(h.dir), "");
     // CR233: the delivery wrote through the turn writer, so it took no copy of
     // the database. What `backups/` holds is the home's first archive.
-    assert.deepEqual(
-      snapshots(h.dir).filter((name) => !/^memory_\d{8}_\d{6}\.zip$/.test(name)),
-      [],
-    );
+    assert.deepEqual(copies(h.dir), []);
+    assert.equal(snapshots(h.dir).length, 1);
   });
 
   test("a new conversation: the first ordinary turn is the full folder; another domain is a delta, signed, one embedding", () => {

@@ -157,8 +157,17 @@ export function embeddingRows(dbPath: string): number {
   }
 }
 
-/** The pre-write snapshots the live-write path took. */
+/** Every file in the home's `backups/`: the copies a write took, and the dated archives. */
 export function snapshots(dir: string): string[] {
   const backups = join(dir, "backups");
   return existsSync(backups) ? readdirSync(backups) : [];
+}
+
+/**
+ * The copies of the database in `backups/`, the dated archives left out. A
+ * home's first write archives it (CR233), so a turn that wrote leaves an
+ * archive there, and must leave no copy.
+ */
+export function copies(dir: string): string[] {
+  return snapshots(dir).filter((name) => !/^memory_\d{8}_\d{6}\.zip$/.test(name));
 }

@@ -723,11 +723,21 @@ deletion, a session's start and end, and every other write but a turn's. It
 holds the state immediately before the **most recent** such write (fixed name,
 overwritten per write — an undo, not an archive). A logged prompt, a logged
 reply, and the doorman's delivery take no snapshot (CR233), so they no longer
-replace it. To restore, with **no session or process holding the database
-open**:
+replace it.
+
+**Restoring it takes back more than that one write.** The home returns to the
+moment the snapshot was taken, so every prompt and reply logged since goes
+with the write you are undoing. Until CR233 the next logged prompt replaced
+the snapshot, so it never reached back further than one write. The steps
+below keep the database they replace: the turns logged since are in that
+copy and nowhere else.
+
+To restore, with **no session or process holding the database open**:
 
 ```bash
 cd <mirror home>
+mkdir before-restore
+cp memory.db* before-restore/       # what you are replacing, the turns logged since included
 cp backups/frontdoor-pre-write-backup.db memory.db
 rm -f memory.db-wal memory.db-shm   # stale sidecars must not replay over the restore
 chmod 600 memory.db
@@ -735,8 +745,9 @@ chmod 600 memory.db
 
 The restore semantics (verify, copy back, clear sidecars) are implemented and
 tested in `ts/src/frontDoor/liveBackup.ts` (`restoreFromBackup`); the manual
-steps above are their operator form. The pre-write snapshot only rewinds the
-last routed write; for anything older, restore a dated archive.
+steps above are their operator form, with the copy aside added. The pre-write
+snapshot reaches back only to the last write that took one; for anything
+older, restore a dated archive.
 
 ### Recovery — restore a dated archive
 
@@ -873,6 +884,10 @@ writers released at the same instant all land
 before the fix), and the two Claude hooks run together ten times with no error
 and every message logged. Nothing to do on your side: new writes no longer collide, and `hooks.log`
 stops growing. Writes lost before the fix are not replayed automatically.
+
+Since CR233 a logged prompt, a logged reply, and the doorman's delivery take no
+snapshot at all, so Claude Code's two prompt hooks no longer meet at that file.
+Every other write still snapshots as described here.
 
 ---
 

@@ -492,6 +492,52 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
     read. `logLlmCall` swallows every failure, a refusal among them, so a test writes the
     row through `logLlmCall` itself: a change to one text and not the other fails that
     test, where it would otherwise stop the server's ledger without a sound.
+13. **Open, for the Navigator: the recorder was not kept.** Scope 1 says the recorder
+    stays as a test utility, so the set can be made again and compared. The review's
+    engineer asked for it, and it was folded in as a gate. It was not built, and the
+    third commit's notes did not say that this departs from scope 1. They say only that
+    the instrument is not in the tree.
+    - *What was done.* The recording was made by a temporary instrument inside
+      `writableHandle`, switched on by an environment variable. Kept as it was, it would
+      have been a new environment variable in the product, which the exclusions rule
+      out. It was taken out before the commit, and no test utility was built in its
+      place. The files it wrote were temporary and are gone. The table in the third
+      commit's notes is what remains of the recording.
+    - *What stands in its place.* A turn's functions narrow every handle they are given
+      (decision 7), so the whole suite runs through the set on every run, and a
+      statement outside it fails a test. That is the comparison in one direction.
+    - *What is missing.* The other direction: a statement in the set that nothing forms
+      any more stays accepted, and nothing reports it. And the set cannot be made again
+      from a recording.
+    - *The choices.* (a) Build the recorder as the plan says, outside the product: a
+      module preloaded into the suite's processes that records what the SQLite driver
+      prepares under a turn's functions, and a comparison with the set. About 150 lines,
+      a full run of the suite to prove it, and a list of function names to keep true.
+      (b) Strike it from scope 1, with the above as the reason. (c) A test that holds
+      the other direction on every run: each statement in the set is one its named
+      source forms. Seven of the ten are written out in their sources, and the three
+      updates of a session's row are built at run time by one function a test can call.
+      About 60 lines of test, and the set exported for it.
+    - *Recommended:* (c). It closes what the recorder was for, and it runs with the
+      suite, where a recorder runs only when someone thinks to run it.
+14. **Driver: the route is corrected in two places.** As first handed over it ran the
+    tree's wrappers under `.claude/hooks/`, and it restored by unzipping the archive's
+    database into a bare folder and counting its rows. Validation step 2 says the
+    plugin's hooks, and step 5 says another scratch home, by the guide's steps. It now
+    runs the plugin's own scripts, with `MIRROR_BIN`, their override, naming this
+    checkout's entry. And it copies the scratch home, runs the guide's commands in the
+    copy, and reads the result through Mirror: `mirror journeys`, and
+    `mirror identity get` for the change of step 3. Two smaller things with them: it
+    reads its version from `package.json`, so no `mirror` command runs before the
+    scratch home is the one it would open; and its last step checks what its header
+    says, that no real home's `front-door.log` gained a line from it.
+15. **Driver: the docs say what restoring the copy that remains now costs.** A logged
+    prompt no longer replaces the copy, so it holds an older state for longer, and
+    restoring it takes back the turns logged since with the write being undone. Until
+    this CR it never reached back further than one write. The third commit's docs said
+    what the copy holds and not what restoring it loses. REFERENCE, the troubleshooting
+    guide, the runtime-interface spec's note on `identity set`, and the decision entry
+    now say it, and the guide's steps first copy aside the database they replace.
 
 ### Release note draft
 
@@ -501,7 +547,9 @@ so a refusal would have been silent. Acceptance 12 makes it visible.
 > on a 100 MB home. Those writes now go through a connection that can add a turn's rows
 > and keep its bookkeeping, and cannot delete a row or change your identity, a memory's
 > text, a task, or a message's words. So they take no copy. Commands that change or
-> delete, such as `identity set` and `journey delete`, still take one. The dated archive
+> delete, such as `identity set` and `journey delete`, still take one. That copy now
+> reaches further back: a prompt no longer replaces it, so restoring it also takes back
+> the turns logged since it was taken. The dated archive
 > is now made before the first write after the newest archive is 20 hours old, on every
 > runtime, and no longer when a session ends. That write waits a few seconds for it.
 > Mirror Desktop makes none. `mirror backup` still makes one whenever you ask, and the
@@ -873,6 +921,96 @@ not this commit's, and it is mended in the commit after this one.
 
 The push of the third commit, on CI (run 48266457323, `fbf61668`): all four jobs
 succeeded.
+
+### Implementation, 2026-12-09: the delivery, read against the plan (a fifth commit)
+
+After the third commit was pushed, the Driver read the plan's scope, acceptance, and
+validation against what was delivered. Five things were short of it. Four are closed
+here, and the fifth is the Navigator's to decide (decision 13).
+
+**Acceptance 1 and 4 had less evidence than they name.**
+
+- *Acceptance 1, a doorman delivery.* The suite held it for a host's call and for
+  Antigravity's hook, and not for `mirror doorman` by command or through Claude Code's
+  hook. `ts/test/frontDoor/mirrorModeCli.test.ts` and `ts/test/hooks/claudeInject.test.ts`
+  now assert that a delivery leaves no copy. Run against the tree before the third
+  commit (`8dc7f8c9`), both fail for the reason this CR names: the delivery had written
+  `frontdoor-pre-write-backup.db`.
+- *Acceptance 4, the commands that keep the copy.* The suite held it for `identity set`
+  and for a session's start and end. It now holds it for the other three by name:
+  `seed` (`seedCli.test.ts`), `consolidate apply` (`cultivationCli.test.ts`), and
+  `journey delete` (`journeyDeleteCli.test.ts`), each one assertion in a test that
+  already ran the command. They pass as written: nothing in those commands changed.
+
+**The route** (decision 14). Run at this tree, under macOS's bash 3.2: 24 checks, all
+ok. The development home's `front-door.log` held 10,593 lines before the run and after.
+
+**Two tests depended on the clock, since the first commit.** `repair-encoding --apply`
+and `conversation-logger repair-journeys --apply` take a dated archive of their own
+before they repair. On a home never archived, the front door now makes the home's
+archive first, and the repair makes its own a moment later. Both are named to the
+second. Within one second the second file replaces the first, and two tests in
+`ts/test/frontDoor/dbSafetyToolsCli.test.ts` took the one file they found for the
+repair's. Across a second's boundary there are two files, and both tests fail. One did,
+once, in a full run on 2026-12-09. The Driver's earlier full runs and the three CI runs
+since the first commit had passed it. Made certain with a 120 MB database, where the
+two archives were three seconds apart, both failed: the repair printed one archive's
+name and the test read the other's. They now start from a home archived a minute
+before, as the first commit's other tests of this kind do, and they pass with that
+database too.
+
+**Seen there, and left as it is.** A command that takes a dated archive of its own
+makes two when the home's is due: the home's, then its own, of the same state. With
+the 120 MB database the home's took 2.4 s and the repair's came three seconds after
+it. Acceptance 8 holds those commands' archives as they were, so nothing is changed.
+Whether a command's own archive should count as the home's is the Navigator's to say.
+
+**The copy that remains** (decision 15). Run on a scratch home before the guide was
+changed: an identity edit, then a prompt and its reply, then the guide's steps. Before
+the restore the home held the edit and two messages. After it, neither. The copy made
+aside held both.
+
+**Acceptance, and where each is held.**
+
+| | Held by |
+|---|---|
+| 1 | `turnWriterCli` (a prompt, a reply, the older forms), `mirrorModeCli` (the doorman by command), `claudeInject` (through Claude Code's hook), `agy` (Antigravity's delivery and Stop), `deliverContext` (a host's call) |
+| 2 | `turnWriteHandle`, a test for each class |
+| 3 | `TURN_WRITES` and `SESSION_UPSERTS` in `ts/src/db/database.ts`; decision 7; the suite passes with no statement refused |
+| 4 | `identityWriteCli` and `turnWriterCli` (`identity set`, a session's start and end), `journeyDeleteCli`, `seedCli`, `cultivationCli` |
+| 5 | `archiveDue` (19 and 21 hours, no archive, an archive dated ahead), `archiveStepCli` (a read, a turn's command, a host's call) |
+| 6 | `archiveStepCli`, two writers at once; `archiveDue`, two archives in one second |
+| 7 | `archiveDue` (a folder that cannot be written, a link whose folder is gone, nothing left behind), `archiveStep` (one line a day, not an error line), `turnWriterCli` (`front_door_errors` does not count it) |
+| 8 | `hooks` (the session-end hook), `mirrorLoggerExtension` (Pi's shutdown) |
+| 9 | `diagnose`, five tests |
+| 10 | `archiveStep` and `archiveStepCli` |
+| 11 | `conversationWriteHandle`; the host calls' suite, unchanged |
+| 12 | `turnRefusal` |
+| 13 | the troubleshooting guide's steps, run by the route's step 5 |
+| 14 | the checks below, and CI |
+| 15 | not begun: the Navigator's, before release |
+
+Not held by a test: a refusal thrown by `mirror doorman` reaching `front-door.log`
+through the front door's own catch. `errorDetail`, which gives that line its words, is
+tested alone. No statement of a turn is refused today, so the front door itself cannot
+be made to refuse one without a seam built for the test.
+
+**What reached a real home.** One line, by the Driver: `mirror --version`, run from the
+shell to see which install the PATH names, is a line in the development home's
+`front-door.log`. And the suite, as before this CR: each full run leaves six lines
+there, through the repository's `.env`, whether or not the shell names a home. Two are
+`consult`'s, whose row
+[CR182](cr182-the-consult-replay-test-writes-a-row-into-the-developer-s-real-home.md)
+records. The others are `init`, a run with no command, `week`, and `build`, and the
+first three are error lines, which `runtime diagnose` counts as `front_door_errors`. A
+soak on that home will show them. None is a refusal.
+
+**Checks,** on the Driver's machine, Node 26.13.1, on the tree with both commits:
+`npm run typecheck` clean; `npm run lint` with the same one warning; `npm test` 4,073
+tests with 4,070 passed and 3 skipped, and no `mirror-*` folder left in the temp
+directory that was not there before; the four repository checks clean; the two parity
+proofs, the four end-to-end smokes, the MCP smoke, and the npm package smoke (112
+checks) passed.
 
 ## Outcome
 

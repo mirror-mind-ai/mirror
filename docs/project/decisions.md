@@ -89,6 +89,12 @@ reaches Mirror.
    left by a killed process would stop every archive after it without a sound.
 10. **A session's end makes no archive, and no runtime owes Mirror a backup.**
 
+**What changes for the copy that remains.** A logged prompt no longer replaces
+it, so it holds an older state for longer. Restoring it returns the home to
+the last write that took one, and the turns logged since go with that write.
+Until now it never reached back further than one write. The troubleshooting
+guide says so, and its steps keep the database they replace.
+
 **What the narrowing does not claim.** It governs statements, not rows:
 `runtime_sessions` holds sessions and also named state (the default journey,
 the operating mode, a journey's Builder cursor, an Explorer story's session),

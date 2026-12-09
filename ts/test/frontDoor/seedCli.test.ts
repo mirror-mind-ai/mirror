@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -45,6 +45,9 @@ test("front door `seed --mirror-home` creates core identity + personas, reports 
     const row = db.prepare("SELECT content FROM identity WHERE layer='self' AND key='soul'").get();
     db.close();
     assert.equal(row?.content, "Soul content.");
+    // CR233 took the copy away from a turn's writes, and from no other: `seed`
+    // replaces identity, and still opens behind it.
+    assert.ok(existsSync(join(home, "backups", "frontdoor-pre-write-backup.db")));
   } finally {
     cleanup();
   }

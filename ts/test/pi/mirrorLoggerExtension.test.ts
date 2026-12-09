@@ -179,7 +179,7 @@ interface Harness {
   /**
    * Resolve every exec still pending with empty stdout, repeatedly, until
    * `until` settles. For the tail of a handler the test has no opinion about
-   * (the `agent_end` status refresh, the shutdown backup).
+   * (the `agent_end` status refresh).
    */
   drain(until: Promise<void>): Promise<void>;
   cleanup(): void;

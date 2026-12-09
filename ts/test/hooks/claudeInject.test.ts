@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { openDatabaseForBootstrap, openDatabaseReadOnly } from "#db/database.ts";
 import {
+  copies,
   type DoormanHome,
   doormanHome,
   doormanHookEnv,
@@ -69,6 +70,10 @@ describe("the inject hook calls the doorman", () => {
       persona: "cfo",
       journey: "mirror",
     });
+    // CR233: the delivery wrote through the turn writer, so it took no copy of
+    // the database. What `backups/` holds is the home's first archive.
+    assert.deepEqual(copies(h.dir), []);
+    assert.equal(snapshots(h.dir).length, 1);
   });
 
   test("an ordinary turn in Mirror Mode: a delta, the newly routed persona, one embedding, no identity layer", () => {
