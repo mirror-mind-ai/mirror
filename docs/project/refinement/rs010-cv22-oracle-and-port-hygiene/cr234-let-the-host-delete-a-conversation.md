@@ -127,3 +127,37 @@ Read on 2026-12-09 against `origin/main` (`a4dd8874`, v0.44.2 plus 36 commits):
 - The Core has no Conversation a Journey depends on: nothing names one as a Journey's
   root. `exploratory_stories.source_conversations_json` lists Conversations by id, as
   text; it is history and keeps the id, as it does after `discard-current`.
+
+## Outcome
+
+Implemented on `cr234-let-the-host-delete-a-conversation` (`85d75ce8`), validated by the
+Navigator on 2026-12-09 and merged into `main` with `--no-ff` (`79ce2fd9`). Closed `done`.
+Not pushed and not released: it reaches users with the next release.
+
+- **The call.** `deleteConversation` (`ts/src/conversation/hostCalls.ts`, exported by
+  `lib/desktop.js`) opens through `openLiveWriteDatabase`, takes the named backup, checks
+  it against the live Conversation's row and reference counts, runs
+  `conversationDeletion.ts` unchanged, and closes each bound session, all in one immediate
+  transaction. The narrowed Conversation handle still refuses every `DELETE`.
+- **The decision.** A copy before each deletion, chosen by the Navigator over a narrowed
+  deletion writer; recorded as an amendment to the host-writes decision in `decisions.md`.
+  `REFERENCE.md` names the new backup beside the Journey's and the persona's.
+- **Tests.** Seven new in `ts/test/conversation/hostCalls.test.ts`, plus the new call in
+  its custody lists and in `desktopEntry.test.ts`; seen failing against a stub that threw.
+  The rollback test was tightened after it passed against the stub.
+- **Gates**, in a clean environment (`env -i`, throwaway `HOME`), on the branch and again
+  on the merged `main`: `tsc` and `git diff --check` clean; Biome with one warning, already
+  present; `npm test` 4,083 tests, 4,079 pass, 3 skipped, 1 fail; the five repository
+  checks and the three smokes clean. The one failure,
+  `ts/test/runtime/diagnose.test.ts:320` ("the two cores describe a broken index with the
+  same driver text"), also fails on the unchanged `main` at `1ef84c67` and is not from
+  this change. On Node 24.6.0 with SQLite 3.50.4, `node:sqlite` lets a write into the FTS
+  shadow table through, which the test expects it to refuse. CI, on current Node 24, is
+  green. Not confirmed as the cause: no run on a newer Node.
+- **Validation route.** Seven steps through `mirror-mind/desktop` on a throwaway home: the
+  four refusals, the deletion, the backup, a second deletion, and `ensureConversation` on
+  the closed session. All passed; the production home was unchanged throughout. The route
+  does not exercise Nautilus.
+
+Left to the app's own CR: calling `deleteConversation` from `host.mjs`, the new Core pin,
+removing the refusal, and the dialog's text.
