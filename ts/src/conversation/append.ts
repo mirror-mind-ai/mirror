@@ -20,6 +20,8 @@ export const APPEND_SCHEMA_VERSION = "1.0.0";
 export const MAX_PAYLOAD_BYTES = 262_144;
 export const MAX_MESSAGES = 20;
 export const MAX_CONTENT_BYTES = 51_200;
+// Nautilus can durably queue a 64 KiB reply. A lower cap makes every retry fail.
+const MAX_NAUTILUS_ASSISTANT_BYTES = 65_536;
 export const MAX_METADATA_BYTES = 4_096;
 const MICROSECOND_DIGITS = 6;
 
@@ -275,7 +277,11 @@ function parseMessage(raw: unknown, sourceInterface: string): AppendMessage {
   if (typeof content !== "string" || !content) {
     throw new AppendRejectedError("malformed_request");
   }
-  if (utf8Length(content) > MAX_CONTENT_BYTES) {
+  const contentLimit =
+    sourceInterface === "nautilus-harness" && role === "assistant"
+      ? MAX_NAUTILUS_ASSISTANT_BYTES
+      : MAX_CONTENT_BYTES;
+  if (utf8Length(content) > contentLimit) {
     throw new AppendRejectedError("limit_exceeded");
   }
 
