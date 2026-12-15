@@ -346,8 +346,10 @@ The request is a strict JSON object with `schemaVersion: "1.0.0"`, one complete
 `id`, `role`, non-empty `content`, timezone-aware RFC 3339 `createdAt`, and an
 optional caller-owned metadata object. Message IDs match exactly
 `[A-Za-z0-9][A-Za-z0-9._:-]{0,127}`. The CLI reads at most 262,145 bytes for a
-262,144-byte payload limit; content is limited to 51,200 UTF-8 bytes per message
-and the complete persisted metadata envelope to 4,096 UTF-8 bytes.
+262,144-byte payload limit. Content is limited to 51,200 UTF-8 bytes per message,
+except for `assistant` messages with `sourceInterface: "nautilus-harness"`, which
+may contain up to 65,536 UTF-8 bytes. The complete persisted metadata envelope
+is limited to 4,096 UTF-8 bytes.
 
 Mirror resolves only the complete conversation ID and checks exact Journey
 equality. It does not inspect or mutate runtime sessions, infer an active
