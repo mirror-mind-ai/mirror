@@ -3896,7 +3896,7 @@ The default container for user mirror homes was renamed from `~/.mirror` to
    at `~/mirror`. Having data at `~/.mirror` (visible vs hidden, same root
    word) creates persistent visual collision when reading the home tree.
 2. **Plural matches structure.** The directory is a container of user homes
-   (`alisson-vale/`, `veronica/`, …) — semantically plural. The singular
+   (`user-a/`, `user-b/`, …) — semantically plural. The singular
    name was a vestige; `~/.mirror-minds` says what the directory actually is.
 
 The corresponding pair becomes coherent: **the mirror (singular program)
