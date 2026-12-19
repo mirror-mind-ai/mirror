@@ -2248,7 +2248,7 @@ Consequences:
 ### Explorer Mode starts from Exploratory Story, not signal/radar modeling
 
 **Date:** 2026-06-06
-**Reference:** [CV16.DS4 In-Session Exploratory Story](roadmap/cv16-explorer-mode/cv16-ds4-in-session-exploratory-story/index.md), [ES-003 Explorer Mode](exploration/es-003-explorer-mode.md)
+**Reference:** [CV16.DS4 In-Session Exploratory Story](roadmap/cv16-explorer-mode/cv16-ds4-in-session-exploratory-story/index.md), [ES-003 Explorer Mode](explorations/es-003-explorer-mode.md)
 
 The first observable Explorer Mode behavior should preserve one accumulated Exploratory Story per journey rather than model signals and radar upfront. Signal vocabulary remains useful as method language, but the practical product value is the story that is becoming clearer across turns.
 

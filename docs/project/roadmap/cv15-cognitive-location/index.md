@@ -3,7 +3,7 @@
 # CV15 — Cognitive Location
 
 **Status:** ✅ Done
-**Source exploration:** [ES-002 Hierarchical Journeys](../../exploration/es-002-hierarchical-journeys.md)  
+**Source exploration:** [ES-002 Hierarchical Journeys](../../explorations/es-002-hierarchical-journeys.md)  
 **Release intent:** v0.20.0 and v0.21.0 foundations shipped; recursive hierarchy prepared for [v0.31.9](../../../releases/v0.31.9.md)
 
 ---

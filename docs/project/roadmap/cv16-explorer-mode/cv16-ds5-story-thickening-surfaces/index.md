@@ -63,4 +63,4 @@ Given the user asks for the field, the output renders `△ NARRATIVE FIELD SNAPS
 - [Plan](plan.md)
 - [Test Guide](test-guide.md)
 - [CV16 Explorer Mode](../index.md)
-- [ES-003 Explorer Mode](../../../exploration/es-003-explorer-mode.md)
+- [ES-003 Explorer Mode](../../../explorations/es-003-explorer-mode.md)
