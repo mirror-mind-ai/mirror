@@ -26,7 +26,8 @@ pi_exports/
 # and extension out of the checkout's sessions, and that entry names a path on
 # one machine (CR177). Its only shared setting was Pi's default.
 .pi/settings.json
-docs/project/explorations/
+# Handoff directories are tracked; the raw conversation evidence is not.
+docs/project/explorations/*/full-conversation.md
 .mirror-clone-role
 .mirror-update-channel
 # Generated Journey read models, locks, and immutable local receipts.
