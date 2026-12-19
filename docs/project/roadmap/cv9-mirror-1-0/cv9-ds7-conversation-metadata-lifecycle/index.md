@@ -3,7 +3,7 @@
 # CV9.DS7 — Conversation Metadata Lifecycle
 
 **Status:** ✅ Done  
-**Source:** [ES-001 Conversation Metadata Lifecycle](../../../exploration/es-001-conversation-metadata-lifecycle.md)  
+**Source:** [ES-001 Conversation Metadata Lifecycle](../../../explorations/es-001-conversation-metadata-lifecycle.md)  
 **Exploration summary:** [exploration-summary.md](exploration-summary.md)
 
 ---

@@ -67,4 +67,4 @@ Given the user asks to promote the exploration to Builder, Mirror does not switc
 - [Plan](plan.md)
 - [Test Guide](test-guide.md)
 - [CV16 Explorer Mode](../index.md)
-- [ES-003 Explorer Mode](../../../exploration/es-003-explorer-mode.md)
+- [ES-003 Explorer Mode](../../../explorations/es-003-explorer-mode.md)

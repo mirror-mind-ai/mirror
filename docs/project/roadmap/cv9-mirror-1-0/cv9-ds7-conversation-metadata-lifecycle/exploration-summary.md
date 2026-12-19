@@ -2,7 +2,7 @@
 
 # Exploration Summary — Conversation Metadata Lifecycle
 
-Full exploration document: [ES-001 Conversation Metadata Lifecycle](../../../exploration/es-001-conversation-metadata-lifecycle.md)
+Full exploration document: [ES-001 Conversation Metadata Lifecycle](../../../explorations/es-001-conversation-metadata-lifecycle.md)
 
 ---
 

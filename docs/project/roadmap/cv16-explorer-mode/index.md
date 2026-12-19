@@ -4,7 +4,7 @@
 
 **Status:** ✅ First Explorer Mode release complete
 
-**Source exploration:** [ES-003 Explorer Mode](../../exploration/es-003-explorer-mode.md)
+**Source exploration:** [ES-003 Explorer Mode](../../explorations/es-003-explorer-mode.md)
 
 **Release:** v0.23.0 — Durable Explorer Mode
 
@@ -150,6 +150,6 @@ release and generate feedback.
 
 ## References
 
-- [ES-003 Explorer Mode](../../exploration/es-003-explorer-mode.md)
+- [ES-003 Explorer Mode](../../explorations/es-003-explorer-mode.md)
 - Ariad Exploration: `/Users/alissonvale/Code/ariad/docs/exploration/`
 - Passagem evidence conversation: `/Users/alissonvale/Desktop/passagem-conversa.md`

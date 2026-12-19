@@ -182,4 +182,4 @@ reusing the Mirror identity symbol.
 - [Plan](plan.md)
 - [Test Guide](test-guide.md)
 - [CV16.DS0 Runtime Status Bar Foundation](../cv16-ds0-runtime-status-bar-foundation/index.md)
-- [ES-003 Explorer Mode](../../../exploration/es-003-explorer-mode.md)
+- [ES-003 Explorer Mode](../../../explorations/es-003-explorer-mode.md)

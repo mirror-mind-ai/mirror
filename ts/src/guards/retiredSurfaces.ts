@@ -457,7 +457,7 @@ export const RETIRED: readonly RetiredSurface[] = [
     ],
     // ES-004 Experiment 1's static mockup (`spikes/windows-frame-mockup/`)
     // went with the Frame it was drawn for, at the Navigator's direction; the
-    // exploration's record is `docs/project/exploration/es-004-*.md`.
+    // exploration's record is `docs/project/explorations/es-004-*.md`.
     exemptions: {},
   },
   {
