@@ -15,8 +15,11 @@
 
 import { type WritableDatabase, withTransaction } from "#db/database.ts";
 import { compareByCodePoint } from "#util/pythonText.ts";
+import { heldPersona } from "./personaSubject.ts";
 
 export const APPEND_SCHEMA_VERSION = "1.0.0";
+/** CR236: the persona-subject contract, `personaId` in place of `journeyId`. */
+export const APPEND_SCHEMA_VERSION_PERSONA = "1.1.0";
 export const MAX_PAYLOAD_BYTES = 262_144;
 export const MAX_MESSAGES = 20;
 export const MAX_CONTENT_BYTES = 51_200;
@@ -34,6 +37,7 @@ export type AppendRejectionReason =
   | "limit_exceeded"
   | "conversation_not_found"
   | "journey_mismatch"
+  | "persona_mismatch"
   | "duplicate_request_message_id"
   | "idempotency_conflict"
   | "persistence_failure";
@@ -44,6 +48,7 @@ const PUBLIC_MESSAGES: Record<AppendRejectionReason, string> = {
   limit_exceeded: "Request exceeds a conversation append limit.",
   conversation_not_found: "Conversation was not found.",
   journey_mismatch: "Conversation belongs to a different journey.",
+  persona_mismatch: "Conversation is held to a different persona.",
   duplicate_request_message_id: "Request contains a duplicate message ID.",
   idempotency_conflict: "Message ID conflicts with persisted conversation data.",
   persistence_failure: "Conversation append could not be persisted.",
@@ -78,9 +83,15 @@ export interface AppendMessage {
   metadataJson: string;
 }
 
+/** The subject a batch is filed under: a Journey (1.0.0) or a persona (1.1.0). */
+export type AppendSubject =
+  | { kind: "journey"; journeyId: string }
+  | { kind: "persona"; personaId: string };
+
 export interface ConversationAppendRequest {
+  schemaVersion: string;
   conversationId: string;
-  journeyId: string;
+  subject: AppendSubject;
   sourceInterface: string;
   messages: AppendMessage[];
 }
@@ -89,7 +100,9 @@ export interface AppendReceipt {
   schemaVersion: string;
   status: "accepted";
   conversationId: string;
-  journeyId: string;
+  /** `journeyId` for 1.0.0, `personaId` for 1.1.0; exactly one is present. */
+  journeyId?: string;
+  personaId?: string;
   insertedCount: number;
   existingCount: number;
   messages: { id: string; state: "inserted" | "existing" }[];
@@ -246,6 +259,13 @@ const ENVELOPE_KEYS = [
   "sourceInterface",
   "messages",
 ];
+const PERSONA_ENVELOPE_KEYS = [
+  "schemaVersion",
+  "conversationId",
+  "personaId",
+  "sourceInterface",
+  "messages",
+];
 const MESSAGE_REQUIRED_KEYS = ["id", "role", "content", "createdAt"];
 
 function sameKeySet(actual: string[], expected: string[]): boolean {
@@ -295,19 +315,27 @@ function parseMessage(raw: unknown, sourceInterface: string): AppendMessage {
 }
 
 export function parseAppendRequest(payload: unknown): ConversationAppendRequest {
-  if (!isRecord(payload) || !sameKeySet(Object.keys(payload), ENVELOPE_KEYS)) {
-    throw new AppendRejectedError("malformed_request");
-  }
-  if (payload.schemaVersion !== APPEND_SCHEMA_VERSION) {
-    // A non-string version is malformed; a string one is merely unsupported.
-    if (typeof payload.schemaVersion !== "string") {
+  if (!isRecord(payload)) throw new AppendRejectedError("malformed_request");
+  const version = payload.schemaVersion;
+  // A non-string version is malformed; a string one is merely unsupported.
+  if (typeof version !== "string") throw new AppendRejectedError("malformed_request");
+
+  let subject: AppendSubject;
+  if (version === APPEND_SCHEMA_VERSION) {
+    if (!sameKeySet(Object.keys(payload), ENVELOPE_KEYS)) {
       throw new AppendRejectedError("malformed_request");
     }
+    subject = { kind: "journey", journeyId: requiredString(payload.journeyId) };
+  } else if (version === APPEND_SCHEMA_VERSION_PERSONA) {
+    if (!sameKeySet(Object.keys(payload), PERSONA_ENVELOPE_KEYS)) {
+      throw new AppendRejectedError("malformed_request");
+    }
+    subject = { kind: "persona", personaId: requiredString(payload.personaId) };
+  } else {
     throw new AppendRejectedError("unsupported_schema_version");
   }
 
   const conversationId = requiredString(payload.conversationId);
-  const journeyId = requiredString(payload.journeyId);
   const sourceInterface = payload.sourceInterface;
   if (typeof sourceInterface !== "string" || !SOURCE_INTERFACE_RE.test(sourceInterface)) {
     throw new AppendRejectedError("malformed_request");
@@ -329,7 +357,7 @@ export function parseAppendRequest(payload: unknown): ConversationAppendRequest 
     seen.add(message.id);
     messages.push(message);
   }
-  return { conversationId, journeyId, sourceInterface, messages };
+  return { schemaVersion: version, conversationId, subject, sourceInterface, messages };
 }
 
 /**
@@ -342,13 +370,22 @@ export function appendConversationMessages(
 ): AppendReceipt {
   const states = withTransaction(db, () => {
     const conversation = db
-      .prepare("SELECT journey FROM conversations WHERE id = ?")
+      .prepare("SELECT journey, metadata FROM conversations WHERE id = ?")
       .get(request.conversationId);
     if (conversation === undefined) {
       throw new AppendRejectedError("conversation_not_found");
     }
-    if (conversation.journey !== request.journeyId) {
-      throw new AppendRejectedError("journey_mismatch");
+    if (request.subject.kind === "journey") {
+      if (conversation.journey !== request.subject.journeyId) {
+        throw new AppendRejectedError("journey_mismatch");
+      }
+    } else {
+      const held = heldPersona(
+        typeof conversation.metadata === "string" ? conversation.metadata : null,
+      );
+      if (held === null || held !== request.subject.personaId) {
+        throw new AppendRejectedError("persona_mismatch");
+      }
     }
 
     const placeholders = request.messages.map(() => "?").join(",");
@@ -399,11 +436,10 @@ export function appendConversationMessages(
   });
 
   const insertedCount = states.filter((state) => state === "inserted").length;
-  return {
-    schemaVersion: APPEND_SCHEMA_VERSION,
+  const receipt: AppendReceipt = {
+    schemaVersion: request.schemaVersion,
     status: "accepted",
     conversationId: request.conversationId,
-    journeyId: request.journeyId,
     insertedCount,
     existingCount: states.length - insertedCount,
     messages: request.messages.map((message, index) => ({
@@ -411,4 +447,7 @@ export function appendConversationMessages(
       state: states[index] as "inserted" | "existing",
     })),
   };
+  if (request.subject.kind === "journey") receipt.journeyId = request.subject.journeyId;
+  else receipt.personaId = request.subject.personaId;
+  return receipt;
 }
