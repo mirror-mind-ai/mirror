@@ -26,6 +26,7 @@ executes work.
 | 6 | [RS009](rs009-cv22-front-door-routing-correctness/index.md) | CV22 Front-Door Routing Correctness | proposed |
 | 7 | [RS010](rs010-cv22-oracle-and-port-hygiene/index.md) | CV22 Oracle And Port Hygiene | proposed |
 | 8 | [RS011](rs011-extension-contract-completeness/index.md) | Extension Contract Completeness | active |
+| 9 | [RS012](rs012-persona-conversations-for-the-host/index.md) | Persona Conversations for the Host | active |
 
 ## Change Requests
 
@@ -131,6 +132,9 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 106 | [CR231](rs010-cv22-oracle-and-port-hygiene/cr231-runtime-diagnose-says-to-recreate-a-journey-a-rename-now-repairs.md) | RS010 | `runtime diagnose` tells a person to recreate a journey whose key is outside the grammar, which a rename now does without losing a record | captured | — | — |
 | 107 | [CR232](rs010-cv22-oracle-and-port-hygiene/cr232-no-test-holds-the-mm-journey-skills-rules-for-a-rename.md) | RS010 | No test holds the `mm-journey` skill's rules for a rename | captured | — | — |
 | 108 | [CR233](rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md) | RS010 | Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day | validated | @viniciusteles | `main` |
+| 109 | [CR235](rs012-persona-conversations-for-the-host/cr235-no-test-holds-the-reserved-persona-prefix-out-of-journey-slugs.md) | RS012 | No test holds the reserved persona prefix out of every path that creates a Journey | in_progress | @alissonvale | `rs012-persona-conversations` |
+| 110 | [CR236](rs012-persona-conversations-for-the-host/cr236-a-host-cannot-hold-a-conversation-to-a-persona.md) | RS012 | A host cannot hold a Conversation to a persona | planned | @alissonvale | `rs012-persona-conversations` |
+| 111 | [CR237](rs012-persona-conversations-for-the-host/cr237-a-hosts-turn-cannot-keep-its-persona.md) | RS012 | A host's turn cannot keep its persona, and a turn with no Journey still loads one | planned | @alissonvale | `rs012-persona-conversations` |
 | — | [CR063](rs010-cv22-oracle-and-port-hygiene/cr063-keep-journey-slugs-consistent-across-tables-in-repair-encoding.md) | RS010 | Keep journey slugs consistent across tables in repair-encoding | done | @viniciusteles | `main` |
 | — | [CR202](rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md) | RS010 | A deleted journey leaves its extension bindings behind, and a new journey with the same slug inherits them | done | @viniciusteles | `main` |
 | — | [CR224](rs010-cv22-oracle-and-port-hygiene/cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md) | RS010 | No test holds the `mm-journey` skill's stop after a deletion's preview | done | @viniciusteles | `main` |
