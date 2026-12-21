@@ -63,3 +63,29 @@ Read on 2026-12-21 against `main` (`96496287`): `conversation/hostCalls.ts`,
 `conversation/learnFromConversations.ts` reads only `c.journey IS NOT NULL`: a persona's
 Conversation is not learned while open, and does not fail; the close tail's extraction
 already takes a null Journey.
+
+## Outcome
+
+Implemented on `rs012-persona-conversations` (`a1714910`), merged into `main` with
+`--no-ff` (`18db7eb5`). Closed `done`. Not pushed and not released: it reaches users
+with the next release.
+
+- **The calls.** `ensureConversation` accepts exactly one of `journeyId` and `personaId`,
+  refuses `unknown_persona` and `subject_mismatch`, and writes a Conversation with
+  `journey` NULL, `persona` set, and metadata `journey_authority` and `held_persona`.
+  The append parser (`parseAppendRequest`, shared by the host and the terminal) takes
+  `1.1.0` with `personaId`, refusing `persona_mismatch`; `1.0.0` is untouched and a
+  `1.0.0` envelope on a persona's Conversation stays `journey_mismatch`. The receipt
+  names `personaId`. `rebindConversationJourney`, `renameConversation` and
+  `deleteConversation` refuse a persona's Conversation with `conversation_unavailable`.
+  `DESKTOP_API_VERSION` stays 1.
+- **Tests.** `ts/test/conversation/personaConversation.test.ts` (244 lines) covers the
+  request's four cases, idempotence, subject mismatch in both directions, the rebind
+  refusal and the version boundary.
+- **Gates.** On the branch and again on the merged `main`, in a clean environment
+  (`env -i`, throwaway `HOME`): `npm run typecheck` clean, `npm run lint` one existing
+  warning, `git diff --check` clean, `npm test` 4,099 tests, 4,095 pass, 3 skipped, 1 fail
+  (`ts/test/runtime/diagnose.test.ts:320`, the standing failure on Node 24.6.0 recorded
+  in CR234).
+- **The notice to the CR233 driver.** It was not sent before the merge (the mail tool
+  failed); it stays with the Navigator by another channel.

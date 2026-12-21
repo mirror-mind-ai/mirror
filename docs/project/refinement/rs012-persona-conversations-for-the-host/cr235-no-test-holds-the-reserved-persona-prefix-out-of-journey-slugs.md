@@ -39,3 +39,20 @@ Read on 2026-12-21 against `main` (`96496287`): `identity/identityStore.ts:49` c
 `assertNewIdentityKey` for a new row; `seed/seed.ts` writes through `setIdentity`;
 `journey/journeyCalls.ts:91` checks `SLUG` and `isKebabSlug`. A key written before
 CR104 stays writable and `runtime diagnose` reports it.
+
+## Outcome
+
+Implemented on `rs012-persona-conversations` (`b6f61bc6`), merged into `main` with
+`--no-ff` (`18db7eb5`). Closed `done`. Not pushed and not released: it reaches users
+with the next release.
+
+- **The tests.** `ts/test/journey/reservedPersonaPrefix.test.ts` holds the refusal on the
+  host's `addJourney` and `renameJourney`, the terminal's `journey create` and `journey
+  rename`, and `identity set journey`; `ts/test/seed/seed.test.ts` holds `seed`. Each
+  asserts the refusal and that nothing is written. Checked by relaxing `isKebabSlug` to
+  admit `persona--x` and watching all six fail, then restoring it.
+- **Gates.** On the branch and again on the merged `main`, in a clean environment
+  (`env -i`, throwaway `HOME`): `npm run typecheck` clean, `npm run lint` one existing
+  warning, `git diff --check` clean, `npm test` 4,099 tests, 4,095 pass, 3 skipped, 1 fail
+  (`ts/test/runtime/diagnose.test.ts:320`, the standing failure on Node 24.6.0 recorded
+  in CR234).

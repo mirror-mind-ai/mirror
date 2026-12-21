@@ -51,3 +51,22 @@ Read on 2026-12-21 against `main` (`96496287`): `mirror/deliverContext.ts`,
 `mirror/doorman.ts` (`runFull`, `runDelta`), `mirror/defaultResolution.ts:48-113`,
 `mirror/orchestration.ts` (`runMirrorLoad`, `persistStickyDefaults`),
 `mirror/personaRouter.ts` (`routeTurnPersona`).
+
+## Outcome
+
+Implemented on `rs012-persona-conversations` (`5fc756ac`), merged into `main` with
+`--no-ff` (`18db7eb5`). Closed `done`. Not pushed and not released: it reaches users
+with the next release.
+
+- **The turn.** `deliverMirrorContext` accepts `personaId`, refuses `persona_mismatch`
+  before anything is written, and on a full turn holds the persona, resolves no Journey
+  from reception, the session, the sticky defaults or detection, and writes no global
+  sticky defaults; reception still decides identity and shadow. A delta makes no routing
+  call. A turn with `journeyId`, or with neither, behaves as before.
+- **Tests.** `ts/test/mirror/personaDeliverContext.test.ts` (175 lines) covers the full
+  turn's hold, the delta, the mismatch refusal and the both-subjects refusal.
+- **Gates.** On the branch and again on the merged `main`, in a clean environment
+  (`env -i`, throwaway `HOME`): `npm run typecheck` clean, `npm run lint` one existing
+  warning, `git diff --check` clean, `npm test` 4,099 tests, 4,095 pass, 3 skipped, 1 fail
+  (`ts/test/runtime/diagnose.test.ts:320`, the standing failure on Node 24.6.0 recorded
+  in CR234).
