@@ -275,6 +275,29 @@ test("CR104: a skipped entry's hint names mirror and carries its key as one shel
   }
 });
 
+test("CR235: seed refuses a journey file whose key has the reserved persona prefix", () => {
+  const { db, cleanup } = tempDb();
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seedroot-cr235-prefix-"));
+  try {
+    buildIdentityRoot(root);
+    mkdirSync(join(root, "journeys"), { recursive: true });
+    writeFileSync(
+      join(root, "journeys", "estrategista.yaml"),
+      "journey_id: persona--estrategista\nname: Estrategista\n",
+    );
+    const result = runSeed(db, root);
+    assert.deepEqual(
+      result.errors.map((error) => error.split(": ").slice(0, 2).join(": ")),
+      ["journey/estrategista: no journey was created"],
+    );
+    assert.equal(rowContent(db, "journey", "persona--estrategista"), undefined);
+  } finally {
+    db.close();
+    cleanup();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("CR104: seed refuses a journey or persona file whose key breaks the grammar, and seeds the rest", () => {
   const { db, cleanup } = tempDb();
   const root = mkdtempSync(join(tmpdir(), "mirror-core-seedroot-cr104-grammar-"));
