@@ -39,6 +39,7 @@
 import { basename, dirname } from "node:path";
 import { isCommandTurn } from "#conversation/commandTurn.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
+import { heldPersona } from "#conversation/personaSubject.ts";
 import { type Database, openDatabaseReadOnly } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveTurnDatabase } from "#frontDoor/liveBackup.ts";
@@ -56,8 +57,9 @@ import {
   runDoorman,
 } from "./doorman.ts";
 import { LivePersonaRouter, type PersonaRouter } from "./personaRouter.ts";
+import { getRuntimeSession } from "./runtimeSession.ts";
 
-export type MirrorContextRejection = "invalid_request" | "no_key";
+export type MirrorContextRejection = "invalid_request" | "no_key" | "persona_mismatch";
 
 /** A call's own refusal; nothing was written. */
 export class MirrorContextRejectedError extends Error {
@@ -76,6 +78,8 @@ export interface DeliverMirrorContextRequest {
   prompt: string;
   /** The Conversation's Journey: the full folder is loaded with it. */
   journeyId?: string | null;
+  /** CR237: a persona's Conversation, held to this persona; mutually exclusive with `journeyId`. */
+  personaId?: string | null;
 }
 
 export interface DeliverMirrorContextOptions {
@@ -126,6 +130,19 @@ function assertCurrent(dbPath: string): void {
 }
 
 /**
+ * CR237: a persona's turn is held to the persona its Conversation is held to.
+ * Anything else is refused before the turn opens the database for writing.
+ */
+function assertHeldPersona(db: Database, sessionId: string, personaId: string): void {
+  const session = getRuntimeSession(db, sessionId);
+  const conversationId = session?.conversationId;
+  if (conversationId == null) throw new MirrorContextRejectedError("persona_mismatch");
+  const row = db.prepare("SELECT metadata FROM conversations WHERE id = ?").get(conversationId);
+  const held = heldPersona(typeof row?.metadata === "string" ? row.metadata : null);
+  if (held !== personaId) throw new MirrorContextRejectedError("persona_mismatch");
+}
+
+/**
  * The providers' environment for a host call: the key, one attempt per call,
  * and the embedding bounded like reception (10 s). A full turn makes one
  * reception call, one persona-routing call (CR203) and, with attachments, one
@@ -172,7 +189,14 @@ export async function deliverMirrorContext(
   const sessionId = requiredText(request?.sessionId, MAX_ID_CHARS);
   const prompt = requiredText(request?.prompt, MAX_PROMPT_CHARS);
   const journeyId = request?.journeyId ?? null;
+  const personaId = request?.personaId ?? null;
   if (journeyId !== null && typeof journeyId !== "string") {
+    throw new MirrorContextRejectedError("invalid_request");
+  }
+  if (personaId !== null && typeof personaId !== "string") {
+    throw new MirrorContextRejectedError("invalid_request");
+  }
+  if (journeyId !== null && personaId !== null) {
     throw new MirrorContextRejectedError("invalid_request");
   }
   assertCurrent(dbPath);
@@ -180,6 +204,7 @@ export async function deliverMirrorContext(
   const read = openDatabaseReadOnly(dbPath);
   let decision: DoormanDecision;
   try {
+    if (personaId !== null) assertHeldPersona(read, sessionId, personaId);
     decision = decideHostTurn({
       prompt,
       state: readDoormanSessionState(read, sessionId),
@@ -204,7 +229,8 @@ export async function deliverMirrorContext(
       mirrorHome,
       user: basename(mirrorHome),
       sessionId,
-      journey: decision.kind === "full" ? journeyId : undefined,
+      journey: decision.kind === "full" && personaId === null ? journeyId : undefined,
+      heldPersona: personaId ?? undefined,
       receptionEnabled,
       llmProvider: receptionEnabled ? llm : undefined,
       embeddingProvider: embedding,

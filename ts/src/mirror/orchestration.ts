@@ -34,6 +34,8 @@ export interface MirrorLoadInput {
   identity: string;
   persona?: string | null;
   journey?: string | null;
+  /** CR237: a persona's turn holds this persona and resolves no Journey. */
+  heldPersona?: string | null;
   query?: string | null;
   org?: boolean;
   contextOnly?: boolean;
@@ -127,7 +129,9 @@ export async function runMirrorLoad(
     embeddingProvider: input.embeddingProvider,
     extensionContext: extensionContext.rendered,
   });
-  persistStickyDefaults(db, resolved.persona, resolved.journey, input.nowIso());
+  if (input.heldPersona == null) {
+    persistStickyDefaults(db, resolved.persona, resolved.journey, input.nowIso());
+  }
   activateOperatingMode(db, { mode: "Mirror Mode", journey: resolved.journey }, input.nowIso());
   // The NAMED session -- explicit, else the one the harness put in the
   // environment -- never a guess (CV9.DS8.TS2, closing TS1's measured gap:

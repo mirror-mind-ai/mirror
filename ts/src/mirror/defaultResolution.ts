@@ -21,6 +21,8 @@ export interface ResolvedMirrorDefaults {
 export interface ResolveMirrorDefaultsInput {
   persona?: string | null;
   journey?: string | null;
+  /** CR237: a persona's turn holds this persona and resolves no Journey. */
+  heldPersona?: string | null;
   query?: string | null;
   sessionId?: string | null;
   receptionEnabled: boolean;
@@ -47,6 +49,7 @@ export async function resolveMirrorDefaults(
 ): Promise<ResolvedMirrorDefaults> {
   let persona = input.persona ?? null;
   let journey = input.journey ?? null;
+  const heldPersona = input.heldPersona ?? null;
   let detectedJourney: [string, number, string][] | null = null;
   let touchesIdentity = true;
   let touchesShadow = false;
@@ -80,34 +83,47 @@ export async function resolveMirrorDefaults(
     // Reception still names personas, and its prompt still offers them: the
     // prompt is digest-pinned, and changing it is its own decision. Its pick
     // no longer decides the turn (CR203): the router does, below.
-    // A journey reception names is used only when a journey has it (CV9.DS11.US2):
-    // a model can name a journey no one has, and after a rename the old slug lives
-    // on in the words reception reads.
-    if (reception.journey && journey === null && journeyExists(db, reception.journey)) {
+    // A journey reception names is used only when a journey has it (CV9.DS11.US2)
+    // and the turn is not held to a persona (CR237): a persona's turn has no
+    // Journey. A model can name a journey no one has, and after a rename the old
+    // slug lives on in the words reception reads.
+    if (
+      reception.journey &&
+      journey === null &&
+      heldPersona === null &&
+      journeyExists(db, reception.journey)
+    ) {
       journey = reception.journey;
     }
     touchesIdentity = reception.touchesIdentity;
     touchesShadow = reception.touchesShadow;
   }
 
-  journey ??= stickyJourney;
-
-  if (journey === null && query) {
-    detectedJourney = await detectJourney(db, query, input.embeddingProvider);
-    journey = detectedJourney[0]?.[0] ?? null;
+  if (heldPersona !== null) {
+    // CR237: a persona's turn holds its persona and resolves no Journey.
+    journey = null;
+  } else {
+    journey ??= stickyJourney;
+    if (journey === null && query) {
+      detectedJourney = await detectJourney(db, query, input.embeddingProvider);
+      journey = detectedJourney[0]?.[0] ?? null;
+    }
   }
   // CR203: the persona the person named, else the turn's own by its subject,
   // else the Journey's default, else none. Never the session's or the last
   // load's by inheritance: a wrong persona is worse than none.
   if (persona === null) {
-    persona = (
-      await routeTurnPersona(db, {
-        prompt: query ?? "",
-        journey,
-        router: query ? input.personaRouter : undefined,
-        onRouting: input.onPersonaRouting,
-      })
-    ).persona;
+    // CR237: a persona's turn keeps its held persona; no routing call is made.
+    persona =
+      heldPersona ??
+      (
+        await routeTurnPersona(db, {
+          prompt: query ?? "",
+          journey,
+          router: query ? input.personaRouter : undefined,
+          onRouting: input.onPersonaRouting,
+        })
+      ).persona;
   }
 
   return { persona, journey, detectedJourney, touchesIdentity, touchesShadow };

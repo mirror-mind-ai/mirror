@@ -392,19 +392,23 @@ async function runDelta(
   input: RunDoormanInput,
 ): Promise<RenderedDoorman> {
   const state = readDoormanSessionState(db, input.sessionId);
-  const journey = state?.journey ?? null;
+  const heldPersona = input.heldPersona ?? null;
+  const journey = heldPersona ? null : (state?.journey ?? null);
   // The turn's persona and its embedding, side by side: neither waits on the
   // other. One embedding for the turn, in the ledger once; both searches share
-  // it. Without a provider, or when it fails, the memory search degrades to FTS
+  // it. A persona's turn (CR237) holds its persona and makes no routing call.
+  // Without a provider, or when it fails, the memory search degrades to FTS
   // and the attachments are skipped: the delta still carries the line and the
   // persona.
   const [turn, queryEmbedding] = await Promise.all([
-    routeTurnPersona(db, {
-      prompt: decision.query,
-      journey,
-      router: input.personaRouter,
-      onRouting: personaRoutingLedger(db, { sessionId: input.sessionId, now: input.nowIso }),
-    }),
+    heldPersona
+      ? Promise.resolve({ persona: heldPersona, source: "held" as const })
+      : routeTurnPersona(db, {
+          prompt: decision.query,
+          journey,
+          router: input.personaRouter,
+          onRouting: personaRoutingLedger(db, { sessionId: input.sessionId, now: input.nowIso }),
+        }),
     embedOnce(db, decision.query, input),
   ]);
   const persona = turn.persona;

@@ -321,8 +321,8 @@ export function journeyDefaultPersona(db: Database, journey: string | null): str
 
 export interface TurnPersona {
   readonly persona: string | null;
-  /** Where the persona came from; null when the turn has none. */
-  readonly source: "router" | "journey" | null;
+  /** Where the persona came from; `held` is a persona's Conversation (CR237). */
+  readonly source: "router" | "journey" | "held" | null;
 }
 
 export interface RouteTurnPersonaInput {
