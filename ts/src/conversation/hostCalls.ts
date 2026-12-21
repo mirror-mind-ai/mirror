@@ -49,6 +49,7 @@ import {
 } from "#conversation/conversationDeletion.ts";
 import { cleanTitle, updateConversation, writeTitle } from "#conversation/lifecycleWrites.ts";
 import { getOrCreateSessionConversation } from "#conversation/logger.ts";
+import { HELD_PERSONA_METADATA_KEY, heldPersona } from "#conversation/personaSubject.ts";
 import {
   type Database,
   openDatabaseForConversationWrites,
@@ -64,7 +65,7 @@ import {
   type MigrationState,
 } from "#db/migrationReport.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
-import { journeyExists } from "#identity/identityRead.ts";
+import { identityRowExists, journeyExists } from "#identity/identityRead.ts";
 import {
   GLOBAL_OPERATING_MODE_SESSION_ID,
   GLOBAL_STICKY_DEFAULTS_SESSION_ID,
@@ -91,6 +92,10 @@ export type ConversationCallRejection =
   | "invalid_title"
   // CV9.DS11.US2: the journey the call names does not exist.
   | "unknown_journey"
+  // CR236: the persona the call names does not exist, or a subject mismatch.
+  | "unknown_persona"
+  | "persona_mismatch"
+  | "subject_mismatch"
   // CR234: the deletion's backup could not be written or did not verify.
   | "backup_failed";
 
@@ -131,6 +136,13 @@ function requireJourney(db: Database, journeyId: string): void {
   if (!journeyExists(db, journeyId)) throw new ConversationCallRejectedError("unknown_journey");
 }
 
+/** A host files a Conversation under a persona only when the persona exists (CR236). */
+function requirePersona(db: Database, personaId: string): void {
+  if (!identityRowExists(db, "persona", personaId)) {
+    throw new ConversationCallRejectedError("unknown_persona");
+  }
+}
+
 /** The Conversation row by EXACT id: a host names one, never a prefix. */
 function exactConversation(
   db: Database,
@@ -144,37 +156,97 @@ function exactConversation(
 
 export interface EnsureConversationRequest {
   sessionId: string;
-  journeyId: string;
+  /** Exactly one of `journeyId` and `personaId` (CR236). */
+  journeyId?: string | null;
+  personaId?: string | null;
   title: string;
   interface: string;
 }
 
-/** The live Conversation bound to `sessionId`, created and bound if there is none. */
+/** The subject a host names: a Journey, or (CR236) a persona. Exactly one. */
+export type EnsureConversationSubject =
+  | { kind: "journey"; journeyId: string }
+  | { kind: "persona"; personaId: string };
+
+function ensureSubject(request: EnsureConversationRequest): EnsureConversationSubject {
+  const journeyId = request?.journeyId;
+  const personaId = request?.personaId;
+  const hasJourney = typeof journeyId === "string" && journeyId.length > 0;
+  const hasPersona = typeof personaId === "string" && personaId.length > 0;
+  if (hasJourney === hasPersona) {
+    throw new ConversationCallRejectedError("invalid_request");
+  }
+  return hasJourney
+    ? { kind: "journey", journeyId: journeyId as string }
+    : { kind: "persona", personaId: personaId as string };
+}
+
+/** The Conversation `ensureConversation` made: `journeyId` or `personaId`, exactly one. */
+export interface EnsureConversationReceipt {
+  conversationId: string;
+  journeyId?: string;
+  personaId?: string;
+}
+
+/**
+ * The live Conversation bound to `sessionId`, created and bound if there is
+ * none. With a `personaId` (CR236) the Conversation has no Journey, the held
+ * persona lives in its metadata, and the session is marked so a Mirror load
+ * never moves it and a guessed session never lands on it.
+ */
 export function ensureConversation(
   dbPath: string,
   request: EnsureConversationRequest,
-): { conversationId: string; journeyId: string } {
+): EnsureConversationReceipt {
   const sessionId = text(request?.sessionId);
-  const journeyId = text(request?.journeyId);
   const title = text(request?.title);
   const surface = text(request?.interface);
+  const subject = ensureSubject(request);
   return withConversationWrites(dbPath, (db) => {
-    requireJourney(db, journeyId);
+    if (subject.kind === "journey") requireJourney(db, subject.journeyId);
+    else requirePersona(db, subject.personaId);
+    assertLiveSubjectCompatible(db, sessionId, subject);
+    if (subject.kind === "journey") {
+      const journeyId = subject.journeyId;
+      const conversationId = getOrCreateSessionConversation(
+        db,
+        sessionId,
+        { interface: surface, journey: journeyId, title },
+        { newId, nowIso },
+      );
+      upsertRuntimeSession(
+        db,
+        sessionId,
+        { conversationId, interface: surface, journey: journeyId, active: true, closedAt: null },
+        nowIso(),
+      );
+      updateConversation(db, conversationId, { title, journey: journeyId, interface: surface });
+      markJourneyAsTheHosts(db, conversationId);
+      return { conversationId, journeyId };
+    }
+    const personaId = subject.personaId;
     const conversationId = getOrCreateSessionConversation(
       db,
       sessionId,
-      { interface: surface, journey: journeyId, title },
+      { interface: surface, persona: personaId, journey: null, title },
       { newId, nowIso },
     );
     upsertRuntimeSession(
       db,
       sessionId,
-      { conversationId, interface: surface, journey: journeyId, active: true, closedAt: null },
+      {
+        conversationId,
+        interface: surface,
+        persona: personaId,
+        journey: null,
+        active: true,
+        closedAt: null,
+      },
       nowIso(),
     );
-    updateConversation(db, conversationId, { title, journey: journeyId, interface: surface });
-    markJourneyAsTheHosts(db, conversationId);
-    return { conversationId, journeyId };
+    updateConversation(db, conversationId, { title, interface: surface });
+    markPersonaAsTheHosts(db, conversationId, personaId);
+    return { conversationId, personaId };
   });
 }
 
@@ -192,6 +264,73 @@ function markJourneyAsTheHosts(db: WritableDatabase, conversationId: string): vo
     pythonJsonDumps(metadata),
     conversationId,
   );
+}
+
+/**
+ * CR236: mark a persona's Conversation as the host's and record the persona it
+ * is held to, so a Mirror load leaves it alone and an append can check the
+ * subject. Merged into the metadata read inside the write, like the Journey mark.
+ */
+function markPersonaAsTheHosts(
+  db: WritableDatabase,
+  conversationId: string,
+  personaId: string,
+): void {
+  const row = db.prepare("SELECT metadata FROM conversations WHERE id = ?").get(conversationId);
+  const metadata = metadataDict(typeof row?.metadata === "string" ? row.metadata : null);
+  if (
+    metadata.journey_authority === HOST_JOURNEY_AUTHORITY &&
+    metadata[HELD_PERSONA_METADATA_KEY] === personaId
+  ) {
+    return;
+  }
+  metadata.journey_authority = HOST_JOURNEY_AUTHORITY;
+  metadata[HELD_PERSONA_METADATA_KEY] = personaId;
+  db.prepare("UPDATE conversations SET metadata = ? WHERE id = ?").run(
+    pythonJsonDumps(metadata),
+    conversationId,
+  );
+}
+
+type HeldSubject = { kind: "journey" } | { kind: "persona"; personaId: string } | { kind: "none" };
+
+function heldSubjectOf(row: { journey?: unknown; metadata?: unknown }): HeldSubject {
+  if (typeof row.journey === "string" && row.journey.length > 0) return { kind: "journey" };
+  const held = heldPersona(typeof row.metadata === "string" ? row.metadata : null);
+  return held !== null ? { kind: "persona", personaId: held } : { kind: "none" };
+}
+
+/**
+ * The session's live Conversation must not already hold the other subject
+ * (CR236): a Journey's Conversation is not silently made a persona's, and a
+ * persona's is not silently made a Journey's. A Journey session may still be
+ * moved to another Journey, as before.
+ */
+function assertLiveSubjectCompatible(
+  db: Database,
+  sessionId: string,
+  subject: EnsureConversationSubject,
+): void {
+  const bound = db
+    .prepare("SELECT conversation_id FROM runtime_sessions WHERE session_id = ?")
+    .get(sessionId);
+  const boundId = bound && typeof bound.conversation_id === "string" ? bound.conversation_id : null;
+  if (!boundId) return;
+  const existing = db
+    .prepare("SELECT journey, metadata FROM conversations WHERE id = ? AND ended_at IS NULL")
+    .get(boundId);
+  if (!existing) return;
+  const held = heldSubjectOf(existing);
+  if (subject.kind === "journey") {
+    if (held.kind === "persona") throw new ConversationCallRejectedError("subject_mismatch");
+    return;
+  }
+  if (
+    held.kind === "journey" ||
+    (held.kind === "persona" && held.personaId !== subject.personaId)
+  ) {
+    throw new ConversationCallRejectedError("subject_mismatch");
+  }
 }
 
 /** What `conversations append` would print as its rejection. */
@@ -259,12 +398,21 @@ export function rebindConversationJourney(
   return withConversationWrites(dbPath, (db) => {
     requireJourney(db, journeyId);
     const conversation = exactConversation(db, request?.conversationId);
+    if (conversationHeldToPersona(db, conversation.id)) {
+      throw new ConversationCallRejectedError("conversation_unavailable");
+    }
     const previousJourneyId =
       typeof conversation.journey === "string" ? conversation.journey : null;
     const rebound = previousJourneyId !== journeyId;
     if (rebound) updateConversation(db, conversation.id, { journey: journeyId });
     return { conversationId: conversation.id, journeyId, rebound, previousJourneyId };
   });
+}
+
+/** A Conversation held to a persona (CR236), which the Journey calls refuse. */
+function conversationHeldToPersona(db: Database, conversationId: string): boolean {
+  const row = db.prepare("SELECT metadata FROM conversations WHERE id = ?").get(conversationId);
+  return heldPersona(typeof row?.metadata === "string" ? row.metadata : null) !== null;
 }
 
 // --- delete (CR234) ---
