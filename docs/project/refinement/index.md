@@ -28,6 +28,7 @@ executes work.
 | 8 | [RS011](rs011-extension-contract-completeness/index.md) | Extension Contract Completeness | active |
 | 9 | [RS012](rs012-persona-conversations-for-the-host/index.md) | Persona Conversations for the Host | closed |
 | 10 | [RS013](rs013-persona-desks-for-the-host/index.md) | Persona Desks for the Host | active |
+| 11 | [RS014](rs014-the-territory-for-a-held-persona/index.md) | The Territory for a Held Persona | active |
 
 ## Change Requests
 
@@ -135,6 +136,8 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 108 | [CR233](rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md) | RS010 | Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day | validated | @viniciusteles | `main` |
 | 109 | [CR238](rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md) | RS013 | A persona has no briefing of its own | in_progress | @alissonvale | `rs013-persona-desks` |
 | 110 | [CR239](rs013-persona-desks-for-the-host/cr239-a-persona-has-no-desk-the-core-records.md) | RS013 | A persona has no desk the Core records | in_progress | @alissonvale | `rs013-persona-desks` |
+| 111 | [CR240](rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md) | RS014 | A held persona sees none of the Journeys | in_progress | @alissonvale | `rs014-the-territory` |
+| 112 | [CR241](rs014-the-territory-for-a-held-persona/cr241-a-held-personas-conversation-is-never-learned-from.md) | RS014 | A held persona's Conversation is never learned from | in_progress | @alissonvale | `rs014-the-territory` |
 | — | [CR063](rs010-cv22-oracle-and-port-hygiene/cr063-keep-journey-slugs-consistent-across-tables-in-repair-encoding.md) | RS010 | Keep journey slugs consistent across tables in repair-encoding | done | @viniciusteles | `main` |
 | — | [CR202](rs010-cv22-oracle-and-port-hygiene/cr202-a-deleted-journey-leaves-its-extension-bindings-behind.md) | RS010 | A deleted journey leaves its extension bindings behind, and a new journey with the same slug inherits them | done | @viniciusteles | `main` |
 | — | [CR224](rs010-cv22-oracle-and-port-hygiene/cr224-no-test-holds-the-mm-journey-stop-after-a-deletions-preview.md) | RS010 | No test holds the `mm-journey` skill's stop after a deletion's preview | done | @viniciusteles | `main` |

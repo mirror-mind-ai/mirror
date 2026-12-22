@@ -2,6 +2,7 @@ import type { Database } from "#db/database.ts";
 import { blobToFloat32 } from "#db/decode.ts";
 import { PERSONA_BRIEFING_LAYER } from "#identity/identityKey.ts";
 import { getIdentityContent, listIdentityByLayer } from "#identity/identityRead.ts";
+import { PANORAMA_LABEL, renderPanorama } from "#journey/journeyPanorama.ts";
 import {
   type EmbeddingAttemptInfo,
   type EmbeddingProvider,
@@ -17,6 +18,11 @@ export interface MirrorContextOptions {
    * section. Never set for a Journey turn, a routed persona or a turn with no subject.
    */
   personaBriefing?: string | null;
+  /**
+   * CR240: the Journeys in motion, after the briefing (or the persona's section).
+   * Set only with `personaBriefing`, on a held turn.
+   */
+  panorama?: boolean;
   journey?: string | null;
   org?: boolean;
   query?: string | null;
@@ -70,6 +76,7 @@ export async function loadMirrorContext(
     const content = getIdentityContent(db, PERSONA_BRIEFING_LAYER, options.personaBriefing);
     if (content) sections.push([`${PERSONA_BRIEFING_LAYER}/${options.personaBriefing}`, content]);
   }
+  if (options.panorama) sections.push([PANORAMA_LABEL, renderPanorama(db)]);
   for (const row of listIdentityByLayer(db, "knowledge")) {
     sections.push([`knowledge/${row.key}`, row.content]);
   }

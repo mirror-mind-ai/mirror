@@ -7,8 +7,9 @@
 // extracted Conversation (an append does not check `ended_at`). Here the unit
 // is the stretch a Conversation gained since it was last learned from:
 //
-//   - a Conversation of the host's `interface`, with a Journey, not ended, and
-//     idle at least `idleMinutes` -- an ended one is the terminal's to extract;
+//   - a Conversation of the host's `interface`, with a Journey or held to a
+//     persona (CR241), not ended, and idle at least `idleMinutes` -- an ended one
+//     is the terminal's to extract; one with neither is never learned from;
 //   - its messages after the watermark (`learned_through` in its metadata),
 //     at least 4, the terminal's rule;
 //   - cut into bounded pieces, each extracted with the terminal's prompts,
@@ -16,6 +17,12 @@
 //     watermark written in one transaction;
 //   - at most `limit` pieces per call; a piece failing 3 times is skipped, so
 //     one bad stretch never blocks the next.
+//
+// A held Conversation's piece is extracted with the Journeys in motion beside
+// the terminal's prompts (`extraction/territory.ts`); each memory and task is
+// filed under the one the model names only when it is in that list, else under
+// none, and every memory carries the held persona. A Journey Conversation's
+// piece is the terminal's, byte for byte.
 //
 // It never ends a Conversation and never writes its title, summary, tags or
 // `extracted`. The key is an argument; this module reads no environment
@@ -26,6 +33,7 @@ import { insertMemory, persistExtractedTasks } from "#conversation/extraction.ts
 import { DEFAULT_MAINTENANCE_MAX_EXTRACTIONS } from "#conversation/extractionDriver.ts";
 import { DEFAULT_EXTRACTION_MAX_ATTEMPTS } from "#conversation/extractionRun.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
+import { heldPersona } from "#conversation/personaSubject.ts";
 import { STALE_ORPHAN_THRESHOLD_MINUTES } from "#conversation/sessionComposites.ts";
 import { resolveUserName } from "#conversation/userName.ts";
 import {
@@ -41,7 +49,9 @@ import {
   type ExtractionMessage,
   extractMemoriesWithStatus,
 } from "#extraction/conversation.ts";
+import { type HeldTerritory, journeyInMotion } from "#extraction/territory.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { journeysInMotion } from "#journey/journeyPanorama.ts";
 import { chatLedgerHook, embeddingLedgerHook } from "#observability/ledgerHooks.ts";
 import {
   type EmbeddingProvider,
@@ -113,11 +123,11 @@ export interface StoredMessage {
   createdAt: string;
 }
 
-interface Candidate {
-  id: string;
-  journey: string;
-  persona: string | null;
-}
+/** A Conversation to learn from: a Journey's, or (CR241) one held to a persona. */
+type Candidate = { id: string; persona: string | null } & (
+  | { journey: string; held: null }
+  | { journey: null; held: string }
+);
 
 /**
  * The providers' environment for learning: the key, and one retry per call.
@@ -197,22 +207,34 @@ function idleCandidates(
   surface: string,
   threshold: string,
 ): (Candidate & { metadata: string | null })[] {
-  return db
+  // A held Conversation is told by its metadata; `json_valid` first, inside a
+  // CASE, so an older row's unreadable metadata cannot fail the whole read.
+  const found: (Candidate & { metadata: string | null })[] = [];
+  const rows = db
     .prepare(
       `SELECT c.id, c.journey, c.persona, c.metadata,
               (SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = c.id) AS last_at
          FROM conversations c
-        WHERE c.interface = ? AND c.ended_at IS NULL AND c.journey IS NOT NULL
+        WHERE c.interface = ? AND c.ended_at IS NULL
+          AND (c.journey IS NOT NULL
+               OR CASE WHEN json_valid(c.metadata)
+                       THEN json_extract(c.metadata, '$.held_persona') END IS NOT NULL)
           AND last_at IS NOT NULL AND last_at < ?
         ORDER BY last_at ASC`,
     )
-    .all(surface, threshold)
-    .map((row) => ({
-      id: String(row.id),
-      journey: String(row.journey),
-      persona: typeof row.persona === "string" ? row.persona : null,
-      metadata: typeof row.metadata === "string" ? row.metadata : null,
-    }));
+    .all(surface, threshold);
+  for (const row of rows) {
+    const id = String(row.id);
+    const persona = typeof row.persona === "string" ? row.persona : null;
+    const metadata = typeof row.metadata === "string" ? row.metadata : null;
+    if (typeof row.journey === "string") {
+      found.push({ id, journey: row.journey, held: null, persona, metadata });
+      continue;
+    }
+    const held = heldPersona(metadata);
+    if (held !== null) found.push({ id, journey: null, held, persona, metadata });
+  }
+  return found;
 }
 
 /** Read the metadata inside the write, so a host's concurrent write is not lost. */
@@ -247,16 +269,35 @@ async function learnPiece(
     role: message.role,
     content: message.content.slice(0, LEARNING_MESSAGE_MAX_CHARS),
   }));
+  // CR241: a held piece is told the Journeys in motion, read as it starts.
+  const filing =
+    conversation.held === null
+      ? { journey: conversation.journey }
+      : {
+          journey: null,
+          territory: { persona: conversation.held, journeys: journeysInMotion(db) },
+        };
+  const territory: HeldTerritory | null = filing.territory ?? null;
   const outcome = await extractMemoriesWithStatus(deps.llm, messages, {
-    persona: conversation.persona,
+    persona: territory ? territory.persona : conversation.persona,
     journey: conversation.journey,
     userName: deps.userName,
     onLlmCall: chatLedgerHook(db, "extraction", context),
+    ...(territory ? { territory } : {}),
   });
+  // A held piece's memory: under a Journey in motion it names, else none, and
+  // always the held persona's, whatever the model said.
+  const memories = territory
+    ? outcome.memories.map((memory) => ({
+        ...memory,
+        journey: journeyInMotion(territory, memory.journey),
+        persona: territory.persona,
+      }))
+    : outcome.memories;
 
   // Every embedding before any write, as the terminal's extraction does.
   const staged: { memory: ExtractedMemory; embedding: Uint8Array }[] = [];
-  for (const memory of outcome.memories) {
+  for (const memory of memories) {
     const text = `${memory.title}. ${memory.content}${memory.context ? ` Context: ${memory.context}` : ""}`;
     const vector = await generateEmbeddingSafely(deps.embedding, text, {
       onAttempt: embeddingLedgerHook(db, context),
@@ -276,7 +317,7 @@ async function learnPiece(
 
   // Best-effort and de-duplicated by title, as on the terminal.
   const tasks = await persistExtractedTasks(db, deps.llm, messages, {
-    journey: conversation.journey,
+    ...filing,
     userName: deps.userName,
     now: deps.now,
     id: newId,

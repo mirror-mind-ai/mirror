@@ -86,7 +86,7 @@ Implemented on `rs013-persona-desks` (`dbe3501d`). Awaiting the Navigator's clos
   assertions gain the new names: the desktop export list and two deletion previews.
   Checked by mutation: giving the briefing to the routed persona fails the two tests
   that forbid it.
-- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.22.2:
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node` on the clean `PATH`):
   `npm run typecheck` clean, `npm run lint` one existing warning
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test`
   4,115 tests, 4,111 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,
