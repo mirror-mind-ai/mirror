@@ -131,6 +131,17 @@ command of its own may not quote it, so `mirror runtime diagnose` reports each
 such key as `identity_key_outside_grammar`
 ([CR104](docs/project/refinement/rs004-identity-resolution-fidelity/cr104-journey-slugs-are-not-validated-and-command-hints-print-them-raw.md)).
 
+### A persona's briefing
+
+A persona may have a briefing of its own, the identity row `persona_briefing/<id>`
+keyed by the persona's id: how the persona's desk works. It is carried only on a
+turn held to that persona (a host's persona Conversation), right after the
+persona's section on a full load and again on a delta only when it is new or
+revised. A Journey turn, a turn with no subject, and a persona the turn is routed
+to never carry it. `mirror identity set persona_briefing <id>` writes it, and
+refuses an id no persona has; deleting the persona deletes it
+([CR238](docs/project/refinement/rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md)).
+
 ### Creating, moving, renaming, and deleting a journey
 
 `mirror journey create`, `move`, `rename`, and `delete` run the calls Mirror Desktop

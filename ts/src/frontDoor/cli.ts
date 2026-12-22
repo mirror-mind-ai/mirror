@@ -44,7 +44,11 @@ import { type Database, openDatabaseReadOnly, type WritableDatabase } from "#db/
 import { ensureDatabaseReady } from "#db/readyOnOpen.ts";
 import { assertSchemaState, SchemaStateError } from "#db/schemaState.ts";
 import { allDescriptors, descriptorsByLayer } from "#descriptor/descriptorRead.ts";
-import { newIdentityKeyProblem } from "#identity/identityKey.ts";
+import {
+  newIdentityKeyProblem,
+  ownerlessBriefingProblem,
+  PERSONA_BRIEFING_LAYER,
+} from "#identity/identityKey.ts";
 import { identityRowExists, journeyExists, listIdentityByLayer } from "#identity/identityRead.ts";
 import { listJourneysForListCommand } from "#identity/journeyListing.ts";
 import { listPersonas } from "#identity/personaListing.ts";
@@ -830,21 +834,27 @@ async function runExtensionCatalog(argv: readonly string[]): Promise<DispatchOut
  * that row stays writable, so only for such a key is the row looked up, read-only.
  * When the database cannot be resolved or read, the answer is left to the write
  * path, which reports the resolution error and where the store still refuses.
+ *
+ * A new persona briefing (CR238) is refused the same way when no persona holds
+ * its key: a briefing belongs to a persona.
  */
 function refusedNewIdentityKey(args: readonly string[], layer: string, key: string): string | null {
   const problem = newIdentityKeyProblem(layer, key);
-  if (problem === null) return null;
+  const briefing = layer === PERSONA_BRIEFING_LAYER;
+  if (problem === null && !briefing) return null;
   let dbPath: string;
   try {
     dbPath = resolveDbPath(args);
   } catch {
     return null;
   }
-  if (!existsSync(dbPath)) return problem;
+  if (!existsSync(dbPath)) return problem ?? ownerlessBriefingProblem(key);
   try {
     const db = openDatabaseReadOnly(dbPath);
     try {
-      return identityRowExists(db, layer, key) ? null : problem;
+      if (identityRowExists(db, layer, key)) return null;
+      if (problem !== null) return problem;
+      return identityRowExists(db, "persona", key) ? null : ownerlessBriefingProblem(key);
     } finally {
       db.close();
     }

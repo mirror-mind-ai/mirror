@@ -5,7 +5,12 @@
 // now).
 
 import type { WritableDatabase } from "#db/database.ts";
-import { assertNewIdentityKey } from "./identityKey.ts";
+import {
+  assertNewIdentityKey,
+  InvalidIdentityKeyError,
+  ownerlessBriefingProblem,
+  PERSONA_BRIEFING_LAYER,
+} from "./identityKey.ts";
 
 /** The writable columns of an identity row (version is TEXT, e.g. "1.0.0"). */
 export interface IdentityRow {
@@ -28,6 +33,9 @@ export interface IdentityRow {
  * persona id is held to its grammar (CR104): an INSERT whose key breaks it throws
  * `InvalidIdentityKeyError` and writes nothing. An UPDATE never checks, because a
  * key that already exists predates the grammar and must stay writable.
+ *
+ * A persona's briefing (CR238) is held here too: an INSERT into its layer whose
+ * key no persona holds throws the same error, whichever route wrote it.
  */
 export function upsertIdentity(db: WritableDatabase, identity: IdentityRow, nowIso: string): void {
   const existing = db
@@ -47,6 +55,17 @@ export function upsertIdentity(db: WritableDatabase, identity: IdentityRow, nowI
     );
   } else {
     assertNewIdentityKey(identity.layer, identity.key);
+    if (
+      identity.layer === PERSONA_BRIEFING_LAYER &&
+      db.prepare("SELECT 1 FROM identity WHERE layer = 'persona' AND key = ?").get(identity.key) ===
+        undefined
+    ) {
+      throw new InvalidIdentityKeyError(
+        identity.layer,
+        identity.key,
+        ownerlessBriefingProblem(identity.key),
+      );
+    }
     db.prepare(
       "INSERT INTO identity (id, layer, key, content, version, created_at, updated_at, metadata) " +
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

@@ -7,13 +7,17 @@
 //   - `readPersona`: one persona whole;
 //   - `updatePersona`: its name, prompt, description and routing keywords;
 //   - `createPersona` (CR207): a new persona with those fields, under an id no
-//     persona holds. Deleting one is `personaDeletion.ts`.
+//     persona holds. Deleting one is `personaDeletion.ts`;
+//   - `readPersonaBriefing` and `writePersonaBriefing` (CR238): the persona's
+//     briefing, read and written whole. It is the `persona_briefing` identity
+//     row keyed by the persona's id, carried only on a turn held to the persona.
 //
 // A persona is one identity row (`layer = 'persona'`): `content` is its prompt,
 // and its metadata carries the rest. The default model and the inheritance are
 // read, never written: changing them changes semantics this call does not own.
 // A metadata `briefing`, which some older homes hold, is not offered: nothing
-// reads it, and the seed puts a YAML briefing into the prompt instead. Every
+// reads it, and the seed puts a YAML briefing into the prompt instead. CR238's
+// briefing is a row of its own and neither reads nor migrates it. Every
 // metadata key a call does not write is kept, in its place.
 //
 // Like the Journey calls (`journey/journeyCalls.ts`), every call takes an
@@ -28,8 +32,9 @@ import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { type Database, openDatabaseReadOnly, withTransaction } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { PERSONA_BRIEFING_LAYER } from "#identity/identityKey.ts";
 import { upsertIdentity } from "#identity/identityStore.ts";
-import { newId, nowIso } from "#util/pyGenerators.ts";
+import { newId, nowIso, toMicrosecondIso } from "#util/pyGenerators.ts";
 import { isKebabSlug } from "#util/slug.ts";
 
 export type PersonaCallRejection =
@@ -45,7 +50,9 @@ export type PersonaCallRejection =
   | "invalid_persona_id"
   | "persona_exists"
   | "persona_has_heirs"
-  | "backup_failed";
+  | "backup_failed"
+  // CR238.
+  | "invalid_briefing";
 
 /** A call's refusal, naming the field when one was at fault. Nothing was written. */
 export class PersonaCallRejectedError extends Error {
@@ -84,6 +91,22 @@ export interface CreatePersonaRequest {
   routingKeywords?: string[];
 }
 
+/** A persona's briefing (CR238): empty content and a null `updatedAt` when it has none. */
+export interface PersonaBriefing {
+  persona: string;
+  content: string;
+  /** What `writePersonaBriefing` takes back as `expectedUpdatedAt`; null when none yet. */
+  updatedAt: string | null;
+}
+
+export interface WritePersonaBriefingRequest {
+  persona: string;
+  /** The briefing whole. Empty or blank is refused. */
+  content: string;
+  /** The `updatedAt` the text was composed from; null for "none yet". */
+  expectedUpdatedAt: string | null;
+}
+
 export interface UpdatePersonaRequest {
   persona: string;
   expectedUpdatedAt: string;
@@ -104,6 +127,7 @@ const MAX_KEYWORDS = 200;
 const WRITABLE = new Set(["name", "prompt", "description", "routingKeywords"]);
 const CREATE_KEYS = new Set(["persona", ...WRITABLE]);
 const REQUEST_KEYS = new Set(["persona", "expectedUpdatedAt", ...WRITABLE]);
+const BRIEFING_KEYS = new Set(["persona", "content", "expectedUpdatedAt"]);
 
 type Metadata = Record<string, unknown>;
 
@@ -355,6 +379,96 @@ export function createPersona(dbPath: string, request: CreatePersonaRequest): Pe
       const written = personaRow(db, key);
       if (!written) reject("unknown_persona");
       return personaOf(written);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * A stamp strictly after `previous`. `nowIso` counts milliseconds, so two writes
+ * in one millisecond would share a stamp, and a read taken between them would
+ * pass for current.
+ */
+export function stampAfter(previous: string | null): string {
+  const now = nowIso();
+  if (previous === null || now > previous) return now;
+  const match = /^(.+\.)(\d{6})Z$/u.exec(previous);
+  if (match && match[2] !== "999999") {
+    return `${match[1]}${String(Number(match[2]) + 1).padStart(6, "0")}Z`;
+  }
+  return toMicrosecondIso(new Date(Date.parse(previous) + 1));
+}
+
+interface BriefingRow {
+  content: string;
+  version: string;
+  updated_at: string;
+  metadata: string | null;
+}
+
+function briefingRow(db: Database, key: string): BriefingRow | undefined {
+  return db
+    .prepare(
+      "SELECT content, version, updated_at, metadata FROM identity WHERE layer = ? AND key = ?",
+    )
+    .get(PERSONA_BRIEFING_LAYER, key) as unknown as BriefingRow | undefined;
+}
+
+function briefingOf(persona: string, row: BriefingRow | undefined): PersonaBriefing {
+  return { persona, content: row?.content ?? "", updatedAt: row?.updated_at ?? null };
+}
+
+/** A persona's briefing whole (CR238); empty content and a null `updatedAt` when none. */
+export function readPersonaBriefing(dbPath: string, request: { persona: string }): PersonaBriefing {
+  const key = text(request?.persona);
+  return withRead(dbPath, (db) => {
+    if (!personaRow(db, key)) reject("unknown_persona");
+    return briefingOf(key, briefingRow(db, key));
+  });
+}
+
+/**
+ * Write a persona's briefing whole (CR238), only when the briefing is still the
+ * one read as `expectedUpdatedAt` (null: none yet), else `persona_changed`.
+ * Answer it as `readPersonaBriefing` would. A text equal to the one kept writes
+ * nothing.
+ */
+export function writePersonaBriefing(
+  dbPath: string,
+  request: WritePersonaBriefingRequest,
+): PersonaBriefing {
+  const key = text(request?.persona);
+  if (Object.keys(request).some((field) => !BRIEFING_KEYS.has(field))) reject("invalid_request");
+  const expected = request.expectedUpdatedAt;
+  if (expected !== null && (typeof expected !== "string" || expected.length === 0)) {
+    reject("invalid_request");
+  }
+  const content = request.content;
+  if (typeof content !== "string" || content.trim().length === 0) reject("invalid_briefing");
+
+  const report = inspectMigrationState(dbPath);
+  if (report.state !== "current") throw new DatabaseNotCurrentError(report);
+  const db = openLiveWriteDatabase(dbPath);
+  try {
+    return withTransaction(db, () => {
+      if (!personaRow(db, key)) reject("unknown_persona");
+      const row = briefingRow(db, key);
+      if ((row?.updated_at ?? null) !== expected) reject("persona_changed");
+      if (row && row.content === content) return briefingOf(key, row);
+      upsertIdentity(
+        db,
+        {
+          id: newId(),
+          layer: PERSONA_BRIEFING_LAYER,
+          key,
+          content,
+          version: row?.version ?? "1.0.0",
+          metadata: row?.metadata ?? null,
+        },
+        stampAfter(row?.updated_at ?? null),
+      );
+      return briefingOf(key, briefingRow(db, key));
     });
   } finally {
     db.close();

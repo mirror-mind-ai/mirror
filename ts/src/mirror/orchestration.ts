@@ -121,6 +121,11 @@ export async function runMirrorLoad(
       : { rendered: "", diagnostics: [] };
   const context = await loadMirrorContext(db, {
     persona: resolved.persona,
+    // CR238: only the held persona's briefing, and only while it answers.
+    personaBriefing:
+      input.heldPersona != null && resolved.persona === input.heldPersona
+        ? input.heldPersona
+        : null,
     journey: resolved.journey,
     org: input.org,
     query: input.query,
