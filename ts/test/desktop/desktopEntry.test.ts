@@ -104,6 +104,7 @@ describe("mirror-mind/desktop from node_modules", () => {
       "renameConversation",
       "renameJourney",
       "setJourneyProjectPath",
+      "setPersonaDesk",
       "updateJourney",
       "updatePersona",
       "writePersonaBriefing",

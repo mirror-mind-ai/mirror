@@ -107,7 +107,7 @@ test("listPersonas answers every persona's id, name and description, by id", () 
   assert.match(coach?.description ?? "", /accountability/);
   assert.deepEqual(
     personas.find((persona) => persona.id === "strategist"),
-    { id: "strategist", name: null, description: null },
+    { id: "strategist", name: null, description: null, deskPath: null },
   );
 });
 
@@ -136,6 +136,7 @@ test("readPersona answers the persona whole, and null for what it lacks", () => 
       defaultModel: null,
       inheritsFrom: null,
       updatedAt: "",
+      deskPath: null,
     },
   );
 });

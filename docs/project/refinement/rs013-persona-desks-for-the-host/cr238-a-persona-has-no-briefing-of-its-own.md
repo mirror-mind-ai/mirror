@@ -57,3 +57,42 @@ Read on 2026-12-21 against `main` (`074072bb`): `persona/personaCalls.ts`,
 `frontDoor/cli.ts` (`refusedNewIdentityKey`), `mirror/context.ts`, `mirror/doorman.ts`,
 `mirror/orchestration.ts`, `journey/journeyDeletion.ts` (the `journey_path` layer, the
 precedent for a layer keyed by its owner's id).
+
+## Outcome
+
+Implemented on `rs013-persona-desks` (`dbe3501d`). Awaiting the Navigator's close.
+
+- **The calls.** `readPersonaBriefing(dbPath, { persona })` and
+  `writePersonaBriefing(dbPath, { persona, content, expectedUpdatedAt })`, both
+  answering `{ persona, content, updatedAt }`. Refusals are `PersonaCallRejectedError`s:
+  `unknown_persona`, `invalid_briefing` (empty or blank content), `persona_changed`
+  (a stale read), `invalid_request` (a malformed request). A write equal to the kept
+  text writes nothing. Its stamp is always after the last one, so two writes in one
+  millisecond cannot make a stale read look current.
+- **The store and the terminal.** `upsertIdentity` refuses a new `persona_briefing`
+  row whose key no persona holds (`InvalidIdentityKeyError`), whatever route wrote it;
+  `identity set` and `identity edit` ask first, before the write seam, and answer
+  `Error: no persona_briefing was created: '<id>' names no persona. ...`.
+- **The turn.** `persona_briefing/<id>` follows `persona/<id>` on a held full load;
+  a delta carries it when new, or with the header
+  `persona_briefing/<id> (revised: replaces the earlier persona_briefing/<id> in this
+  conversation)` when revised, tracked under the session metadata
+  `doorman_persona_briefings`, cleared by a compaction. A Journey turn, a turn with
+  no subject and a routed persona carry none.
+- **The deletion.** `previewPersonaDeletion` answers `deleted.persona_briefings`; the
+  deletion removes the row.
+- **Tests.** `ts/test/persona/personaBriefing.test.ts` (10) and
+  `ts/test/mirror/personaBriefingContext.test.ts` (6). Three existing exact-shape
+  assertions gain the new names: the desktop export list and two deletion previews.
+  Checked by mutation: giving the briefing to the routed persona fails the two tests
+  that forbid it.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.22.2:
+  `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test`
+  4,115 tests, 4,111 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,
+  the standing failure recorded in CR234, still the only one.
+- **The notice to the CR233 driver.** The write goes through `openLiveWriteDatabase`,
+  which CR233 reshaped. The notice about CR236 is still unsent and now covers this CR
+  too; it stays with the Navigator.
+- Not merged, not pushed, not released: the branch merges with `--no-ff` when the
+  Navigator closes it, and goes out in the one release after C10.
