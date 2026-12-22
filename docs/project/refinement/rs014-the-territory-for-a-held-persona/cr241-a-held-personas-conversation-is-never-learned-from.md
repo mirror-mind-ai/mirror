@@ -61,3 +61,46 @@ its persona-side sibling is CR230 (a memory's persona taken from the model unche
 Read on 2026-12-22 against `main` (`9c852ddc`): `conversation/learnFromConversations.ts`,
 `conversation/extraction.ts`, `extraction/conversation.ts`, `extraction/prompts.ts`,
 `conversation/personaSubject.ts`.
+
+## Outcome
+
+Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
+
+- **The pin first.** Before the extraction was touched, `learnHeldPersona.test.ts` pinned
+  the SHA-256 of the extraction and task-extraction prompts the host's pass sends for a
+  Journey Conversation's piece, taken on `main` at `9c852ddc`. Both still match.
+- **The selection.** `idleCandidates` keeps today's Journey Conversations and adds those
+  with no Journey whose metadata names a held persona; `json_valid` is asked first, inside
+  a `CASE`, so an older row's unreadable metadata cannot fail the read, and
+  `heldPersona` then refuses an empty or non-string value. Idle rule, watermark, pieces,
+  failure count and limit are shared.
+- **The prompts.** `extraction/territory.ts` builds the section, the app's words with
+  "a memory" for the extraction and "a task" for the task extraction, the flat list in
+  the tree's order (`- <id>: <name>. <description cut at 120>`, `(none)` when no Journey
+  is in motion), and places it before the untrusted-input rule. `buildExtractionPrompt`
+  and `buildTaskExtractionPrompt` add it only when given a territory; without one their
+  bytes are `prompts.ts`'s.
+- **The filing.** A held piece's memories and tasks are filed under the named id only
+  when it is in the list (`journeyInMotion`), else under none; every memory carries the
+  held persona and the held Conversation. Tasks: the duplicate check now reads
+  `journey IS ?`, the same for a Journey and the only way a task with no Journey finds
+  its twin.
+- **Not changed.** The terminal's `runConversationExtraction`, which still returns at
+  once without a Journey, and a Journey piece's filing in `learnPiece` (the finding below).
+- **Tests.** `ts/test/conversation/learnHeldPersona.test.ts` (6): the pin; a held
+  Conversation refused `no_key` without a key and learned with one; five Conversations
+  with no Journey and no usable held persona (none, another key, unreadable, empty, a
+  number) never selected; the held prompts' bytes around the section; five memories
+  (in motion, completed, none, unknown, no Status line) and three tasks filed by the rule,
+  with the model's persona overridden. Checked by mutation: `journey = ?` for the
+  duplicate check, the model's persona kept, any slug accepted, the section on a Journey
+  piece, and an unusable `held_persona` selected each fail their tests.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node`
+  on the clean `PATH`): `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,136
+  tests, 4,132 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
+  standing failure recorded in CR234, still the only one.
+- **The notice to the CR233 driver.** Learning already wrote through
+  `openLiveWriteDatabase`; this CR adds no write path, only rows. The unsent notice about
+  CR236, CR238 and CR239 now names it.
+- Not merged, not pushed, not released.

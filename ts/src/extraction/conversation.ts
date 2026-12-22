@@ -9,6 +9,7 @@ import {
 } from "./fencing.ts";
 import { parseJsonResponse } from "./json.ts";
 import { CURATION_PROMPT, EXTRACTION_PROMPT, TASK_EXTRACTION_PROMPT } from "./prompts.ts";
+import { type HeldTerritory, territorySection, withTerritory } from "./territory.ts";
 
 export interface ExtractionMessage {
   role: string;
@@ -107,10 +108,12 @@ export async function extractMemoriesWithStatus(
     journey?: string | null;
     userName?: string;
     onLlmCall?: OnLlmCall;
+    /** CR241: a held piece's Journeys in motion; absent, the prompt is `prompts.ts`'s. */
+    territory?: HeldTerritory;
   } = {},
 ): Promise<ExtractMemoriesOutcome> {
   if (messages.length === 0) return { memories: [], status: { status: "no_signal" } };
-  const prompt = buildExtractionPrompt(messages, options.userName ?? "User");
+  const prompt = buildExtractionPrompt(messages, options.userName ?? "User", options.territory);
   const response = await provider.complete({
     role: "extraction",
     prompt,
@@ -145,10 +148,16 @@ export async function extractMemories(
 export async function extractTasks(
   provider: LlmProvider,
   messages: readonly ExtractionMessage[],
-  options: { journey?: string | null; userName?: string; onLlmCall?: OnLlmCall } = {},
+  options: {
+    journey?: string | null;
+    userName?: string;
+    onLlmCall?: OnLlmCall;
+    /** CR241: a held piece's Journeys in motion; absent, the prompt is `prompts.ts`'s. */
+    territory?: HeldTerritory;
+  } = {},
 ): Promise<ExtractedTask[]> {
   if (messages.length === 0) return [];
-  const prompt = buildTaskExtractionPrompt(messages, options.userName ?? "User");
+  const prompt = buildTaskExtractionPrompt(messages, options.userName ?? "User", options.territory);
   const response = await provider.complete({
     role: "task_extraction",
     prompt,
@@ -273,16 +282,24 @@ function formatExisting(existing: readonly ExistingMemoryForCuration[]): string 
 export function buildExtractionPrompt(
   messages: readonly ExtractionMessage[],
   userName = "User",
+  territory?: HeldTerritory,
 ): string {
-  return EXTRACTION_PROMPT + fenceTranscript(formatTranscript(messages, userName));
+  const head = territory
+    ? withTerritory(EXTRACTION_PROMPT, territorySection(territory, "a memory"))
+    : EXTRACTION_PROMPT;
+  return head + fenceTranscript(formatTranscript(messages, userName));
 }
 
-/** Assemble the exact task-extraction prompt Python sends. */
+/** Assemble the exact task-extraction prompt Python sends; CR241's section only with `territory`. */
 export function buildTaskExtractionPrompt(
   messages: readonly ExtractionMessage[],
   userName = "User",
+  territory?: HeldTerritory,
 ): string {
-  return TASK_EXTRACTION_PROMPT + fenceTranscript(formatTranscript(messages, userName));
+  const head = territory
+    ? withTerritory(TASK_EXTRACTION_PROMPT, territorySection(territory, "a task"))
+    : TASK_EXTRACTION_PROMPT;
+  return head + fenceTranscript(formatTranscript(messages, userName));
 }
 
 /** Assemble the exact curation prompt Python sends, section headers included. */

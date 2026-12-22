@@ -154,6 +154,17 @@ journey in it changed. A Journey turn, a turn with no subject, a routed persona 
 the terminal never carry it
 ([CR240](docs/project/refinement/rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md)).
 
+### What a held persona's conversation teaches
+
+A host's learning pass (`learnFromConversations`) learns from a conversation held
+to a persona as it learns from a Journey's, once it has been quiet past the idle
+rule. Its extraction is given the journeys in motion, and each memory and task is
+filed under the one the model names only when it is in that list, else under no
+journey; every memory carries the held persona. A conversation with neither a
+journey nor a held persona is never learned from, and a Journey conversation's
+extraction is unchanged
+([CR241](docs/project/refinement/rs014-the-territory-for-a-held-persona/cr241-a-held-personas-conversation-is-never-learned-from.md)).
+
 ### Creating, moving, renaming, and deleting a journey
 
 `mirror journey create`, `move`, `rename`, and `delete` run the calls Mirror Desktop
