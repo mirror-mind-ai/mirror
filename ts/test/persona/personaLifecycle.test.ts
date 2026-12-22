@@ -303,7 +303,12 @@ test("previewPersonaDeletion counts every place the persona is named, and change
       persona: "gardener",
       heirs: [],
       kept: { conversations: 1, memories: 1, runtime_sessions: 1 },
-      deleted: { descriptors: 1, identity_integrations: 1, extension_bindings: 1 },
+      deleted: {
+        descriptors: 1,
+        identity_integrations: 1,
+        extension_bindings: 1,
+        persona_briefings: 0,
+      },
       cleared: { journey_defaults: ["allotment"], sticky_default: true },
       digest: "",
     },
@@ -460,6 +465,7 @@ test("a persona that takes a deleted one's id starts clean", () => {
     descriptors: 0,
     identity_integrations: 0,
     extension_bindings: 0,
+    persona_briefings: 0,
   });
   assert.deepEqual(preview.cleared, { journey_defaults: [], sticky_default: false });
 });

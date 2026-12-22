@@ -99,12 +99,15 @@ describe("mirror-mind/desktop from node_modules", () => {
       "readJourney",
       "readJourneyTree",
       "readPersona",
+      "readPersonaBriefing",
       "rebindConversationJourney",
       "renameConversation",
       "renameJourney",
       "setJourneyProjectPath",
+      "setPersonaDesk",
       "updateJourney",
       "updatePersona",
+      "writePersonaBriefing",
     ]);
     assert.equal(out.state, "current");
     assert.deepEqual(out.pending, []);

@@ -1,5 +1,6 @@
 import type { Database } from "#db/database.ts";
 import { blobToFloat32 } from "#db/decode.ts";
+import { PERSONA_BRIEFING_LAYER } from "#identity/identityKey.ts";
 import { getIdentityContent, listIdentityByLayer } from "#identity/identityRead.ts";
 import {
   type EmbeddingAttemptInfo,
@@ -11,6 +12,11 @@ import { stripAccents } from "#util/slug.ts";
 
 export interface MirrorContextOptions {
   persona?: string | null;
+  /**
+   * CR238: the persona a held turn (CR237) is held to. Its briefing follows its
+   * section. Never set for a Journey turn, a routed persona or a turn with no subject.
+   */
+  personaBriefing?: string | null;
   journey?: string | null;
   org?: boolean;
   query?: string | null;
@@ -59,6 +65,10 @@ export async function loadMirrorContext(
   if (options.persona) {
     const content = getIdentityContent(db, "persona", options.persona);
     if (content) sections.push([`persona/${options.persona}`, content]);
+  }
+  if (options.personaBriefing) {
+    const content = getIdentityContent(db, PERSONA_BRIEFING_LAYER, options.personaBriefing);
+    if (content) sections.push([`${PERSONA_BRIEFING_LAYER}/${options.personaBriefing}`, content]);
   }
   for (const row of listIdentityByLayer(db, "knowledge")) {
     sections.push([`knowledge/${row.key}`, row.content]);

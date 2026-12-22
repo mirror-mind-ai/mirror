@@ -86,6 +86,20 @@ export class InvalidIdentityKeyError extends Error {
   }
 }
 
+/**
+ * CR238: a persona's briefing is the row of this layer keyed by the persona's id.
+ * It belongs to a persona, so a new one needs a persona that holds the key.
+ */
+export const PERSONA_BRIEFING_LAYER = "persona_briefing";
+
+/** Why a new briefing cannot take `key`: no persona holds it. The key is printed escaped. */
+export function ownerlessBriefingProblem(key: string): string {
+  return (
+    `no ${PERSONA_BRIEFING_LAYER} was created: ${pyRepr(key)} names no persona. ` +
+    "A briefing belongs to a persona; use the id of one this home keeps."
+  );
+}
+
 /** Throw `InvalidIdentityKeyError` when a new row in `layer` cannot take `key`. */
 export function assertNewIdentityKey(layer: string, key: string): void {
   const problem = newIdentityKeyProblem(layer, key);

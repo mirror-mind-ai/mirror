@@ -49,6 +49,7 @@ import { createHash } from "node:crypto";
 import { isCommandTurn } from "#conversation/commandTurn.ts";
 import { type Database, narrowToTurnWrites, type WritableDatabase } from "#db/database.ts";
 import { memoriesById } from "#frontDoor/searchRoute.ts";
+import { PERSONA_BRIEFING_LAYER } from "#identity/identityKey.ts";
 import { getIdentityContent } from "#identity/identityRead.ts";
 import { getActiveOperatingMode } from "#mode/operatingMode.ts";
 import { embeddingLedgerHook } from "#observability/ledgerHooks.ts";
@@ -131,17 +132,26 @@ export const DOORMAN_DELIVERED_METADATA_KEY = "doorman_delivered";
  */
 export const DOORMAN_PERSONAS_METADATA_KEY = "doorman_personas";
 
+/**
+ * The persona briefings the conversation already holds (CR238), id to
+ * fingerprint, as `doorman_personas` holds prompts: a held turn's delta carries
+ * the briefing again only when it is new or revised. A full load starts over.
+ */
+export const DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY = "doorman_persona_briefings";
+
 /** A persona prompt's fingerprint: the content, not `updated_at`, so a new name alone is no edit. */
 function promptFingerprint(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex").slice(0, 16);
 }
 
 /** Delivered persona id → fingerprint; `null` for an id an earlier Core listed. */
-function deliveredPersonas(db: Database, sessionId: string | null): Map<string, string | null> {
+function deliveredPersonas(
+  db: Database,
+  sessionId: string | null,
+  key: string = DOORMAN_PERSONAS_METADATA_KEY,
+): Map<string, string | null> {
   if (!sessionId) return new Map();
-  const raw = decodeMetadata(getRuntimeSession(db, sessionId)?.metadata ?? null)[
-    DOORMAN_PERSONAS_METADATA_KEY
-  ];
+  const raw = decodeMetadata(getRuntimeSession(db, sessionId)?.metadata ?? null)[key];
   if (Array.isArray(raw)) {
     return new Map(
       raw.filter((id): id is string => typeof id === "string").map((id) => [id, null]),
@@ -190,6 +200,7 @@ export function forgetDoormanDelivery(
   metadata[DOORMAN_REFRESH_METADATA_KEY] = true;
   metadata[DOORMAN_DELIVERED_METADATA_KEY] = [];
   metadata[DOORMAN_PERSONAS_METADATA_KEY] = {};
+  metadata[DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY] = {};
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
 
@@ -213,7 +224,11 @@ function rememberDelivered(
   sessionId: string | null,
   ids: readonly string[],
   nowIso: string,
-  options: { clearRefresh?: boolean; personas?: ReadonlyMap<string, string | null> } = {},
+  options: {
+    clearRefresh?: boolean;
+    personas?: ReadonlyMap<string, string | null>;
+    briefings?: ReadonlyMap<string, string | null>;
+  } = {},
 ): void {
   if (!sessionId) return;
   const session = getRuntimeSession(db, sessionId);
@@ -221,6 +236,9 @@ function rememberDelivered(
   const metadata = decodeMetadata(session.metadata);
   metadata[DOORMAN_DELIVERED_METADATA_KEY] = [...ids];
   if (options.personas) metadata[DOORMAN_PERSONAS_METADATA_KEY] = personasRecord(options.personas);
+  if (options.briefings) {
+    metadata[DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY] = personasRecord(options.briefings);
+  }
   if (options.clearRefresh) delete metadata[DOORMAN_REFRESH_METADATA_KEY];
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
@@ -230,12 +248,13 @@ function rememberPersonas(
   sessionId: string | null,
   personas: ReadonlyMap<string, string | null>,
   nowIso: string,
+  key: string = DOORMAN_PERSONAS_METADATA_KEY,
 ): void {
   if (!sessionId) return;
   const session = getRuntimeSession(db, sessionId);
   if (!session) return;
   const metadata = decodeMetadata(session.metadata);
-  metadata[DOORMAN_PERSONAS_METADATA_KEY] = personasRecord(personas);
+  metadata[key] = personasRecord(personas);
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
 
@@ -373,9 +392,13 @@ async function runFull(
     // is answered.
     const persona = loaded.resolved.persona;
     const content = persona ? getIdentityContent(db, "persona", persona) : null;
+    // CR238: the held persona's briefing, when the load carried it.
+    const held = input.heldPersona != null && persona === input.heldPersona ? persona : null;
+    const briefing = held ? getIdentityContent(db, PERSONA_BRIEFING_LAYER, held) : null;
     rememberDelivered(db, input.sessionId, [], input.nowIso(), {
       clearRefresh: true,
       personas: new Map(persona && content ? [[persona, promptFingerprint(content)]] : []),
+      briefings: new Map(held && briefing ? [[held, promptFingerprint(briefing)]] : []),
     });
   }
   const line = deliveredLine({
@@ -431,6 +454,35 @@ async function runDelta(
     if (before !== fingerprint) {
       held.set(persona, fingerprint);
       rememberPersonas(db, input.sessionId, held, input.nowIso());
+    }
+  }
+  // CR238: the held persona's briefing follows its section, again only when new
+  // or revised. A routed persona's never: only a held turn names `heldPersona`.
+  const briefing =
+    heldPersona && persona === heldPersona
+      ? getIdentityContent(db, PERSONA_BRIEFING_LAYER, heldPersona)
+      : null;
+  if (heldPersona && briefing) {
+    const held = deliveredPersonas(db, input.sessionId, DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY);
+    const fingerprint = promptFingerprint(briefing);
+    const before = held.get(heldPersona);
+    const label = `${PERSONA_BRIEFING_LAYER}/${heldPersona}`;
+    if (before === undefined) {
+      parts.push(`=== ${label} ===\n${briefing}`);
+    } else if (before !== fingerprint) {
+      parts.push(
+        `=== ${label} (revised: replaces the earlier ${label} in this conversation) ===\n${briefing}`,
+      );
+    }
+    if (before !== fingerprint) {
+      held.set(heldPersona, fingerprint);
+      rememberPersonas(
+        db,
+        input.sessionId,
+        held,
+        input.nowIso(),
+        DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY,
+      );
     }
   }
   // The session records the turn's answer, none included: a session's persona

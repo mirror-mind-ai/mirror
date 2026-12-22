@@ -9,7 +9,8 @@
 //     they record who spoke, not a live link. A host shows a deleted persona's
 //     id with nothing to open.
 //   - Machinery goes. The row, its generated descriptor, its identity
-//     integrations and its extension bindings are deleted, so a persona that
+//     integrations, its extension bindings and its briefing (CR238, the
+//     `persona_briefing` row) are deleted, so a persona that
 //     later takes the same id starts clean (the lesson CR202 found for
 //     Journeys: a binding left behind wakes for the next owner of the id).
 //   - A live choice is cleared. A Journey's `default_persona` naming the persona
@@ -56,7 +57,13 @@ export interface PersonaDeletionPreview {
   /** History that names the persona and stays. */
   kept: { conversations: number; memories: number; runtime_sessions: number };
   /** The persona's machinery, deleted with its row. */
-  deleted: { descriptors: number; identity_integrations: number; extension_bindings: number };
+  deleted: {
+    descriptors: number;
+    identity_integrations: number;
+    extension_bindings: number;
+    /** CR238: the persona's briefing, 0 or 1. */
+    persona_briefings: number;
+  };
   /** Live choices that name it, cleared. */
   cleared: { journey_defaults: string[]; sticky_default: boolean };
   /** SHA-256 over everything above and the persona's row. The deletion refuses any other. */
@@ -91,6 +98,7 @@ export const PERSONA_DELETION_INVENTORY = {
     "identity_descriptors.layer",
     "identity_integrations.layer",
     "_ext_bindings.target_kind",
+    "identity.layer (persona_briefing, the persona's briefing: CR238)",
   ],
   cleared: ["identity.layer (default_persona in a Journey's metadata)"],
   notPersonas: ["memories.layer (ego, self, shadow: a memory's layer, never a persona's id)"],
@@ -154,6 +162,11 @@ function readPreview(db: Database, persona: string): PersonaDeletionPreview {
     extension_bindings: number(
       db,
       "SELECT COUNT(*) AS n FROM _ext_bindings WHERE target_kind = 'persona' AND target_id = ?",
+      p,
+    ),
+    persona_briefings: number(
+      db,
+      "SELECT COUNT(*) AS n FROM identity WHERE layer = 'persona_briefing' AND key = ?",
       p,
     ),
   };
@@ -272,6 +285,7 @@ function deleteRecords(db: WritableDatabase, preview: PersonaDeletionPreview): v
     GLOBAL_STICKY_DEFAULTS_SESSION_ID,
     p,
   );
+  run("DELETE FROM identity WHERE layer = 'persona_briefing' AND key = ?", p);
   run("DELETE FROM identity WHERE layer = 'persona' AND key = ?", p);
 }
 
