@@ -71,7 +71,7 @@ Navigator's close.
   as the request asks only for the home and inside it. And `desk_path` is a machine
   path in identity metadata, like a Journey's `project_path`: the multi-device work
   will have to keep it from travelling.
-- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.22.2:
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node` on the clean `PATH`):
   `npm run typecheck` clean, `npm run lint` one existing warning
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test`
   4,123 tests, 4,119 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,

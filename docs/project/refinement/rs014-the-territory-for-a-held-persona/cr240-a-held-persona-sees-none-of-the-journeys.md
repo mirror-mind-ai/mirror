@@ -78,7 +78,7 @@ Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
   a turn with no subject and a terminal turn. Checked by mutation: leaving out a
   Journey with no Status line, giving the panorama to any persona on a full load or on
   a delta, and delivering it on every delta each fail their tests.
-- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.22.2:
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node` on the clean `PATH`):
   `npm run typecheck` clean, `npm run lint` one existing warning
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,130
   tests, 4,126 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
