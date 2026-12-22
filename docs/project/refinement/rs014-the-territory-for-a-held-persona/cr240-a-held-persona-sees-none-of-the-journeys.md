@@ -51,3 +51,36 @@ appendix words, settled in this CR's review.
 Read on 2026-12-22 against `main` (`9c852ddc`): `mirror/context.ts`,
 `mirror/doorman.ts`, `mirror/orchestration.ts`, `journey/journeyTree.ts`,
 `mirror/reception.ts` (`sliceCodePoints`).
+
+## Outcome
+
+Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
+
+- **The rule.** `journey/journeyPanorama.ts` reads the Journeys with `buildJourneyTree`
+  and keeps those in motion: no Status line, or a Status whose first word is `active`
+  (as `listActiveMirrorJourneys` reads it). A Journey out of motion is skipped and its
+  children in motion are drawn as roots, where it would have been. The Stage is cut at
+  160 code points and the Description at 120, as reception cuts its lines.
+- **The section.** `=== panorama ===`, the app's opening line, a blank line, then one
+  line per Journey, two spaces of indent per depth: `- <name> (`<id>`): <stage>.
+  <description>`, the period added only when the Stage ends no sentence, each part only
+  when present. No Journey in motion: no section.
+- **Where.** `loadMirrorContext` takes `panorama: true` only beside `personaBriefing`, on
+  a held turn while the held persona answers, and places it after the briefing or the
+  persona's section. `runFull` records its fingerprint under the session metadata
+  `doorman_panorama`; `runDelta` delivers it when the session holds none, headed
+  `=== panorama (revised: replaces the earlier panorama in this conversation) ===` when
+  the fingerprint changed, and nothing otherwise. `forgetDoormanDelivery` removes the key.
+- **Tests.** `ts/test/mirror/personaPanorama.test.ts` (7): the tree with an active
+  child, an active child under a paused parent, a completed Journey, one with no Status
+  line, one with neither Stage nor Description and a cut Stage and Description; the
+  delta's rhythm (a change out of motion delivers nothing); compaction; a Journey turn,
+  a turn with no subject and a terminal turn. Checked by mutation: leaving out a
+  Journey with no Status line, giving the panorama to any persona on a full load or on
+  a delta, and delivering it on every delta each fail their tests.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.22.2:
+  `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,130
+  tests, 4,126 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
+  standing failure recorded in CR234, still the only one.
+- Not merged, not pushed, not released.

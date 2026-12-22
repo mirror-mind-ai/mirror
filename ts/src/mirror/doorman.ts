@@ -51,6 +51,7 @@ import { type Database, narrowToTurnWrites, type WritableDatabase } from "#db/da
 import { memoriesById } from "#frontDoor/searchRoute.ts";
 import { PERSONA_BRIEFING_LAYER } from "#identity/identityKey.ts";
 import { getIdentityContent } from "#identity/identityRead.ts";
+import { PANORAMA_LABEL, renderPanorama } from "#journey/journeyPanorama.ts";
 import { getActiveOperatingMode } from "#mode/operatingMode.ts";
 import { embeddingLedgerHook } from "#observability/ledgerHooks.ts";
 import { type EmbeddingProvider, generateEmbeddingSafely } from "#providers/embedding.ts";
@@ -139,6 +140,13 @@ export const DOORMAN_PERSONAS_METADATA_KEY = "doorman_personas";
  */
 export const DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY = "doorman_persona_briefings";
 
+/**
+ * The fingerprint of the panorama the conversation already holds (CR240): a held
+ * turn's delta carries the Journeys in motion again only when they changed. A
+ * full load starts over; absent when the conversation holds none.
+ */
+export const DOORMAN_PANORAMA_METADATA_KEY = "doorman_panorama";
+
 /** A persona prompt's fingerprint: the content, not `updated_at`, so a new name alone is no edit. */
 function promptFingerprint(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex").slice(0, 16);
@@ -201,6 +209,7 @@ export function forgetDoormanDelivery(
   metadata[DOORMAN_DELIVERED_METADATA_KEY] = [];
   metadata[DOORMAN_PERSONAS_METADATA_KEY] = {};
   metadata[DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY] = {};
+  delete metadata[DOORMAN_PANORAMA_METADATA_KEY];
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
 
@@ -228,6 +237,8 @@ function rememberDelivered(
     clearRefresh?: boolean;
     personas?: ReadonlyMap<string, string | null>;
     briefings?: ReadonlyMap<string, string | null>;
+    /** CR240: the panorama's fingerprint; null when the load carried none. */
+    panorama?: string | null;
   } = {},
 ): void {
   if (!sessionId) return;
@@ -239,6 +250,7 @@ function rememberDelivered(
   if (options.briefings) {
     metadata[DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY] = personasRecord(options.briefings);
   }
+  if (options.panorama !== undefined) rememberPanorama(metadata, options.panorama);
   if (options.clearRefresh) delete metadata[DOORMAN_REFRESH_METADATA_KEY];
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
@@ -255,6 +267,33 @@ function rememberPersonas(
   if (!session) return;
   const metadata = decodeMetadata(session.metadata);
   metadata[key] = personasRecord(personas);
+  updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
+}
+
+function rememberPanorama(metadata: Record<string, unknown>, fingerprint: string | null): void {
+  if (fingerprint === null) delete metadata[DOORMAN_PANORAMA_METADATA_KEY];
+  else metadata[DOORMAN_PANORAMA_METADATA_KEY] = fingerprint;
+}
+
+function heldPanorama(db: Database, sessionId: string | null): string | null {
+  if (!sessionId) return null;
+  const raw = decodeMetadata(getRuntimeSession(db, sessionId)?.metadata ?? null)[
+    DOORMAN_PANORAMA_METADATA_KEY
+  ];
+  return typeof raw === "string" ? raw : null;
+}
+
+function rememberSessionPanorama(
+  db: WritableDatabase,
+  sessionId: string | null,
+  fingerprint: string,
+  nowIso: string,
+): void {
+  if (!sessionId) return;
+  const session = getRuntimeSession(db, sessionId);
+  if (!session) return;
+  const metadata = decodeMetadata(session.metadata);
+  rememberPanorama(metadata, fingerprint);
   updateRuntimeSessionColumns(db, sessionId, { metadata: pythonJsonDumps(metadata) }, nowIso);
 }
 
@@ -395,10 +434,13 @@ async function runFull(
     // CR238: the held persona's briefing, when the load carried it.
     const held = input.heldPersona != null && persona === input.heldPersona ? persona : null;
     const briefing = held ? getIdentityContent(db, PERSONA_BRIEFING_LAYER, held) : null;
+    // CR240: the panorama the load carried, read as the load read it.
+    const panorama = held ? renderPanorama(db) : null;
     rememberDelivered(db, input.sessionId, [], input.nowIso(), {
       clearRefresh: true,
       personas: new Map(persona && content ? [[persona, promptFingerprint(content)]] : []),
       briefings: new Map(held && briefing ? [[held, promptFingerprint(briefing)]] : []),
+      panorama: panorama ? promptFingerprint(panorama) : null,
     });
   }
   const line = deliveredLine({
@@ -484,6 +526,21 @@ async function runDelta(
         DOORMAN_PERSONA_BRIEFINGS_METADATA_KEY,
       );
     }
+  }
+  // CR240: the Journeys in motion follow, again only when they changed.
+  const panorama = heldPersona && persona === heldPersona ? renderPanorama(db) : null;
+  if (panorama) {
+    const fingerprint = promptFingerprint(panorama);
+    const before = heldPanorama(db, input.sessionId);
+    if (before === null) {
+      parts.push(`=== ${PANORAMA_LABEL} ===\n${panorama}`);
+    } else if (before !== fingerprint) {
+      parts.push(
+        `=== ${PANORAMA_LABEL} (revised: replaces the earlier ${PANORAMA_LABEL} in this conversation) ===\n${panorama}`,
+      );
+    }
+    if (before !== fingerprint)
+      rememberSessionPanorama(db, input.sessionId, fingerprint, input.nowIso());
   }
   // The session records the turn's answer, none included: a session's persona
   // is the last turn's, not a default the next turn inherits.

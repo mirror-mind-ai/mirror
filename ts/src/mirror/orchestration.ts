@@ -119,13 +119,13 @@ export async function runMirrorLoad(
           ...input.extensionRuntime,
         })
       : { rendered: "", diagnostics: [] };
+  // CR238, CR240: only a held turn, while the held persona answers, carries its
+  // briefing and the panorama.
+  const holding = input.heldPersona != null && resolved.persona === input.heldPersona;
   const context = await loadMirrorContext(db, {
     persona: resolved.persona,
-    // CR238: only the held persona's briefing, and only while it answers.
-    personaBriefing:
-      input.heldPersona != null && resolved.persona === input.heldPersona
-        ? input.heldPersona
-        : null,
+    personaBriefing: holding ? input.heldPersona : null,
+    panorama: holding,
     journey: resolved.journey,
     org: input.org,
     query: input.query,

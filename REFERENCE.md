@@ -142,6 +142,18 @@ to never carry it. `mirror identity set persona_briefing <id>` writes it, and
 refuses an id no persona has; deleting the persona deletes it
 ([CR238](docs/project/refinement/rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md)).
 
+### What a held persona sees of the journeys
+
+The same held turn carries a `panorama` right after the persona's briefing (or
+after its section, when it has none): the journeys in motion drawn as the journey
+tree, each with its name, its id in backticks, its stage (up to 160 characters) and
+its description (up to 120). In motion means a `**Status:**` of `active`, or no
+Status line at all; a journey whose parent is not in motion is drawn as a root. A
+full load always carries it; a delta carries it again, as a revision, only when a
+journey in it changed. A Journey turn, a turn with no subject, a routed persona and
+the terminal never carry it
+([CR240](docs/project/refinement/rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md)).
+
 ### Creating, moving, renaming, and deleting a journey
 
 `mirror journey create`, `move`, `rename`, and `delete` run the calls Mirror Desktop
