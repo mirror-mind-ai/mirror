@@ -37,3 +37,24 @@ CR242 and CR241 read: no Journey and a `held_persona` that names an id.
 
 Read on 2026-12-22 against `main` (`61d44307`): `conversation/hostReads.ts`,
 `conversation/personaSubject.ts`.
+
+## Outcome
+
+Implemented on `rs015-specific-conversations`. Awaiting the Navigator's close.
+
+- **The answer.** `inspectConversation` reads `metadata` beside its columns and answers
+  `personaId`: `heldPersona(metadata)` when the Conversation has no Journey, else `null`.
+  Unreadable metadata, or a `held_persona` that is empty or not a string, is `null`. The
+  request, the refusals and every other field are as before.
+- **Tests.** `ts/test/conversation/personaConversationInspection.test.ts` (2): a held
+  Conversation, a Journey's and an older one with unreadable metadata answer
+  `strategist`, `null` and `null`, every other field compared with the row as the call
+  read it before; a hand-made Journey Conversation whose metadata names a persona answers
+  `null`. The one exact-shape assertion in `hostReads.test.ts` gains `personaId: null`.
+  Checked by mutation: dropping the no-Journey guard fails a test.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node`
+  on the clean `PATH`): `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,143
+  tests, 4,139 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
+  standing failure recorded in CR234, still the only one.
+- Not merged, not pushed, not released.

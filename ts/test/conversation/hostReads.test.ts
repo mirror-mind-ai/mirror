@@ -215,6 +215,7 @@ test("inspectConversation reads one Conversation by exact id", () => {
     startedAt: "2026-10-03T10:00:00Z",
     endedAt: null,
     messageCount: 2,
+    personaId: null,
   });
   assert.equal(
     rejection(() => inspectConversation(dbPath, { conversationId: "conv-new" })),
