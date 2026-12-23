@@ -1097,6 +1097,9 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
     name, so a change of time zone does not move it.
   - A command that only reads makes none. Neither does one that is refused
     before it writes, or a call from Mirror Desktop.
+  - A session's end makes none either, even when one is due. Some runtimes
+    give that moment about a second, and the archive takes longer, so it is
+    left to the next write.
   - An archive that cannot be written never stops the write. It is one
     `archive_failed` line a day in `front-door.log`, logged as information and
     not as an error, and `mirror runtime diagnose` reports `archive_overdue`

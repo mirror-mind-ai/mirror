@@ -301,7 +301,9 @@ detection when the row has none):
 On every runtime the session is marked inactive before any LLM work, so a tail cut
 by the runtime's bound never leaves a session `active = 1` (the state behind
 DS12.TS2 L9). The hook registrations carry no `timeout` for SessionEnd: there is
-nothing left at exit worth holding the user's exit for.
+nothing left at exit worth holding the user's exit for. A session's end also
+never makes the home's dated archive, even when one is due: the archive takes
+longer than Codex's and Grok's bounds, so it is left to the next write (CR233).
 
 **Pi** — does not have transcript access. Defers extraction to the next
 `session-start`.

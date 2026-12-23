@@ -1002,7 +1002,7 @@ aside held both.
 | 5 | `archiveDue` (19 and 21 hours, no archive, an archive dated ahead), `archiveStepCli` (a read, a turn's command, a host's call) |
 | 6 | `archiveStepCli`, two writers at once; `archiveDue`, two archives in one second |
 | 7 | `archiveDue` (a folder that cannot be written, a link whose folder is gone, nothing left behind), `archiveStep` (one line a day, not an error line), `turnWriterCli` (`front_door_errors` does not count it) |
-| 8 | `hooks` (the session-end hook), `mirrorLoggerExtension` (Pi's shutdown) |
+| 8 | `hooks` (the session-end hook), `mirrorLoggerExtension` (Pi's shutdown). These held it only for a home whose archive was not due. Since the debt paid on 2026-12-23: `hooks` and `archiveStepCli`, with an archive due, for the hooks' form and Pi's |
 | 9 | `diagnose`, five tests |
 | 10 | `archiveStep` and `archiveStepCli` |
 | 11 | `conversationWriteHandle`; the host calls' suite, unchanged |
@@ -1191,6 +1191,48 @@ to [CR182](cr182-the-consult-replay-test-writes-a-row-into-the-developer-s-real-
 widened to the log's lines and the archive. Finding 4 is deferred to
 [CR227](cr227-full-copies-of-the-database-land-wherever-backups-leads.md), which records
 it. No action on findings 5, 6, and 7.
+
+### The debt paid, 2026-12-23: a session's end makes no archive when one is due
+
+Finding 1. Built on `main` at `96496287`.
+
+- **The change.** `withoutArchiveStep` in `ts/src/frontDoor/archiveStep.ts`: for as long
+  as its work runs, no live write makes the archive, whoever named the step, and the
+  step is put back after. `runConversationLoggerWrite` in `ts/src/frontDoor/cli.ts` runs
+  a session's end inside it, by subcommand (`isSessionEndCommand`: `session-end` and
+  `session-end-pi`). A session's end still opens behind the pre-write copy. The archive
+  stays due, and the next write makes it.
+- **Tests, written first.**
+  - `ts/test/frontDoor/archiveStepCli.test.ts`, for the hooks' form and for Pi's: a
+    prompt, the archive set 21 hours back, then the session's end. The session is
+    closed, no archive is made, and the next prompt makes it. Against the code as it
+    was, both forms failed: the end had made the archive.
+  - `ts/test/hooks/hooks.test.ts`: the session-end hook's test now runs twice, an hour
+    after the last archive and when one is due. The second failed first, on a second
+    archive in `backups/`.
+  - `ts/test/frontDoor/archiveStep.test.ts`: work set apart inside a command makes no
+    archive, and the command's step is back for its next write, after a throw too.
+- **Measured,** on a scratch home of 121 MB, through `claude:session-end`, with an
+  archive due. Before: the hook took 3.1 s, 2.3 s of it the archive. After, three runs:
+  741, 689, and 668 ms, no archive, the session closed. The next prompt then took 2.6 s
+  and made the archive in 2.2 s. A prompt with nothing due took 0.34 s, and start-up
+  alone 0.33 s.
+- **The route** holds it in step 6: the archives are set 21 hours back, the session-end
+  hook runs, the session is closed, no archive is made, and the next prompt makes it.
+  26 checks, all ok, under bash 3.2. Run on the tree before the change, step 6 says
+  `NOT OK` and the route exits 1.
+- **Docs.** REFERENCE's Data at rest, the decision entry's tenth point, and the
+  runtime-interface spec's account of a session's end say it. The hook's comment and
+  the Pi extension's say it where the close is run.
+
+**Seen while measuring, and not acted on.** A session's end still takes the pre-write
+copy before it closes anything, and that copy has to fit the same bound. On the 121 MB
+scratch home the whole hook took about 0.7 s, inside Codex's 1 s. On the Navigator's
+production home the copy alone measured 0.9 s (the decision that narrowed a host's
+writes records it), which with start-up is past 1 s. Not reproduced there: that home
+is used on Pi, and Pi's bound on a shutdown was not measured. When it is cut, nothing is
+lost: session maintenance closes the conversation as an orphan later. It bears on the
+exclusion that keeps a session's start and end behind the copy.
 
 ### Note to Mirror Desktop's maintainers, drafted 2026-12-21
 

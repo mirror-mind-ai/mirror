@@ -84,7 +84,7 @@ import { computeWeekRange } from "#tasks/weekView.ts";
 import { expandHome } from "#util/paths.ts";
 import { PROGRAM } from "#util/program.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
-import { withArchiveStep } from "./archiveStep.ts";
+import { withArchiveStep, withoutArchiveStep } from "./archiveStep.ts";
 import { hasOption, looksLikeAnOption, optionValue, stripOptionWithValue } from "./args.ts";
 import { canonicalArgv } from "./argvShape.ts";
 import { createBuildLoadRuntime } from "./buildLoadRuntime.ts";
@@ -97,6 +97,7 @@ import {
 } from "./contentTailRoute.ts";
 import {
   isConversationLoggerCommand,
+  isSessionEndCommand,
   isTurnLoggerCommand,
   runConversationLoggerRoute,
 } from "./conversationLoggerRoute.ts";
@@ -1637,11 +1638,14 @@ function runExploreWrite(argv: readonly string[]): Promise<number> {
  *
  * CR233: a prompt and its reply open through the turn writer, with no copy of
  * the database first. A session's start and end, and the logger's other
- * commands, open behind the copy as before.
+ * commands, open behind the copy as before. A session's end makes no archive
+ * either, though one is due: the next write makes it (`withoutArchiveStep`).
  */
 function runConversationLoggerWrite(argv: readonly string[]): Promise<number> {
   const open = isTurnLoggerCommand(argv) ? withTurnWriteDb : withMirrorWriteDb;
-  return open(argv, (db, dbPath) => runConversationLoggerRoute(db, dbPath, argv));
+  const run = (): Promise<number> =>
+    open(argv, (db, dbPath) => runConversationLoggerRoute(db, dbPath, argv));
+  return isSessionEndCommand(argv) ? withoutArchiveStep(run) : run();
 }
 
 /**

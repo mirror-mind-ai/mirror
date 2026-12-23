@@ -19,7 +19,8 @@
 #   4  an archive 21 hours old is followed by another; one 19 hours old is not
 #   5  that archive restores into another home by the troubleshooting guide's
 #      steps, and Mirror reads there what was written before it
-#   6  a session's end makes no archive
+#   6  a session's end closes the session and makes no archive, though one is
+#      due, and the next write makes it
 #   7  with a `backups/` that cannot be written, a prompt is still logged, and
 #      `runtime diagnose` says the archive is overdue
 #   8  no command of this route left a line in a real home's `front-door.log`
@@ -149,10 +150,17 @@ check "and the two turns of step 2" "$(value "$R/memory.db" "SELECT COUNT(*) FRO
 check "and not the prompt that was about to be written" \
   "$(value "$R/memory.db" "SELECT COUNT(*) FROM messages WHERE content LIKE '%second archive%'")" "0"
 
-say "6. the session's end"
+say "6. the session's end, with an archive due"
+# 21 hours: the next write would archive the home. A session's end is the one
+# write a runtime may cut short (Codex 1 s, Grok 1.5 s), so it leaves that to
+# the write after it.
+age_archives 21
 printf '{"session_id":"cr233"}' | hook log-session-end
-check "a session's end makes no archive" "$(archive_count)" "2"
-check "and runs no backup command" "$(cut -f3 "$H/front-door.log" | grep -c '^backup$' || true)" "0"
+check "the session is closed" "$(value "$H/memory.db" "SELECT COUNT(*) FROM conversations WHERE ended_at IS NOT NULL")" "1"
+check "its end made no archive, though one was due" "$(archives_logged)" "2"
+check "and ran no backup command" "$(cut -f3 "$H/front-door.log" | grep -c '^backup$' || true)" "0"
+prompt cr233c "the first prompt of the next session"
+check "the next write made the archive" "$(archives_logged)" "3"
 
 say "7. a backups folder that cannot be written, and an archive three days old"
 age_archives 72

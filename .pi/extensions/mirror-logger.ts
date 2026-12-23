@@ -1020,7 +1020,8 @@ export default function (pi: ExtensionAPI) {
 	//
 	// Until CR233 this also ran `backup --silent`. The front door now archives
 	// the home before a write, once its newest archive is 20 hours old, so a
-	// session that stays open for days is archived too.
+	// session that stays open for days is archived too. The close below makes
+	// none, even when one is due: the next write does.
 
 	pi.on("session_shutdown", once("session_shutdown", async (_event, ctx) => {
 		const sessionId = ctx.sessionManager.getSessionFile() ?? null;

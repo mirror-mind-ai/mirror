@@ -10,7 +10,10 @@
 //     included;
 //   - every write the front door makes runs it, whichever function opens the
 //     database, a journey call's own open among them;
-//   - a host that embeds the core never runs it, because it names nothing.
+//   - a host that embeds the core never runs it, because it names nothing;
+//   - a session's end never runs it (`withoutArchiveStep`). It is the one write
+//     a runtime may cut short, and the archive is longer than the time it is
+//     given, so the archive is left to the next write.
 //
 // The plan first put the step beside the one that readies the database, called
 // by each route. A refused `journey create` then made an archive: the call
@@ -78,6 +81,26 @@ export async function withArchiveStep<T>(
   work: () => Promise<T> | T,
 ): Promise<T> {
   const previous = setBeforeLiveWrite((dbPath) => archiveBeforeWrite(dbPath, command));
+  try {
+    return await work();
+  } finally {
+    setBeforeLiveWrite(previous);
+  }
+}
+
+/**
+ * For as long as `work` runs, no live write it opens makes the archive, whoever
+ * named the step: the front door, or the hook that ran the front door. The step
+ * is put back when `work` settles.
+ *
+ * A session's end runs inside this. Codex runs its session-end hook under 1 s
+ * and Grok under 1.5 s, and an archive took 3 to 4 s on the homes it was
+ * measured on: a session's end that was the first write after the archive fell
+ * due made it, and a hook killed in the middle had closed nothing. The archive
+ * stays due, and the next write makes it.
+ */
+export async function withoutArchiveStep<T>(work: () => Promise<T> | T): Promise<T> {
+  const previous = setBeforeLiveWrite(null);
   try {
     return await work();
   } finally {

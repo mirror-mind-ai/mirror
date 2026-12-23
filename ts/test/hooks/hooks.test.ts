@@ -21,6 +21,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1130,41 +1131,57 @@ describe("the entry point runs", () => {
   // hours old. Until then this hook ran `backup --silent` after the close: an
   // archive for every session that ended, and none where a session end never
   // reaches Mirror.
-  test("the session-end hook closes the session and makes no archive", () => {
-    const home = tmpHome();
-    bootstrapDatabase(join(home, "memory.db")).close();
-    // Archived an hour ago, under that hour's name: a second archive cannot hide behind it.
-    const archived = recentArchive(home, new Date(Date.now() - 60 * 60 * 1000));
+  //
+  // And none when one is due (CR233's debt review). A session's end is a write,
+  // and the first write after an archive falls due makes it: 3 to 4 s on the
+  // homes measured, inside a hook Codex gives 1 s and Grok 1.5 s. So a session's
+  // end leaves the archive to the next write.
+  for (const [hours, when] of [
+    [1, "an hour after the last one"],
+    [21, "when one is due"],
+  ] as const) {
+    test(`the session-end hook closes the session and makes no archive: ${when}`, () => {
+      const home = tmpHome();
+      bootstrapDatabase(join(home, "memory.db")).close();
+      // Archived then, under that hour's name: a second archive cannot hide behind it.
+      const then = new Date(Date.now() - hours * 60 * 60 * 1000);
+      const archived = recentArchive(home, then);
+      utimesSync(join(home, "backups", archived), then, then);
 
-    execFileSync(
-      process.execPath,
-      [join(REPO_ROOT, "ts/src/hooks/main.ts"), "claude:session-end"],
-      {
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          MEMORY_ENV: "production",
-          MIRROR_HOME: home,
-          MIRROR_USER: "",
-          DB_PATH: "",
-          OPENROUTER_API_KEY: "",
-          NODE_OPTIONS: "--no-warnings",
+      execFileSync(
+        process.execPath,
+        [join(REPO_ROOT, "ts/src/hooks/main.ts"), "claude:session-end"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            MEMORY_ENV: "production",
+            MIRROR_HOME: home,
+            MIRROR_USER: "",
+            DB_PATH: "",
+            OPENROUTER_API_KEY: "",
+            NODE_OPTIONS: "--no-warnings",
+          },
+          input: JSON.stringify({ session_id: "cr233-session-end" }),
+          timeout: 30_000,
         },
-        input: JSON.stringify({ session_id: "cr233-session-end" }),
-        timeout: 30_000,
-      },
-    );
+      );
 
-    assert.deepEqual(
-      readdirSync(join(home, "backups")).filter((name) => /^memory_.*\.zip$/.test(name)),
-      [archived],
-    );
-    const commands = readFileSync(join(home, "front-door.log"), "utf8")
-      .split("\n")
-      .filter((line) => line !== "")
-      .map((line) => line.split("\t")[2]);
-    assert.deepEqual(commands, ["conversation-logger"], "the close, and no `backup`");
-  });
+      assert.deepEqual(
+        readdirSync(join(home, "backups")).filter((name) => /^memory_.*\.zip$/.test(name)),
+        [archived],
+      );
+      const logged = readFileSync(join(home, "front-door.log"), "utf8")
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => line.split("\t"));
+      assert.deepEqual(
+        logged.map((fields) => [fields[2], fields[5] ?? ""]),
+        [["conversation-logger", ""]],
+        "the close, and neither a `backup` nor an archive",
+      );
+    });
+  }
 
   test("a hook with no stdin at all does not hang or throw", () => {
     const home = tmpHome();
