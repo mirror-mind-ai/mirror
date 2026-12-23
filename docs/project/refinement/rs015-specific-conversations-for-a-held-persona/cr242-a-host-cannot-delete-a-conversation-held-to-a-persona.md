@@ -47,3 +47,32 @@ Read on 2026-12-22 against `main` (`61d44307`): `conversation/hostCalls.ts`
 (`deleteConversation`, `ensureSubject`, `requirePersona`), `conversation/personaSubject.ts`,
 and the app's `mirror_host_bridge.rs` on its DS-005 branch, which reads
 `conversation_unavailable` as "already gone" and any reason it does not know as a refusal.
+
+## Outcome
+
+Implemented on `rs015-specific-conversations`. Awaiting the Navigator's close.
+
+- **The call.** `deleteConversation(dbPath, { conversationId, journeyId | personaId })`
+  reads its subject with `ensureSubject`, CR236's reader, so both, neither, an empty or a
+  non-string subject is `invalid_request`. With `personaId` it refuses `unknown_persona`
+  for a persona the home does not keep, then `conversation_unavailable` unless the
+  Conversation has no Journey and `heldPersona` of its metadata is that persona. The
+  backup, the one transaction, the closed sessions and the removed backup on failure are
+  CR234's, unchanged.
+- **The receipt.** `{ conversationId, personaId, backup }` for a persona;
+  `{ conversationId, journeyId, backup }` for a Journey, keys in today's order. Its type
+  has both subjects optional, as `EnsureConversationReceipt`.
+- **Tests.** `ts/test/conversation/personaConversationDeletion.test.ts` (5): the held
+  deletion with its verified backup and closed session; another persona and a Journey
+  refused with nothing changed and no backup; a Journey's Conversation refused for a
+  persona and deleted as before; an older Conversation with no subject and a hand-made
+  Journey Conversation whose metadata names a persona refused; the malformed requests and
+  the unknown persona. Checked by mutation: dropping the no-Journey guard, the persona
+  check or the persona's existence, and a receipt naming the wrong key each fail a test.
+  Every CR234 test in `hostCalls.test.ts` passes unchanged.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node`
+  on the clean `PATH`): `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,141
+  tests, 4,137 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
+  standing failure recorded in CR234, still the only one.
+- Not merged, not pushed, not released.

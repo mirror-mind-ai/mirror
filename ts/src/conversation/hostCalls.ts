@@ -147,11 +147,11 @@ function requirePersona(db: Database, personaId: string): void {
 function exactConversation(
   db: Database,
   conversationId: unknown,
-): { id: string; journey: unknown } {
+): { id: string; journey: unknown; metadata: unknown } {
   const id = text(conversationId);
-  const found = db.prepare("SELECT id, journey FROM conversations WHERE id = ?").get(id);
+  const found = db.prepare("SELECT id, journey, metadata FROM conversations WHERE id = ?").get(id);
   if (!found) throw new ConversationCallRejectedError("conversation_unavailable");
-  return { id: String(found.id), journey: found.journey };
+  return { id: String(found.id), journey: found.journey, metadata: found.metadata };
 }
 
 export interface EnsureConversationRequest {
@@ -168,7 +168,11 @@ export type EnsureConversationSubject =
   | { kind: "journey"; journeyId: string }
   | { kind: "persona"; personaId: string };
 
-function ensureSubject(request: EnsureConversationRequest): EnsureConversationSubject {
+/** The one subject a request names (CR236; CR242 for a deletion), else `invalid_request`. */
+function ensureSubject(request: {
+  journeyId?: unknown;
+  personaId?: unknown;
+}): EnsureConversationSubject {
   const journeyId = request?.journeyId;
   const personaId = request?.personaId;
   const hasJourney = typeof journeyId === "string" && journeyId.length > 0;
@@ -423,11 +427,23 @@ export interface ConversationDeletionBackup {
   sizeBytes: number;
 }
 
-/** The Conversation as the deletion found it, and the backup that holds it. */
+/**
+ * The Conversation as the deletion found it, and the backup that holds it. It
+ * names the subject the request named: `journeyId`, or (CR242) `personaId`.
+ */
 export interface ConversationDeletionReceipt {
   conversationId: string;
-  journeyId: string;
+  /** Exactly one of `journeyId` and `personaId`, as `EnsureConversationReceipt`. */
+  journeyId?: string;
+  personaId?: string;
   backup: ConversationDeletionBackup;
+}
+
+export interface DeleteConversationRequest {
+  conversationId: string;
+  /** Exactly one of `journeyId` and `personaId` (CR242). */
+  journeyId?: string | null;
+  personaId?: string | null;
 }
 
 /**
@@ -512,7 +528,10 @@ export function verifiedConversationDeletionBackup(
 }
 
 /**
- * Delete a Conversation of `journeyId`, permanently, behind a named backup.
+ * Delete a Conversation of `journeyId`, or (CR242) one held to `personaId`,
+ * permanently, behind a named backup. Held means what CR236 made it: no Journey,
+ * and the persona in `metadata.held_persona`. A Journey's Conversation, another
+ * persona's, or one with no subject is `conversation_unavailable` for a persona.
  *
  * The deletion is `conversationDeletion.ts`'s, unchanged: its messages and
  * summary embedding go, and its memories, provider calls, session rows and
@@ -524,10 +543,10 @@ export function verifiedConversationDeletionBackup(
  */
 export function deleteConversation(
   dbPath: string,
-  request: { conversationId: string; journeyId: string },
+  request: DeleteConversationRequest,
 ): ConversationDeletionReceipt {
   const conversationId = text(request?.conversationId);
-  const journeyId = text(request?.journeyId);
+  const subject = ensureSubject(request);
   const report = inspectMigrationState(dbPath);
   if (report.state !== "current") throw new DatabaseNotCurrentError(report);
   const db = openLiveWriteDatabase(dbPath);
@@ -535,10 +554,17 @@ export function deleteConversation(
   let committed = false;
   try {
     withTransaction(db, () => {
-      requireJourney(db, journeyId);
+      if (subject.kind === "journey") requireJourney(db, subject.journeyId);
+      else requirePersona(db, subject.personaId);
       const conversation = exactConversation(db, conversationId);
-      if (conversation.journey !== journeyId)
-        throw new ConversationCallRejectedError("conversation_unavailable");
+      const owned =
+        subject.kind === "journey"
+          ? conversation.journey === subject.journeyId
+          : conversation.journey === null &&
+            heldPersona(
+              typeof conversation.metadata === "string" ? conversation.metadata : null,
+            ) === subject.personaId;
+      if (!owned) throw new ConversationCallRejectedError("conversation_unavailable");
       const sessions = db
         .prepare(
           "SELECT session_id FROM runtime_sessions WHERE conversation_id = ? AND session_id NOT IN (?, ?) ORDER BY session_id",
@@ -558,7 +584,9 @@ export function deleteConversation(
     });
     committed = true;
     if (!backup) throw new Error("conversation deletion committed without a backup");
-    return { conversationId, journeyId, backup };
+    return subject.kind === "journey"
+      ? { conversationId, journeyId: subject.journeyId, backup }
+      : { conversationId, personaId: subject.personaId, backup };
   } catch (error) {
     // Nothing was deleted: a backup of an unchanged home is only a large file. Once the
     // deletion has committed, the backup is the only way back, whatever fails after it.
