@@ -12,6 +12,16 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-24 — v0.45.0-next.2: A Persona Beside the Journeys
+
+A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
+and the updater stay on v0.44.2. It carries RS012 to RS016 (CR236 to CR245): a Conversation
+held to a persona, a persona's briefing and desk, the journeys in motion for a held turn and
+its Conversation learned from, a held Conversation deleted and inspected by the host, and a
+persona named for a Journey's turn. Cut from `main` at the Navigator's word, so it also
+carries CR233's last change, which its Navigator has not closed. No schema change, no
+migration; the desktop API version stays 1.
+
 ### 2026-12-09 — v0.45.0-next.1: A Conversation the Host Can Delete
 
 A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
