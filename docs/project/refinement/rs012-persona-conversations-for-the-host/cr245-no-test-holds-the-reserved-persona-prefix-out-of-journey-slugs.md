@@ -1,6 +1,6 @@
 [< RS012](index.md) · [Canonical status](../index.md#change-requests)
 
-# CR235 · No test holds the reserved persona prefix out of every path that creates a Journey
+# CR245 · No test holds the reserved persona prefix out of every path that creates a Journey
 
 ## Problem
 
@@ -56,3 +56,7 @@ with the next release.
   warning, `git diff --check` clean, `npm test` 4,099 tests, 4,095 pass, 3 skipped, 1 fail
   (`ts/test/runtime/diagnose.test.ts:320`, the standing failure on Node 24.6.0 recorded
   in CR234).
+
+## Renumbered
+
+Captured and delivered as CR235. The Core's `origin/main` registered another CR235 (RS010) before this one was published, so on 2026-12-24 this one became CR245, at the Navigator's word. Its code comments and tests say CR245.

@@ -1,4 +1,4 @@
-// CR235: a Journey slug never begins with `persona--`.
+// CR245: a Journey slug never begins with `persona--`.
 //
 // Nautilus for Mirror keys a persona subject as `persona--<id>` in its own files,
 // and relies on the Core never taking that key as a Journey, so a seam that forgets

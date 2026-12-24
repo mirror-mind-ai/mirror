@@ -275,9 +275,9 @@ test("CR104: a skipped entry's hint names mirror and carries its key as one shel
   }
 });
 
-test("CR235: seed refuses a journey file whose key has the reserved persona prefix", () => {
+test("CR245: seed refuses a journey file whose key has the reserved persona prefix", () => {
   const { db, cleanup } = tempDb();
-  const root = mkdtempSync(join(tmpdir(), "mirror-core-seedroot-cr235-prefix-"));
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seedroot-cr245-prefix-"));
   try {
     buildIdentityRoot(root);
     mkdirSync(join(root, "journeys"), { recursive: true });

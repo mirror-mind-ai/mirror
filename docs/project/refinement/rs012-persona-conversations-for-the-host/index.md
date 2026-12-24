@@ -32,6 +32,6 @@ a Journey.
 
 ## Change Requests
 
-- [CR235 · No test holds the reserved persona prefix out of every path that creates a Journey](cr235-no-test-holds-the-reserved-persona-prefix-out-of-journey-slugs.md)
+- [CR245 · No test holds the reserved persona prefix out of every path that creates a Journey](cr245-no-test-holds-the-reserved-persona-prefix-out-of-journey-slugs.md)
 - [CR236 · A host cannot hold a Conversation to a persona](cr236-a-host-cannot-hold-a-conversation-to-a-persona.md)
 - [CR237 · A host's turn cannot keep its persona, and a turn with no Journey still loads one](cr237-a-hosts-turn-cannot-keep-its-persona.md)
