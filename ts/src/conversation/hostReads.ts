@@ -11,7 +11,8 @@
 //     and a host's briefing panel needs every section;
 //   - `listJourneyConversations`: one Journey's Conversations, newest first
 //     (was the catalog script's `catalog`);
-//   - `inspectConversation`: one Conversation by EXACT id (was its `inspect`).
+//   - `inspectConversation`: one Conversation by EXACT id (was its `inspect`),
+//     and since CR243 the persona it is held to (CR236), if any.
 //
 // Like the Conversation calls (`hostCalls.ts`), each asks the migration report
 // first and refuses a database that is not `current`, never migrates, and reads
@@ -19,6 +20,7 @@
 // database the only trace is the `-wal` and `-shm` every reader leaves.
 
 import { listRecentConversationSummaries } from "#conversation/listing.ts";
+import { heldPersona } from "#conversation/personaSubject.ts";
 import { type Database, openDatabaseReadOnly } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { JourneyCallRejectedError } from "#journey/journeyCalls.ts";
@@ -137,6 +139,11 @@ export interface ConversationInspection {
   startedAt: string | null;
   endedAt: string | null;
   messageCount: number;
+  /**
+   * CR243: the persona the Conversation is held to (CR236), or null when it holds
+   * none, a Journey's included: held means no Journey and a `held_persona`.
+   */
+  personaId: string | null;
 }
 
 /** One Conversation by exact id; a prefix is never resolved. */
@@ -148,7 +155,7 @@ export function inspectConversation(
   return withRead(dbPath, (db) => {
     const found = db
       .prepare(
-        "SELECT id, journey, title, started_at, ended_at, " +
+        "SELECT id, journey, title, started_at, ended_at, metadata, " +
           "(SELECT COUNT(*) FROM messages WHERE conversation_id = c.id) AS message_count " +
           "FROM conversations c WHERE id = ?",
       )
@@ -162,6 +169,7 @@ export function inspectConversation(
       startedAt: nullable(found.started_at),
       endedAt: nullable(found.ended_at),
       messageCount: Number(found.message_count),
+      personaId: found.journey === null ? heldPersona(nullable(found.metadata)) : null,
     };
   });
 }
