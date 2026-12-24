@@ -165,6 +165,22 @@ test("parseAppendRequest bounds content by UTF-8 bytes, not characters", () => {
   );
 });
 
+test("only Nautilus assistant replies have a 65,536-byte UTF-8 limit", () => {
+  for (const [sourceInterface, role, limit] of [
+    ["nautilus-harness", "assistant", 65_536],
+    ["nautilus-harness", "user", 51_200],
+    ["external-shell", "assistant", 51_200],
+    ["external-shell", "user", 51_200],
+  ] as const) {
+    const message = { id: "reply", role, createdAt: "2026-09-02T12:00:00Z" };
+    const payload = (content: string) =>
+      validPayload({ sourceInterface, messages: [{ ...message, content }] });
+    const atLimit = "é".repeat(limit / 2);
+    assert.doesNotThrow(() => parseAppendRequest(payload(atLimit)));
+    assert.equal(rejectionReason(payload(`${atLimit}x`)), "limit_exceeded");
+  }
+});
+
 test("parseAppendRequest rejects non-finite numbers in caller metadata", () => {
   const base = validPayload().messages[0] as Record<string, unknown>;
   assert.equal(
@@ -257,6 +273,27 @@ test("appendConversationMessages inserts a batch and reports states", () => {
   assert.equal(row?.conversation_id, "conv-1");
   assert.equal(row?.token_count, null);
   db.close();
+});
+
+test("a long Nautilus reply survives a whole-turn retry intact and exactly once", () => {
+  const db = fixture();
+  try {
+    const content = "é".repeat(28_072);
+    const payload = validPayload({
+      sourceInterface: "nautilus-harness",
+      messages: [
+        ...validPayload().messages,
+        { id: "msg-2", role: "assistant", content, createdAt: "2026-09-02T12:00:01Z" },
+      ],
+    });
+    assert.equal(appendConversationMessages(db, parseAppendRequest(payload)).insertedCount, 2);
+    assert.equal(appendConversationMessages(db, parseAppendRequest(payload)).existingCount, 2);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM messages").get()?.n, 2);
+    const row = db.prepare("SELECT content FROM messages WHERE id = 'msg-2'").get();
+    assert.equal(row?.content, content);
+  } finally {
+    db.close();
+  }
 });
 
 test("appendConversationMessages is idempotent for an identical replay", () => {
