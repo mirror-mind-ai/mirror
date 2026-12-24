@@ -27,8 +27,8 @@ executes work.
 | 7 | [RS010](rs010-cv22-oracle-and-port-hygiene/index.md) | CV22 Oracle And Port Hygiene | proposed |
 | 8 | [RS011](rs011-extension-contract-completeness/index.md) | Extension Contract Completeness | active |
 | 9 | [RS012](rs012-persona-conversations-for-the-host/index.md) | Persona Conversations for the Host | closed |
-| 10 | [RS013](rs013-persona-desks-for-the-host/index.md) | Persona Desks for the Host | active |
-| 11 | [RS014](rs014-the-territory-for-a-held-persona/index.md) | The Territory for a Held Persona | active |
+| 10 | [RS013](rs013-persona-desks-for-the-host/index.md) | Persona Desks for the Host | closed |
+| 11 | [RS014](rs014-the-territory-for-a-held-persona/index.md) | The Territory for a Held Persona | closed |
 | 12 | [RS015](rs015-specific-conversations-for-a-held-persona/index.md) | Specific Conversations for a Held Persona | closed |
 | 13 | [RS016](rs016-a-named-persona-for-a-journeys-turn/index.md) | A Named Persona for a Journey's Turn | closed |
 
@@ -136,10 +136,10 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 106 | [CR231](rs010-cv22-oracle-and-port-hygiene/cr231-runtime-diagnose-says-to-recreate-a-journey-a-rename-now-repairs.md) | RS010 | `runtime diagnose` tells a person to recreate a journey whose key is outside the grammar, which a rename now does without losing a record | captured | — | — |
 | 107 | [CR232](rs010-cv22-oracle-and-port-hygiene/cr232-no-test-holds-the-mm-journey-skills-rules-for-a-rename.md) | RS010 | No test holds the `mm-journey` skill's rules for a rename | captured | — | — |
 | 108 | [CR233](rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md) | RS010 | Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day | validated | @viniciusteles | `main` |
-| 109 | [CR238](rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md) | RS013 | A persona has no briefing of its own | in_progress | @alissonvale | `rs013-persona-desks` |
-| 110 | [CR239](rs013-persona-desks-for-the-host/cr239-a-persona-has-no-desk-the-core-records.md) | RS013 | A persona has no desk the Core records | in_progress | @alissonvale | `rs013-persona-desks` |
-| 111 | [CR240](rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md) | RS014 | A held persona sees none of the Journeys | in_progress | @alissonvale | `rs014-the-territory` |
-| 112 | [CR241](rs014-the-territory-for-a-held-persona/cr241-a-held-personas-conversation-is-never-learned-from.md) | RS014 | A held persona's Conversation is never learned from | in_progress | @alissonvale | `rs014-the-territory` |
+| — | [CR238](rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md) | RS013 | A persona has no briefing of its own | done | @alissonvale | `main` |
+| — | [CR239](rs013-persona-desks-for-the-host/cr239-a-persona-has-no-desk-the-core-records.md) | RS013 | A persona has no desk the Core records | done | @alissonvale | `main` |
+| — | [CR240](rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md) | RS014 | A held persona sees none of the Journeys | done | @alissonvale | `main` |
+| — | [CR241](rs014-the-territory-for-a-held-persona/cr241-a-held-personas-conversation-is-never-learned-from.md) | RS014 | A held persona's Conversation is never learned from | done | @alissonvale | `main` |
 | — | [CR242](rs015-specific-conversations-for-a-held-persona/cr242-a-host-cannot-delete-a-conversation-held-to-a-persona.md) | RS015 | A host cannot delete a Conversation held to a persona | done | @alissonvale | `main` |
 | — | [CR243](rs015-specific-conversations-for-a-held-persona/cr243-a-host-cannot-read-which-persona-holds-a-conversation.md) | RS015 | A host cannot read which persona holds a Conversation | done | @alissonvale | `main` |
 | — | [CR244](rs016-a-named-persona-for-a-journeys-turn/cr244-a-host-cannot-name-the-persona-of-a-journeys-turn.md) | RS016 | A host cannot name the persona of a Journey's turn | done | @alissonvale | `main` |

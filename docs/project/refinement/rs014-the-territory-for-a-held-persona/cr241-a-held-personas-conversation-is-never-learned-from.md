@@ -64,7 +64,7 @@ Read on 2026-12-22 against `main` (`9c852ddc`): `conversation/learnFromConversat
 
 ## Outcome
 
-Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
+Implemented on `rs014-the-territory`. Closed: merged into `main`, not released.
 
 - **The pin first.** Before the extraction was touched, `learnHeldPersona.test.ts` pinned
   the SHA-256 of the extraction and task-extraction prompts the host's pass sends for a
@@ -103,4 +103,4 @@ Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
 - **The notice to the CR233 driver.** Learning already wrote through
   `openLiveWriteDatabase`; this CR adds no write path, only rows. The unsent notice about
   CR236, CR238 and CR239 now names it.
-- Not merged, not pushed, not released.
+- Merged into `main` with `--no-ff` as `61d44307`, on the Navigator's word. Not pushed, not released.

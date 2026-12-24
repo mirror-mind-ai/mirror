@@ -60,7 +60,7 @@ precedent for a layer keyed by its owner's id).
 
 ## Outcome
 
-Implemented on `rs013-persona-desks` (`dbe3501d`). Awaiting the Navigator's close.
+Implemented on `rs013-persona-desks` (`dbe3501d`). Closed: merged into `main`, not released.
 
 - **The calls.** `readPersonaBriefing(dbPath, { persona })` and
   `writePersonaBriefing(dbPath, { persona, content, expectedUpdatedAt })`, both
@@ -94,5 +94,4 @@ Implemented on `rs013-persona-desks` (`dbe3501d`). Awaiting the Navigator's clos
 - **The notice to the CR233 driver.** The write goes through `openLiveWriteDatabase`,
   which CR233 reshaped. The notice about CR236 is still unsent and now covers this CR
   too; it stays with the Navigator.
-- Not merged, not pushed, not released: the branch merges with `--no-ff` when the
-  Navigator closes it, and goes out in the one release after C10.
+- Merged into `main` with `--no-ff` as `9c852ddc`, on the Navigator's word. Not pushed, not released.

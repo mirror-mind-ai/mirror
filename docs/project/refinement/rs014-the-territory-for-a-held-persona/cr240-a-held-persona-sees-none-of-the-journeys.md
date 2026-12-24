@@ -54,7 +54,7 @@ Read on 2026-12-22 against `main` (`9c852ddc`): `mirror/context.ts`,
 
 ## Outcome
 
-Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
+Implemented on `rs014-the-territory`. Closed: merged into `main`, not released.
 
 - **The rule.** `journey/journeyPanorama.ts` reads the Journeys with `buildJourneyTree`
   and keeps those in motion: no Status line, or a Status whose first word is `active`
@@ -83,4 +83,4 @@ Implemented on `rs014-the-territory`. Awaiting the Navigator's close.
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,130
   tests, 4,126 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
   standing failure recorded in CR234, still the only one.
-- Not merged, not pushed, not released.
+- Merged into `main` with `--no-ff` as `61d44307`, on the Navigator's word. Not pushed, not released.

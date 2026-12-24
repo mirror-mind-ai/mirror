@@ -50,8 +50,7 @@ Read on 2026-12-21 against `main` (`074072bb`): `persona/personaCalls.ts`,
 
 ## Outcome
 
-Implemented on `rs013-persona-desks`, in the commit after CR238's. Awaiting the
-Navigator's close.
+Implemented on `rs013-persona-desks`, in the commit after CR238's. Closed: merged into `main`, not released.
 
 - **The call.** `setPersonaDesk(dbPath, { persona, deskPath, expectedUpdatedAt })`
   answers the persona whole, as `readPersona` does. The path is recorded as its real
@@ -79,5 +78,4 @@ Navigator's close.
 - **The notice to the CR233 driver.** The write goes through `openLiveWriteDatabase`,
   which CR233 reshaped. The notice about CR236 is still unsent and now covers this CR
   too; it stays with the Navigator.
-- Not merged, not pushed, not released: the branch merges with `--no-ff` when the
-  Navigator closes it, and goes out in the one release after C10.
+- Merged into `main` with `--no-ff` as `9c852ddc`, on the Navigator's word. Not pushed, not released.
