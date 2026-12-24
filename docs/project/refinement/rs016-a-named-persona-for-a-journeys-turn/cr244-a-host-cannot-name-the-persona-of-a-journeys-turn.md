@@ -62,3 +62,31 @@ Read on 2026-12-23 against `rs015-specific-conversations` (`34716907`):
 `mirror/deliverContext.ts`, `mirror/doorman.ts` (`runFull`, `runDelta`),
 `mirror/personaRouter.ts` (`TurnPersona`, `routeTurnPersona`, `personaRoutingLedger`),
 `mirror/defaultResolution.ts` (`resolveMirrorDefaults`), `mirror/orchestration.ts`.
+
+## Outcome
+
+Implemented on `rs016-named-persona`. Awaiting the Navigator's close, after RS015's.
+
+- **The call.** `deliverMirrorContext` reads `namedPersona`: not a non-empty string, or
+  beside `personaId`, is `invalid_request`; a persona the home does not keep is
+  `unknown_persona`, checked on the read-only handle before the turn's decision, so a
+  command turn that would deliver nothing is refused too and nothing is ever opened for
+  writing. `MirrorContextRejection` gains `unknown_persona`.
+- **The doorman.** `RunDoormanInput.namedPersona`: `runFull` passes it to
+  `runMirrorLoad` as `persona`, which `resolveMirrorDefaults` takes before routing;
+  `runDelta` takes it as the turn's persona with source `named` and calls no router. The
+  section, the session's persona, the sticky defaults and the Journey follow the routed
+  path unchanged; the briefing and the panorama still need `heldPersona`.
+- **The source.** `TurnPersona.source` gains `named`. The Core writes no source to the
+  database, today or now; a named turn's trace is the absent `persona_routing` row.
+- **Tests.** `ts/test/mirror/namedPersonaDeliverContext.test.ts` (7), one per scenario of
+  the request, plus the sticky defaults on the full load and the session's persona on the
+  delta. Checked by mutation: dropping the existence check, accepting `namedPersona` beside
+  `personaId`, not passing it to the doorman, a full load or a delta that ignores it, each
+  fails a test. Every existing doorman and delivery test passes unchanged.
+- **Gates.** In a clean environment (`env -i`, throwaway `HOME`), Node 24.6.0 (the `node`
+  on the clean `PATH`): `npm run typecheck` clean, `npm run lint` one existing warning
+  (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,150
+  tests, 4,146 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
+  standing failure recorded in CR234, still the only one.
+- Not merged, not pushed, not released.
