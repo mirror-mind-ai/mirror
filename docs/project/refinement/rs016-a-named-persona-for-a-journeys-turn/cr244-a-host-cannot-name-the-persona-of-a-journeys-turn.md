@@ -65,7 +65,7 @@ Read on 2026-12-23 against `rs015-specific-conversations` (`34716907`):
 
 ## Outcome
 
-Implemented on `rs016-named-persona`. Awaiting the Navigator's close, after RS015's.
+Implemented on `rs016-named-persona`. Closed: merged into `main`, not released.
 
 - **The call.** `deliverMirrorContext` reads `namedPersona`: not a non-empty string, or
   beside `personaId`, is `invalid_request`; a persona the home does not keep is
@@ -89,4 +89,4 @@ Implemented on `rs016-named-persona`. Awaiting the Navigator's close, after RS01
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,150
   tests, 4,146 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
   standing failure recorded in CR234, still the only one.
-- Not merged, not pushed, not released.
+- Closed on the Navigator's word, 2026-12-24: merged into `main` with `--no-ff` as `2523f71c`; the suites ran on the merged result (4,150 tests, 4,146 pass, 3 skipped, 1 fail: `diagnose.test.ts:320`, the standing failure). Not pushed, not released.

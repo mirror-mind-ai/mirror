@@ -50,7 +50,7 @@ and the app's `mirror_host_bridge.rs` on its DS-005 branch, which reads
 
 ## Outcome
 
-Implemented on `rs015-specific-conversations`. Awaiting the Navigator's close.
+Implemented on `rs015-specific-conversations`. Closed: merged into `main`, not released.
 
 - **The call.** `deleteConversation(dbPath, { conversationId, journeyId | personaId })`
   reads its subject with `ensureSubject`, CR236's reader, so both, neither, an empty or a
@@ -75,4 +75,4 @@ Implemented on `rs015-specific-conversations`. Awaiting the Navigator's close.
   (`ts/test/scripts/testTempHomes.test.ts`), `git diff --check` clean, `npm test` 4,141
   tests, 4,137 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`, the
   standing failure recorded in CR234, still the only one.
-- Not merged, not pushed, not released.
+- Closed on the Navigator's word, 2026-12-24: merged into `main` with `--no-ff` as `5578b332`; the suites ran on the merged result (4,150 tests, 4,146 pass, 3 skipped, 1 fail: `diagnose.test.ts:320`, the standing failure). Not pushed, not released.
