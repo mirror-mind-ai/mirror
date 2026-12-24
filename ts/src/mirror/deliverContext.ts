@@ -59,7 +59,11 @@ import {
 import { LivePersonaRouter, type PersonaRouter } from "./personaRouter.ts";
 import { getRuntimeSession } from "./runtimeSession.ts";
 
-export type MirrorContextRejection = "invalid_request" | "no_key" | "persona_mismatch";
+export type MirrorContextRejection =
+  | "invalid_request"
+  | "no_key"
+  | "persona_mismatch"
+  | "unknown_persona";
 
 /** A call's own refusal; nothing was written. */
 export class MirrorContextRejectedError extends Error {
@@ -80,6 +84,12 @@ export interface DeliverMirrorContextRequest {
   journeyId?: string | null;
   /** CR237: a persona's Conversation, held to this persona; mutually exclusive with `journeyId`. */
   personaId?: string | null;
+  /**
+   * CR244: the persona the person chose to answer this turn of a Journey's
+   * Conversation. It takes the router's place and keeps the Journey; never
+   * beside `personaId`. A persona the home does not keep is `unknown_persona`.
+   */
+  namedPersona?: string | null;
 }
 
 export interface DeliverMirrorContextOptions {
@@ -142,6 +152,14 @@ function assertHeldPersona(db: Database, sessionId: string, personaId: string): 
   if (held !== personaId) throw new MirrorContextRejectedError("persona_mismatch");
 }
 
+/** CR244: a named persona must be one the home keeps; refused before any write. */
+function assertPersonaExists(db: Database, persona: string): void {
+  const found = db
+    .prepare("SELECT 1 AS found FROM identity WHERE layer = 'persona' AND key = ?")
+    .get(persona);
+  if (!found) throw new MirrorContextRejectedError("unknown_persona");
+}
+
 /**
  * The providers' environment for a host call: the key, one attempt per call,
  * and the embedding bounded like reception (10 s). A full turn makes one
@@ -190,6 +208,7 @@ export async function deliverMirrorContext(
   const prompt = requiredText(request?.prompt, MAX_PROMPT_CHARS);
   const journeyId = request?.journeyId ?? null;
   const personaId = request?.personaId ?? null;
+  const namedPersona = request?.namedPersona ?? null;
   if (journeyId !== null && typeof journeyId !== "string") {
     throw new MirrorContextRejectedError("invalid_request");
   }
@@ -199,12 +218,19 @@ export async function deliverMirrorContext(
   if (journeyId !== null && personaId !== null) {
     throw new MirrorContextRejectedError("invalid_request");
   }
+  if (
+    namedPersona !== null &&
+    (typeof namedPersona !== "string" || namedPersona.length === 0 || personaId !== null)
+  ) {
+    throw new MirrorContextRejectedError("invalid_request");
+  }
   assertCurrent(dbPath);
 
   const read = openDatabaseReadOnly(dbPath);
   let decision: DoormanDecision;
   try {
     if (personaId !== null) assertHeldPersona(read, sessionId, personaId);
+    if (namedPersona !== null) assertPersonaExists(read, namedPersona);
     decision = decideHostTurn({
       prompt,
       state: readDoormanSessionState(read, sessionId),
@@ -231,6 +257,7 @@ export async function deliverMirrorContext(
       sessionId,
       journey: decision.kind === "full" && personaId === null ? journeyId : undefined,
       heldPersona: personaId ?? undefined,
+      namedPersona: namedPersona ?? undefined,
       receptionEnabled,
       llmProvider: receptionEnabled ? llm : undefined,
       embeddingProvider: embedding,

@@ -16,8 +16,9 @@
 //   2. Mirror Mode active, an ordinary turn -> the turn's persona is routed
 //      by its subject (CR203, `personaRouter.ts`): the router's answer, else
 //      the Journey's own default, else none -- never the session's by
-//      inheritance; a persona the conversation has not read yet has its
-//      section delivered; the memories and attachments relevant to the prompt
+//      inheritance; a persona a host named for the turn (CR244) is taken as
+//      it is, with no routing call; a persona the conversation has not read
+//      yet has its section delivered; the memories and attachments relevant to the prompt
 //      follow; the identity layers are not repeated -- they already sit in
 //      the transcript;
 //      a skill invocation other than the Mirror form is not a question and
@@ -386,6 +387,12 @@ export interface RunDoormanInput
    * measurement (US5's live walk), not invented. Content-free: numbers only.
    */
   onMemoryScores?: (scores: readonly MemoryScore[]) => void;
+  /**
+   * CR244: the persona the person named for this turn of a Journey's
+   * Conversation. It takes the router's place: a full load passes it as
+   * `persona`, a delta takes it with no routing call. The Journey stays.
+   */
+  namedPersona?: string | null;
 }
 
 export interface RenderedDoorman {
@@ -421,6 +428,7 @@ async function runFull(
 ): Promise<RenderedDoorman> {
   const loaded = await runMirrorLoad(db, {
     ...input,
+    ...(input.namedPersona ? { persona: input.namedPersona } : {}),
     query: query || null,
     contextOnly: true,
     sessionId: input.sessionId,
@@ -461,19 +469,22 @@ async function runDelta(
   const journey = heldPersona ? null : (state?.journey ?? null);
   // The turn's persona and its embedding, side by side: neither waits on the
   // other. One embedding for the turn, in the ledger once; both searches share
-  // it. A persona's turn (CR237) holds its persona and makes no routing call.
+  // it. A persona's turn (CR237) holds its persona and makes no routing call,
+  // and so does a turn whose persona the person named (CR244).
   // Without a provider, or when it fails, the memory search degrades to FTS
   // and the attachments are skipped: the delta still carries the line and the
   // persona.
   const [turn, queryEmbedding] = await Promise.all([
     heldPersona
       ? Promise.resolve({ persona: heldPersona, source: "held" as const })
-      : routeTurnPersona(db, {
-          prompt: decision.query,
-          journey,
-          router: input.personaRouter,
-          onRouting: personaRoutingLedger(db, { sessionId: input.sessionId, now: input.nowIso }),
-        }),
+      : input.namedPersona
+        ? Promise.resolve({ persona: input.namedPersona, source: "named" as const })
+        : routeTurnPersona(db, {
+            prompt: decision.query,
+            journey,
+            router: input.personaRouter,
+            onRouting: personaRoutingLedger(db, { sessionId: input.sessionId, now: input.nowIso }),
+          }),
     embedOnce(db, decision.query, input),
   ]);
   const persona = turn.persona;
