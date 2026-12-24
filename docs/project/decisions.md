@@ -93,6 +93,14 @@ reaches Mirror.
    two writers at the same moment may each make an archive, because a mark
    left by a killed process would stop every archive after it without a sound.
 10. **A session's end makes no archive, and no runtime owes Mirror a backup.**
+    Not when one is due, either. A session's end is the one write a runtime may
+    cut short: Codex runs that hook under 1 s and Grok under 1.5 s, and an
+    archive took 3 to 4 s on the homes measured. As first built, a session's
+    end that was the first write after the archive fell due made it, and on a
+    121 MB scratch home the hook then took 3.1 s; killed at 2.2 s, it had
+    closed nothing. The debt review of 2026-12-21 found it. A session's end
+    now runs with no archive step (`withoutArchiveStep`), and the next write
+    makes the archive.
 
 **What changes for the copy that remains.** A logged prompt no longer replaces
 it, so it holds an older state for longer. Restoring it returns the home to

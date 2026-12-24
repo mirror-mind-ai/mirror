@@ -95,7 +95,9 @@ export async function claudeStop(stdin: string): Promise<number> {
  * Until CR233 this hook also ran `backup --silent`. A home is now archived
  * before a write, once its newest archive is 20 hours old (`archiveStep.ts`),
  * whether or not a session ever ends. An archive took 3 to 4 seconds on the
- * two homes it was measured on, which is longer than those bounds.
+ * two homes it was measured on, which is longer than those bounds. So a
+ * session's end makes none even when one is due: the front door runs it with
+ * no archive step (`withoutArchiveStep`), and the next write makes it.
  */
 export async function claudeSessionEnd(stdin: string): Promise<number> {
   const runtime = detectHookRuntime(parseHookPayload(stdin).raw);

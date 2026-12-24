@@ -79,6 +79,26 @@ the copies that remain. Decision 1 does not depend on CR233, and the Navigator w
 it after CR233 too. The plan is not approved, and both CRs stay `captured`. Current Focus
 moved to CR233 the same day, at the Navigator's direction.
 
+**2026-12-23, from CR233's debt review.** CR233 is validated, so what decision 2 waited
+for is known. Three things it changes for this plan, none of them folded into the plan
+below yet:
+
+- **Fewer copies remain.** A logged prompt, a logged reply, and the doorman's delivery
+  take no copy. What still does: a session's start and end, and every command that can
+  replace or delete. On the Navigator's production home that is about nine copies a day,
+  by estimate, where 182 logger writes, each with its copy, were measured on 2026-12-07.
+  Decision 2's "a whole copy of the database into Dropbox on every routed write" is no
+  longer true in number.
+- **Deferred here, CR233's finding 4: the pre-write copy reaches further back, and
+  nothing restores it.** A prompt no longer replaces it, so restoring it takes back the
+  turns logged since. `restoreFromBackup` in `ts/src/frontDoor/liveBackup.ts` has no
+  caller, and the troubleshooting guide's steps, which now copy the database aside
+  first, are no longer its operator form. This plan decides where that copy goes. It can
+  also decide whether the copy still earns its cost, and what becomes of that function.
+- **One more writer of a named copy.** Since CR234 a host's `deleteConversation` writes
+  `backups/pre-conversation-deletion-<id>-<UTC stamp>-<random>.db`. Decision 2's list of
+  the copies that would move does not have it.
+
 ### Decisions required at approval
 
 The plan is written for the recommended answer to each. Under each, what the alternative

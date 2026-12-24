@@ -158,6 +158,64 @@ test("a turn's command makes the archive too", () => {
   assert.equal(archiveLines(home)[0]?.[0], "conversation-logger");
 });
 
+/** How many conversations the home holds, and how many of them are closed. */
+function conversations(home: string): { all: number; closed: number } {
+  const db = new DatabaseSync(join(home, "memory.db"), { readOnly: true });
+  try {
+    const row = db
+      .prepare("SELECT COUNT(*) AS n, COUNT(ended_at) AS closed FROM conversations")
+      .get();
+    return { all: Number(row?.n), closed: Number(row?.closed) };
+  } finally {
+    db.close();
+  }
+}
+
+// A session's end is the one write a runtime may cut short: Codex runs that
+// hook under 1 s and Grok under 1.5 s, and an archive took 3 to 4 s on the
+// homes it was measured on. Until CR233's debt review a session's end that was
+// the first write after the archive fell due made it, and a hook killed in the
+// middle had closed nothing.
+for (const [form, end] of [
+  [
+    "session-end, as the hooks run it",
+    (id: string) => [
+      "conversation-logger",
+      "session-end",
+      "--payload",
+      JSON.stringify({ session_id: id }),
+    ],
+  ],
+  ["session-end-pi, as Pi runs it", (id: string) => ["conversation-logger", "session-end-pi", id]],
+] as const) {
+  test(`a session's end makes no archive, though one is due, and the next write makes it: ${form}`, () => {
+    const home = scratchHome();
+    const prompt = (text: string): FrontDoorResult =>
+      mirror(home, [
+        "conversation-logger",
+        "user-prompt",
+        "--payload",
+        JSON.stringify({ session_id: "ending", prompt: text }),
+      ]);
+    assert.equal(prompt("the day's first prompt").status, 0);
+    assert.equal(archiveLines(home).length, 1, "the home's first write archived it");
+    assert.deepEqual(conversations(home), { all: 1, closed: 0 });
+    age(home, 21);
+
+    const ended = mirror(home, end("ending"));
+
+    assert.equal(ended.status, 0, ended.stderr);
+    assert.deepEqual(conversations(home), { all: 1, closed: 1 }, "the session is closed");
+    assert.equal(archives(home).length, 1, "and its end made no archive");
+    assert.equal(archiveLines(home).length, 1);
+
+    // Still due: the next write, a new session's first prompt, makes it.
+    assert.equal(prompt("the next day's first prompt").status, 0);
+    assert.equal(archiveLines(home).length, 2);
+    assert.equal(archiveLines(home)[1]?.[0], "conversation-logger");
+  });
+}
+
 test("a journey's preview and dry run make none, and its write makes one", () => {
   const home = scratchHome();
   const created = mirror(home, [

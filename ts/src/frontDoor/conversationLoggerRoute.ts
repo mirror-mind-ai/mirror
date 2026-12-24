@@ -74,6 +74,18 @@ export function isTurnLoggerCommand(argv: readonly string[]): boolean {
   return TURN_SUBCOMMANDS.has(subcommandOf(takePayloadOption(argv.slice(1)).rest));
 }
 
+/** A session's end: by the hooks' payload (`session-end`), or as Pi runs it. */
+const SESSION_END_SUBCOMMANDS: ReadonlySet<string> = new Set(["session-end", "session-end-pi"]);
+
+/**
+ * Is this a session's end (CR233)? The front door runs it with no archive step
+ * (`withoutArchiveStep`): a runtime may give that hook a second, and the archive
+ * takes longer. It still opens behind the pre-write copy.
+ */
+export function isSessionEndCommand(argv: readonly string[]): boolean {
+  return SESSION_END_SUBCOMMANDS.has(subcommandOf(takePayloadOption(argv.slice(1)).rest));
+}
+
 /**
  * Where the route's lines go. The default is the process's own streams; the
  * `session-start --welcome` composite (CV9.E2.S32) captures them instead, so

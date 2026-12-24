@@ -1002,7 +1002,7 @@ aside held both.
 | 5 | `archiveDue` (19 and 21 hours, no archive, an archive dated ahead), `archiveStepCli` (a read, a turn's command, a host's call) |
 | 6 | `archiveStepCli`, two writers at once; `archiveDue`, two archives in one second |
 | 7 | `archiveDue` (a folder that cannot be written, a link whose folder is gone, nothing left behind), `archiveStep` (one line a day, not an error line), `turnWriterCli` (`front_door_errors` does not count it) |
-| 8 | `hooks` (the session-end hook), `mirrorLoggerExtension` (Pi's shutdown) |
+| 8 | `hooks` (the session-end hook), `mirrorLoggerExtension` (Pi's shutdown). These held it only for a home whose archive was not due. Since the debt paid on 2026-12-23: `hooks` and `archiveStepCli`, with an archive due, for the hooks' form and Pi's |
 | 9 | `diagnose`, five tests |
 | 10 | `archiveStep` and `archiveStepCli` |
 | 11 | `conversationWriteHandle`; the host calls' suite, unchanged |
@@ -1092,6 +1092,186 @@ in 1.7 s, before a `mirror` command wrote. Its `front-door.log` held no `refused
 
 **Before `done`:** the soak, at least a day of ordinary use on Pi and on Claude Code with
 no `refused:` line; the debt review; and the note to Mirror Desktop's maintainers.
+
+### The soak, read on 2026-12-21: it has not run yet
+
+The Navigator counted the development home's `refused:` lines on 2026-12-21: none. Read
+with it, by counts and names only:
+
+- **The development home,** which runs this checkout, logged on two days since
+  2026-12-09: 61 lines on the 9th, most of them this CR's own working session, and 4 on
+  the 21st. No conversation was started there after the 9th. Its two archives under the
+  new rule were made on the 9th (1.7 s) and the 21st (1.8 s).
+- **The production home** is where the ordinary use went: 54 conversations on Pi and 1
+  on Claude Code since the 9th, and 1,819 `front-door.log` lines. It runs the global
+  install, 0.44.2, which holds no CR233 code: none of those lines is an archive line,
+  and its 39 archives since the 9th are the old session-end ones.
+
+So "no `refused:` line" is true and shows nothing yet. Acceptance 15's day of ordinary
+use on this code has not happened. v0.45.0-next.1, on npm's `next` since 2026-12-09,
+carries all six of CR233's code commits, and no schema change from 0.44.2.
+
+**Navigator, 2026-12-23: the soak runs on the development home,** as acceptance 15 is
+written. Two ways were offered: the production home on the prerelease for a day or two,
+which the Driver recommended because the ordinary use is there, or a day on the
+development home. Read that day, the development home had made two more archives under
+the rule, on the 21st and the 23rd, 1.8 s each, each before a `mirror` command wrote,
+and still held no `refused:` line and no error line since the 9th.
+
+### Debt review, 2026-12-21
+
+1. **A session's end makes the archive when one is due.** The rule says a session's end
+   makes no archive, and acceptance 8 says so for Pi and the plugin's hook. The tests and
+   the route held it only for a home whose archive was not due. The archive step runs
+   where a live write opens, and a session's end opens one, so when it is the first write
+   after the archive falls due, it makes the archive first. Reproduced on a scratch home
+   of 121 MB through `claude:session-end`, the hook Codex and Grok run: the archive took
+   2.3 s and the hook 3.1 s. Codex runs that hook under 1 s and Grok caps it at 1.5 s.
+   Killed at 2.2 s, the session was not closed, and nothing was left on disk: the
+   snapshot's folder lived from 0.17 to 0.45 s, and the zip is compressed in memory and
+   written at the end. The next write makes the archive, and session maintenance closes
+   a conversation it finds orphaned, so nothing is lost for good; a close arrives late.
+   It happens when a session's end is the first write after the archive falls due: on
+   Codex, a daemon reaping an idle thread thirty minutes after the last prompt.
+   Recommendation: **pay now.** A session's end, `session-end` and `session-end-pi`,
+   opens without the archive step, and the next write makes it. The logger's route
+   already chooses a handle by subcommand. Tests first: with an archive 21 hours old, a
+   session's end through the CLI and through the hook makes none, and the next prompt
+   makes one. About twenty lines.
+2. **A turn whose log fails for any reason but a refusal still leaves no line**
+   (decision 10). A prompt lost to a locked database, for one, is an INFO line with
+   `exit=0`, like a logged one. It is older than this CR and wider than it, and the fix
+   changes what `runtime diagnose` counts for everyone. Recommendation: **capture** as
+   CR235 in RS010. Revisit trigger: a turn missing from `mirror conversations` with no
+   line saying why, or the next pull of RS010.
+3. **The suite writes into the developer's real home, and now archives it.** Each
+   `npm test` run leaves lines in the development home's `front-door.log`, three of them
+   error lines that `runtime diagnose` counts as `front_door_errors`. On 2026-12-09 there
+   were nine. One test identified: `initCli.test.ts` runs `init` with no home (`exit=2`).
+   And since the first commit, a run makes that home's archive when one is due, as
+   `memory_20261208_215543.zip` was. Recommendation: **defer to
+   [CR182](cr182-the-consult-replay-test-writes-a-row-into-the-developer-s-real-home.md),
+   widened** to these lines and the archive. Revisit trigger: CR182's planning.
+4. **The pre-write copy that remains reaches further back, and nothing restores it.**
+   Restoring it now takes back the turns logged since, as the docs say (decision 15).
+   `restoreFromBackup` in `ts/src/frontDoor/liveBackup.ts` has no caller, and the guide's
+   steps, which now copy the database aside first, are no longer its operator form.
+   Recommendation: **defer to
+   [CR227](cr227-full-copies-of-the-database-land-wherever-backups-leads.md),** which
+   decides where Mirror's copies go, and can decide whether this one still earns its
+   cost. Revisit trigger: CR227's planning.
+5. **A command that takes an archive of its own makes two when the home's is due**:
+   `repair-encoding --apply` and `conversation-logger repair-journeys --apply` make the
+   home's, then their own, of the same state. Recommendation: **no action.** The commands
+   are rare, the second archive costs seconds, acceptance 8 kept those archives as they
+   were, and counting one command's archive as the home's would tie two paths together
+   to save one file.
+6. **Three narrowed writers, each keeping its statements as text by hand.**
+   Proportionality: the turn writer is a set of ten statements, a view, and a test that
+   holds each to its source; a turn's statement that changes fails a test either way.
+   SQLite's authorizer would replace all three with rules by table and column.
+   Recommendation: **no action**: the exclusion already holds it, with its trigger, the
+   supported Node reaching 24.10.
+7. **The cut cannot be measured from the log.** The exclusion says to revisit a
+   session's start and end keeping the copy "when the cut is measured", and a
+   `conversation-logger` line carries no subcommand, so a session's start and a prompt
+   read the same. Estimated instead from the production home: two copies a session, a
+   start and an end, at 55 conversations in twelve days, is about nine a day, against
+   the 182 logger writes, each with its copy, measured on 2026-12-07. Recommendation:
+   **no action.** The estimate answers the trigger, and a precise count is not worth a
+   field in every line.
+
+Checked, and nothing found: the two comments left unedited during the third commit
+(`mirrorModeRoute.ts`, the Pi extension) still say what the code does.
+
+**Navigator decision, 2026-12-23:** every recommendation accepted. Finding 1 is paid now.
+Finding 2 is captured as
+[CR235](cr235-a-turn-whose-log-fails-leaves-no-line-saying-so.md). Finding 3 is deferred
+to [CR182](cr182-the-consult-replay-test-writes-a-row-into-the-developer-s-real-home.md),
+widened to the log's lines and the archive. Finding 4 is deferred to
+[CR227](cr227-full-copies-of-the-database-land-wherever-backups-leads.md), which records
+it. No action on findings 5, 6, and 7.
+
+### The debt paid, 2026-12-23: a session's end makes no archive when one is due
+
+Finding 1. Built on `main` at `96496287`.
+
+- **The change.** `withoutArchiveStep` in `ts/src/frontDoor/archiveStep.ts`: for as long
+  as its work runs, no live write makes the archive, whoever named the step, and the
+  step is put back after. `runConversationLoggerWrite` in `ts/src/frontDoor/cli.ts` runs
+  a session's end inside it, by subcommand (`isSessionEndCommand`: `session-end` and
+  `session-end-pi`). A session's end still opens behind the pre-write copy. The archive
+  stays due, and the next write makes it.
+- **Tests, written first.**
+  - `ts/test/frontDoor/archiveStepCli.test.ts`, for the hooks' form and for Pi's: a
+    prompt, the archive set 21 hours back, then the session's end. The session is
+    closed, no archive is made, and the next prompt makes it. Against the code as it
+    was, both forms failed: the end had made the archive.
+  - `ts/test/hooks/hooks.test.ts`: the session-end hook's test now runs twice, an hour
+    after the last archive and when one is due. The second failed first, on a second
+    archive in `backups/`.
+  - `ts/test/frontDoor/archiveStep.test.ts`: work set apart inside a command makes no
+    archive, and the command's step is back for its next write, after a throw too.
+- **Measured,** on a scratch home of 121 MB, through `claude:session-end`, with an
+  archive due. Before: the hook took 3.1 s, 2.3 s of it the archive. After, three runs:
+  741, 689, and 668 ms, no archive, the session closed. The next prompt then took 2.6 s
+  and made the archive in 2.2 s. A prompt with nothing due took 0.34 s, and start-up
+  alone 0.33 s.
+- **The route** holds it in step 6: the archives are set 21 hours back, the session-end
+  hook runs, the session is closed, no archive is made, and the next prompt makes it.
+  26 checks, all ok, under bash 3.2. Run on the tree before the change, step 6 says
+  `NOT OK` and the route exits 1.
+- **Docs.** REFERENCE's Data at rest, the decision entry's tenth point, and the
+  runtime-interface spec's account of a session's end say it. The hook's comment and
+  the Pi extension's say it where the close is run.
+
+**Seen while measuring, and not acted on.** A session's end still takes the pre-write
+copy before it closes anything, and that copy has to fit the same bound. On the 121 MB
+scratch home the whole hook took about 0.7 s, inside Codex's 1 s. On the Navigator's
+production home the copy alone measured 0.9 s (the decision that narrowed a host's
+writes records it), which with start-up is past 1 s. Not reproduced there: that home
+is used on Pi, and Pi's bound on a shutdown was not measured. When it is cut, nothing is
+lost: session maintenance closes the conversation as an orphan later. It bears on the
+exclusion that keeps a session's start and end behind the copy.
+
+### Note to Mirror Desktop's maintainers, drafted 2026-12-21
+
+Not sent. On 2026-12-23 the Navigator left its text and its route open.
+
+The plan's authority boundaries name three facts to tell them. Checked against the
+library, the second is smaller than the plan said: the Conversation writer is internal
+to `conversation/hostCalls.ts`, and `lib/desktop.js` exports no handle, so a host cannot
+form a statement through it.
+
+> **Mirror Core: what CR233 changes for a host.** Shipped in v0.45.0-next.1, the preview
+> cut for CR234.
+>
+> 1. **`deliverMirrorContext` and `forgetMirrorContext` no longer copy the database
+>    before they write.** They write through a connection that can add a turn's rows and
+>    keep a session's row, and cannot delete, or change identity, a memory, a task, an
+>    attachment, or a message's words. Each delivery saves that copy: about 0.9 s on a
+>    108 MB home. CR199, a delivery taking 3 to 7 s, stays open: this removes one of its
+>    costs and measures none of the others.
+> 2. **Calls through `mirror-mind/desktop` make no dated archive.** Mirror's own
+>    processes, the `mirror` CLI and `mirror-hook`, now archive a home before a write once
+>    its newest archive is 20 hours old, and no longer when a session ends. A home written
+>    only through the library is never archived by Mirror, and `mirror runtime diagnose`
+>    reports `archive_overdue` once it has been written after an archive more than two
+>    days old. If Nautilus for Mirror wants an archive of its own, that is yours to raise.
+> 3. **The connection your Conversation calls write through matches each statement
+>    whole.** An INSERT with an upsert or `RETURNING` behind it is now refused. No library
+>    call forms one, and the host calls' suite passed unchanged, so a caller sees no
+>    change.
+> 4. **What to watch for.** None of a turn's statements should ever be refused. If
+>    `deliverMirrorContext` or `forgetMirrorContext` throws an error named
+>    `StatementRefusedError`, that turn's delivery failed, and it is a defect in Mirror.
+>    Its message holds `refused:` and the head of the SQL, never a value from it: please
+>    send it to us. For a person on the CLI, the same signals are a `refused:` line in
+>    `front-door.log` and `archive_overdue` in `mirror runtime diagnose`. The preview's
+>    release note does not name them yet.
+>
+> Unchanged: every other library call that writes behind the front door's copy keeps
+> it, `deleteConversation`'s named backup among them, and `DESKTOP_API_VERSION` stays 1.
 
 ## Outcome
 

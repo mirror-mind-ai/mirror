@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { ARCHIVE_FAILED } from "#backup/archiveDue.ts";
-import { archiveBeforeWrite, withArchiveStep } from "#frontDoor/archiveStep.ts";
+import { archiveBeforeWrite, withArchiveStep, withoutArchiveStep } from "#frontDoor/archiveStep.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 
@@ -171,6 +171,31 @@ test("a command run inside another puts the outer one's step back, and so does o
   utimesSync(join(backups, archive as string), old, old);
   openLiveWriteDatabase(dbPath).close();
   assert.equal(archives(backups).length, 1);
+});
+
+test("work set apart inside a command makes no archive, and the command's step is put back", async () => {
+  // A session's end runs this way (CR233's debt review): the hook that runs it
+  // has named the step, and the front door has named it again.
+  const { dbPath, backups, log } = home();
+
+  await withArchiveStep("hook", async () => {
+    await withoutArchiveStep(() => {
+      openLiveWriteDatabase(dbPath).close();
+    });
+    assert.deepEqual(archives(backups), [], "the write set apart made none");
+    await assert.rejects(
+      withoutArchiveStep(() => {
+        throw new Error("refused");
+      }),
+    );
+    openLiveWriteDatabase(dbPath).close();
+  });
+
+  assert.equal(archives(backups).length, 1, "and the command's next write made it");
+  assert.deepEqual(
+    lines(log).map((fields) => fields[2]),
+    ["hook"],
+  );
 });
 
 test("a home with no database is left alone", () => {
