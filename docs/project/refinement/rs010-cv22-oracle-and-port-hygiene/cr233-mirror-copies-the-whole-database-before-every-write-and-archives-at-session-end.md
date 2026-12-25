@@ -1234,6 +1234,10 @@ is used on Pi, and Pi's bound on a shutdown was not measured. When it is cut, no
 lost: session maintenance closes the conversation as an orphan later. It bears on the
 exclusion that keeps a session's start and end behind the copy.
 
+Captured the same day, at the Navigator's direction, as
+[CR246](cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md),
+which measures it on larger scratch homes and with the hook cut at 1 s.
+
 ### Note to Mirror Desktop's maintainers, drafted 2026-12-21
 
 Not sent. On 2026-12-23 the Navigator left its text and its route open.

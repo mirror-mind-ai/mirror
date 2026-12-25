@@ -169,3 +169,4 @@ evidence stays honest as both cores move.
 - [CR233 · Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day](cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md)
 - [CR234 · Let the host delete a Conversation](cr234-let-the-host-delete-a-conversation.md)
 - [CR235 · A turn whose log fails leaves no line saying so, unless the failure is a refusal](cr235-a-turn-whose-log-fails-leaves-no-line-saying-so.md)
+- [CR246 · A session's end copies the whole database before it closes anything, inside a bound of about a second](cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md)

@@ -1101,7 +1101,8 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   Claude Code's parallel prompt hooks, Pi's session maintenance and its
   opening prompt — never collide, and the fixed file is never half-written.
   A staging file left by a writer that was killed mid-snapshot is removed by
-  the next write, once its process is gone and it is ten minutes old.
+  the next write that takes a snapshot, once its process is gone and it is ten
+  minutes old. A logged turn takes none, so it removes none.
 - **A turn's writes take no copy (CR233):** logging a prompt, logging its
   reply, and delivering Mirror's context open the database through a connection
   that can form a turn's statements and no other. Until CR233 each of them
