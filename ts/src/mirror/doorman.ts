@@ -16,8 +16,9 @@
 //   2. Mirror Mode active, an ordinary turn -> the turn's persona is routed
 //      by its subject (CR203, `personaRouter.ts`): the router's answer, else
 //      the Journey's own default, else none -- never the session's by
-//      inheritance; a persona a host named for the turn (CR244) is taken as
-//      it is, with no routing call; a persona the conversation has not read
+//      inheritance; a persona a host named for the turn (CR244), in a Journey's
+//      Conversation or a persona's own (CR247), is taken as it is, with no
+//      routing call; a persona the conversation has not read
 //      yet has its section delivered; the memories and attachments relevant to the prompt
 //      follow; the identity layers are not repeated -- they already sit in
 //      the transcript;
@@ -470,15 +471,16 @@ async function runDelta(
   // The turn's persona and its embedding, side by side: neither waits on the
   // other. One embedding for the turn, in the ledger once; both searches share
   // it. A persona's turn (CR237) holds its persona and makes no routing call,
-  // and so does a turn whose persona the person named (CR244).
+  // and so does a turn whose persona the person named (CR244); a name beside the
+  // held persona (CR247) answers that one turn and the Conversation stays held.
   // Without a provider, or when it fails, the memory search degrades to FTS
   // and the attachments are skipped: the delta still carries the line and the
   // persona.
   const [turn, queryEmbedding] = await Promise.all([
-    heldPersona
-      ? Promise.resolve({ persona: heldPersona, source: "held" as const })
-      : input.namedPersona
-        ? Promise.resolve({ persona: input.namedPersona, source: "named" as const })
+    input.namedPersona && input.namedPersona !== heldPersona
+      ? Promise.resolve({ persona: input.namedPersona, source: "named" as const })
+      : heldPersona
+        ? Promise.resolve({ persona: heldPersona, source: "held" as const })
         : routeTurnPersona(db, {
             prompt: decision.query,
             journey,

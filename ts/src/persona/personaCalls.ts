@@ -8,6 +8,8 @@
 //   - `updatePersona`: its name, prompt, description and routing keywords;
 //   - `createPersona` (CR207): a new persona with those fields, under an id no
 //     persona holds. Deleting one is `personaDeletion.ts`;
+//   - `personaRename.ts` (CR248): a persona's id changed, and its name with it
+//     when asked, after a preview of what moves;
 //   - `readPersonaBriefing` and `writePersonaBriefing` (CR238): the persona's
 //     briefing, read and written whole. It is the `persona_briefing` identity
 //     row keyed by the persona's id, carried only on a turn held to the persona;
@@ -57,6 +59,9 @@ export type PersonaCallRejection =
   | "persona_exists"
   | "persona_has_heirs"
   | "backup_failed"
+  // CR248.
+  | "persona_id_unchanged"
+  | "persona_id_in_use"
   // CR238.
   | "invalid_briefing"
   // CR239.
@@ -67,7 +72,7 @@ export type PersonaCallRejection =
 /** A call's refusal, naming the field when one was at fault. Nothing was written. */
 export class PersonaCallRejectedError extends Error {
   readonly reason: PersonaCallRejection;
-  /** The personas the refusal is about: the heirs, for `persona_has_heirs`; the desk's holder, for `desk_taken`. */
+  /** The personas the refusal is about: the heirs, for `persona_has_heirs`; the desk's holder, for `desk_taken`; for `persona_id_in_use` (CR248), the places that hold the id. */
   readonly personas: string[];
 
   constructor(reason: PersonaCallRejection, personas: string[] = []) {
@@ -269,7 +274,7 @@ export function readPersona(dbPath: string, request: { persona: string }): Perso
   });
 }
 
-function cleanName(value: unknown): string | null {
+export function cleanName(value: unknown): string | null {
   if (value === null) return null;
   const name = typeof value === "string" ? value.trim() : "";
   if (name.length === 0 || [...name].length > MAX_NAME || hasControl(name)) reject("invalid_name");

@@ -17,6 +17,7 @@ import { EXTRACTION_PROMPT, TASK_EXTRACTION_PROMPT } from "#extraction/prompts.t
 import { tempDir } from "#helpers/tempDir.ts";
 import { createHome } from "#init/createHome.ts";
 import { addJourney } from "#journey/journeyCalls.ts";
+import { deliverMirrorContext } from "#mirror/deliverContext.ts";
 import type { EmbeddingProvider, EmbeddingResult } from "#providers/embedding.ts";
 import type { LlmProvider, LlmRequest, LlmResponse } from "#providers/llm.ts";
 
@@ -309,4 +310,33 @@ test("a held piece's tasks follow the same rule, and a task with no Journey is n
     { title: "Call the printer", journey: "studio" },
     { title: "Think it over", journey: null },
   ]);
+});
+
+test("a turn answered by a named persona is learned under the persona the Conversation is held to (CR247)", async () => {
+  const dbPath = home();
+  const id = held(dbPath);
+  const quiet: LlmProvider = {
+    async complete(): Promise<LlmResponse> {
+      return { content: '{"personas": [], "journey": null}', model: "test/reception" };
+    },
+  };
+  const delivered = await deliverMirrorContext(
+    dbPath,
+    {
+      sessionId: "s-held",
+      prompt: "Strategist, what do you think?",
+      personaId: PERSONA,
+      namedPersona: "strategist",
+    },
+    { providers: { llm: quiet, embedding: new FakeEmbedding() } },
+  );
+  assert.equal(delivered.persona, "strategist", "the named persona answered the turn");
+  messages(dbPath, id, 120, 4, "desk");
+  await learnFromConversations(
+    dbPath,
+    { interface: HOST },
+    providers(new ScriptedLlm([memory("A choice made with the strategist")])),
+  );
+  const filed = rows(dbPath, "SELECT persona FROM memories WHERE conversation_id = ?", id);
+  assert.deepEqual(filed, [{ persona: PERSONA }]);
 });

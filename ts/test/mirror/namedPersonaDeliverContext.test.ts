@@ -201,7 +201,7 @@ test("an unknown persona is refused with unknown_persona, and nothing is written
   assert.equal(used.personaRouter.calls, 1, "only the first turn's");
 });
 
-test("namedPersona with personaId, or not a name, is invalid_request", async () => {
+test("a namedPersona that is not a name is invalid_request (CR247: beside personaId it is a call)", async () => {
   const dbPath = journeyHome();
   const used = providers();
   const before = everything(dbPath);
@@ -209,7 +209,6 @@ test("namedPersona with personaId, or not a name, is invalid_request", async () 
     deliverMirrorContext(dbPath, { sessionId: SESSION, prompt: "x", ...extra } as never, {
       providers: used,
     });
-  assert.equal(await reason(call({ namedPersona: NAMED, personaId: NAMED })), "invalid_request");
   assert.equal(await reason(call({ journeyId: JOURNEY, namedPersona: "" })), "invalid_request");
   assert.equal(await reason(call({ journeyId: JOURNEY, namedPersona: 7 })), "invalid_request");
   assert.equal(everything(dbPath), before);
