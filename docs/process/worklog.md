@@ -12,6 +12,14 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-26 — v0.45.0-next.3: Calling and Renaming Personas
+
+A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
+and the updater stay on v0.44.2. It carries RS017 (CR247, CR248): a persona named for one
+turn of a persona's Conversation, and a persona's id changed in one act behind a verified
+backup. Cut from `main` at the Navigator's word; it still carries CR233's last change, which
+its Navigator has not closed. No schema change, no migration; the desktop API version stays 1.
+
 ### 2026-12-24 — v0.45.0-next.2: A Persona Beside the Journeys
 
 A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
