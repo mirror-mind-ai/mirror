@@ -62,7 +62,7 @@ Read on 2026-12-26 against `main` at `d23919cc`: `mirror/deliverContext.ts`,
 
 ## Outcome
 
-Implemented on `rs017-calling-and-renaming-personas`. Not merged, not released.
+Implemented on `rs017-calling-and-renaming-personas`. Closed: merged into `main`, not released.
 
 - **The call.** `deliverMirrorContext` accepts `namedPersona` beside `personaId`: a
   non-string or empty value is still `invalid_request`; one equal to `personaId` is read
@@ -86,3 +86,4 @@ Implemented on `rs017-calling-and-renaming-personas`. Not merged, not released.
 - **Gates.** Clean environment, Node 24.6.0: typecheck clean, lint one existing warning,
   `npm test` 4,164 tests, 4,160 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,
   the standing failure.
+- Closed on the Navigator's word, 2026-12-26: merged into `main` with `--no-ff` as `26f81314`; the suites ran on the merged result (4,176 tests, 4,172 pass, 3 skipped, 1 fail: `diagnose.test.ts:320`, the standing failure). Not pushed, not released.
