@@ -62,4 +62,27 @@ Read on 2026-12-26 against `main` at `d23919cc`: `mirror/deliverContext.ts`,
 
 ## Outcome
 
-Open.
+Implemented on `rs017-calling-and-renaming-personas`. Not merged, not released.
+
+- **The call.** `deliverMirrorContext` accepts `namedPersona` beside `personaId`: a
+  non-string or empty value is still `invalid_request`; one equal to `personaId` is read
+  as no name, so the turn is an ordinary held turn; `persona_mismatch` and
+  `unknown_persona` are checked on the read-only handle, in that order, before anything is
+  written.
+- **The doorman.** `runDelta` puts a named persona (other than the held one) before the
+  held one, with source `named` and no routing call. Briefing and panorama stay tied to
+  `persona === heldPersona`, so a named turn carries neither; a full load already did the
+  same through `resolveMirrorDefaults`.
+- **Not repeated.** The turn after a named one carries the held persona's section,
+  briefing and panorama only if the Conversation does not hold them or holds older text.
+- **Held.** `conversations.persona`, the held marker and the learning pass are untouched;
+  a test learns a Conversation that had a named turn and files the memory under the held
+  persona.
+- **Tests.** `ts/test/mirror/namedPersonaInHeldConversation.test.ts` (9) and one case in
+  `learnHeldPersona.test.ts`. `namedPersonaDeliverContext.test.ts` no longer expects
+  `invalid_request` for `namedPersona` beside `personaId`: that refusal was CR244's and
+  this CR lifts it on purpose. Checked by mutation: restoring the held-first order in
+  `runDelta` fails a test.
+- **Gates.** Clean environment, Node 24.6.0: typecheck clean, lint one existing warning,
+  `npm test` 4,164 tests, 4,160 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,
+  the standing failure.

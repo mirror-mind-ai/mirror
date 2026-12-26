@@ -86,8 +86,10 @@ export interface DeliverMirrorContextRequest {
   personaId?: string | null;
   /**
    * CR244: the persona the person chose to answer this turn of a Journey's
-   * Conversation. It takes the router's place and keeps the Journey; never
-   * beside `personaId`. A persona the home does not keep is `unknown_persona`.
+   * Conversation. It takes the router's place and keeps the Journey.
+   * CR247: beside `personaId` it is one turn of a persona's Conversation, which
+   * stays held to `personaId`; equal to it, the turn is an ordinary held turn.
+   * A persona the home does not keep is `unknown_persona`.
    */
   namedPersona?: string | null;
 }
@@ -208,7 +210,7 @@ export async function deliverMirrorContext(
   const prompt = requiredText(request?.prompt, MAX_PROMPT_CHARS);
   const journeyId = request?.journeyId ?? null;
   const personaId = request?.personaId ?? null;
-  const namedPersona = request?.namedPersona ?? null;
+  const requestedNamed = request?.namedPersona ?? null;
   if (journeyId !== null && typeof journeyId !== "string") {
     throw new MirrorContextRejectedError("invalid_request");
   }
@@ -219,11 +221,13 @@ export async function deliverMirrorContext(
     throw new MirrorContextRejectedError("invalid_request");
   }
   if (
-    namedPersona !== null &&
-    (typeof namedPersona !== "string" || namedPersona.length === 0 || personaId !== null)
+    requestedNamed !== null &&
+    (typeof requestedNamed !== "string" || requestedNamed.length === 0)
   ) {
     throw new MirrorContextRejectedError("invalid_request");
   }
+  // CR247: the held persona named is the held turn, not a call for another.
+  const namedPersona = requestedNamed === personaId ? null : requestedNamed;
   assertCurrent(dbPath);
 
   const read = openDatabaseReadOnly(dbPath);

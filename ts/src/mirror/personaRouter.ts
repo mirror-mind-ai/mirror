@@ -323,7 +323,8 @@ export interface TurnPersona {
   readonly persona: string | null;
   /**
    * Where the persona came from; `held` is a persona's Conversation (CR237),
-   * `named` the person's choice for a Journey's turn (CR244). Not recorded.
+   * `named` the person's choice for a turn of a Journey's Conversation (CR244) or
+   * of a persona's own (CR247). Not recorded.
    */
   readonly source: "router" | "journey" | "held" | "named" | null;
 }
