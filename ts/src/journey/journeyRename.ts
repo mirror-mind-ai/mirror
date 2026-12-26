@@ -68,7 +68,8 @@ import {
   GLOBAL_STICKY_DEFAULTS_SESSION_ID,
 } from "#mirror/runtimeSession.ts";
 import { OPERATING_MODE_METADATA_KEY } from "#mode/operatingMode.ts";
-import { nowIso, pythonJsonDumps, pythonJsonDumpsEnsureAscii } from "#util/pyGenerators.ts";
+import { encodedLike } from "#util/encodedLike.ts";
+import { nowIso } from "#util/pyGenerators.ts";
 
 /** One place that follows a rename: what it holds, and the statement that moves it. */
 export interface RenameStatement {
@@ -136,23 +137,6 @@ const GLOBAL_MODE_JOURNEY =
 const SESSION_MODE_JOURNEY = `CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.${OPERATING_MODE_METADATA_KEY}.active_journey') END`;
 const STICKY = GLOBAL_STICKY_DEFAULTS_SESSION_ID;
 const MODE = GLOBAL_OPERATING_MODE_SESSION_ID;
-
-/**
- * `value`, encoded as `raw` was: compact, as Mirror Desktop's calls write a
- * Journey's metadata, or with Python's separators, its ASCII escapes or not, as a
- * row written before them was. A rename changes the slug, not the bytes around
- * it. A format none of these reproduces is written compact.
- */
-function encodedLike(raw: unknown, value: Record<string, unknown>): string {
-  if (typeof raw === "string") {
-    const stored = metadataOf(raw);
-    const writer = [JSON.stringify, pythonJsonDumps, pythonJsonDumpsEnsureAscii].find(
-      (encode) => encode(stored) === raw,
-    );
-    if (writer) return writer(value);
-  }
-  return JSON.stringify(value);
-}
 
 /** The pseudo-sessions whose ids carry a Journey's slug. */
 function sessionIdsOf(slug: string): string[] {

@@ -63,4 +63,39 @@ Read on 2026-12-26 against `main` at `d23919cc`: `persona/personaDeletion.ts`,
 
 ## Outcome
 
-Open.
+Implemented on `rs017-calling-and-renaming-personas`. Not merged, not released.
+
+- **The calls.** `previewPersonaRename` and `renamePersona` (`ts/src/persona/personaRename.ts`),
+  exported by `lib/desktop.js`; `DESKTOP_API_VERSION` stays 1. The request is `{ persona,
+  newPersona, name? }` and, for the act, `expectedDigest`; the digest covers the new id and
+  the name, so a preview does not pass for another destination.
+- **The places.** Twelve, each with one count and one statement, held against the inventory
+  and the schema by test: the persona's row (key, `persona_id`, `name` when asked, a fresh
+  `updated_at`) and its briefing, descriptors, integrations, extension bindings, the
+  Conversations' `persona` and held marker, memories, runtime sessions, the global sticky
+  default, Journeys' `default_persona` and heirs' `inherits_from`. Metadata is rewritten in
+  the format it was written in (`ts/src/util/encodedLike.ts`, extracted from the Journey
+  rename, behaviour unchanged).
+- **The refusals.** `invalid_request`, `invalid_persona_id` (the grammar, so the reserved
+  prefix included), `invalid_name`, `unknown_persona`, `persona_id_unchanged`,
+  `persona_exists`, `persona_id_in_use` (history or a reference alone holds the id; it names
+  the places), `persona_changed`, `backup_failed`. Each refuses before any write and before
+  any backup.
+- **The act.** One immediate transaction: re-read, digest check, backup (shared with the
+  deletion through `takeVerifiedPersonaBackup`, `backups/pre-persona-rename-...`), moves,
+  every place counted again (old id nowhere, new id holds what the old held), commit. A
+  failure before the commit rolls back and removes the backup.
+- **Answers to the app's three questions.** The desk is the persona's `desk_path`, which moves
+  with the row unchanged. The doorman's per-session maps are keyed by id and are not
+  rewritten: the first turn under the new id delivers the section and the briefing again
+  under their new headers (tested). No `ext_*` column is searched, as for deletion.
+- **Tests.** `ts/test/persona/personaRename.test.ts` (12): preview writes nothing; the act
+  with backup; words and maps stay; list and read after, desk and briefing with it; the name
+  in the same act; each refusal with its reason, no write and no backup; `persona_changed`;
+  an interruption after the backup (a trigger aborts a memory update) leaves the home as it
+  was and removes the backup; Journeys' own data unchanged but one `default_persona`; a held
+  turn after the rename; a home not `current`; the inventory against the schema. Checked by
+  mutation: dropping the heirs' statement fails two tests.
+- **Gates.** Clean environment, Node 24.6.0: typecheck clean, lint one existing warning,
+  `npm test` 4,176 tests, 4,172 pass, 3 skipped, 1 fail: `ts/test/runtime/diagnose.test.ts:320`,
+  the standing failure.

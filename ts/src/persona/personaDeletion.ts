@@ -18,7 +18,8 @@
 //     a Journey with none; the global sticky default naming it is set to none.
 //   - An heir refuses. A persona whose `inherits_from` names this one is named
 //     in a `persona_has_heirs` refusal; changing an heir's inheritance is not
-//     this call's (CR205 keeps `inherits_from` read-only).
+//     this call's (CR205 keeps `inherits_from` read-only; the rename, CR248, moves
+//     an heir's with the id it follows).
 //
 // `ext_*` tables are not searched: unlike a Journey's (`journeyDeletion.ts`
 // rule 4), no extension column is known to hold a persona's id, and an
@@ -216,22 +217,26 @@ function stamp(date: Date): string {
     .replace(/\.\d{3}Z$/, "Z");
 }
 
-function removeBackup(path: string): void {
+export function removeBackup(path: string): void {
   for (const file of [path, `${path}-wal`, `${path}-shm`]) rmSync(file, { force: true });
 }
 
 /**
- * Take the named backup and verify that it reads as `expected`, as the Journey
- * deletion's does (`verifiedJourneyDeletionBackup`). Exported so the check has a test.
+ * Take a named backup of the home and verify that it reads as the caller says:
+ * `verify` is given the backup, read-only. `label` names the act in the file
+ * (`pre-persona-<label>-<id>-...`); the name is never reused. The deletion's
+ * and the rename's (CR248) share it.
  */
-export function verifiedPersonaDeletionBackup(
+export function takeVerifiedPersonaBackup(
   dbPath: string,
-  expected: PersonaDeletionPreview,
+  label: string,
+  persona: string,
+  verify: (backup: Database) => boolean,
 ): PersonaDeletionBackup {
   const dir = join(dirname(dbPath), "backups");
   const path = join(
     dir,
-    `pre-persona-deletion-${expected.persona}-${stamp(new Date())}-${randomBytes(6).toString("hex")}.db`,
+    `pre-persona-${label}-${persona}-${stamp(new Date())}-${randomBytes(6).toString("hex")}.db`,
   );
   const fail = (): never => {
     removeBackup(path);
@@ -245,23 +250,36 @@ export function verifiedPersonaDeletionBackup(
     return fail();
   }
   if (!prepareArchiveSnapshot(path).ok) return fail();
-  let image: PersonaDeletionPreview | undefined;
+  let same = false;
   const db = openDatabaseReadOnly(path);
   try {
-    image = readPreview(db, expected.persona);
+    same = verify(db);
   } catch {
-    image = undefined;
+    same = false;
   } finally {
     db.close();
   }
   rmSync(`${path}-wal`, { force: true });
   rmSync(`${path}-shm`, { force: true });
-  if (image?.digest !== expected.digest) return fail();
+  if (!same) return fail();
   return {
     path,
     sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
     sizeBytes: statSync(path).size,
   };
+}
+
+/** Delete's backup: it reads as `expected`, as the Journey deletion's does (`verifiedJourneyDeletionBackup`). */
+export function verifiedPersonaDeletionBackup(
+  dbPath: string,
+  expected: PersonaDeletionPreview,
+): PersonaDeletionBackup {
+  return takeVerifiedPersonaBackup(
+    dbPath,
+    "deletion",
+    expected.persona,
+    (backup) => readPreview(backup, expected.persona).digest === expected.digest,
+  );
 }
 
 /** Machinery goes, live choices are cleared, history stays. The caller holds the transaction. */
