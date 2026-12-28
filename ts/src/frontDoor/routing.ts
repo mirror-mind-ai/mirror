@@ -504,9 +504,14 @@ const CONVERSATIONS_OWN_ARGV = new Set(["append", "imported", "skill-turns"]);
  * that line into the model's context instead of Mirror's. `welcome
  * --status-line` and `conversations append` are machine calls too.
  *
- * And the commands that answer help themselves: `ext` hands the rest of its
- * argv to an extension's own CLI, and `conversations imported` and
- * `conversations skill-turns` print their own usage.
+ * The commands that answer help themselves: `ext` hands the rest of its argv to
+ * an extension's own CLI, and `conversations imported` and `conversations
+ * skill-turns` print their own usage.
+ *
+ * And `journey refile` with a help flag only after `--`, where it is a name and
+ * not a flag (CR250). Before this file answered help, `explore` given `--help`
+ * filed an explorer story under it, and that name has to be reachable. No other
+ * command reads `--`, so for no other is a flag after it anything but a flag.
  */
 function keepsItsOwnArgv(argv: readonly string[]): boolean {
   const command = argv[0];
@@ -517,6 +522,10 @@ function keepsItsOwnArgv(argv: readonly string[]): boolean {
   }
   if (command === "welcome") return argv.includes("--status-line");
   if (command === "conversations") return CONVERSATIONS_OWN_ARGV.has(argv[1] ?? "");
+  if (command === "journey" && argv[1] === "refile") {
+    const end = argv.indexOf("--");
+    return end !== -1 && !argv.slice(0, end).some(isHelpFlag);
+  }
   return false;
 }
 
@@ -968,6 +977,10 @@ export function routeByFamily(
     // CV9.DS11.US2, likewise: `journey status rename` still reads a journey called `rename`.
     if (argv[1] === "rename") {
       return { command, engine: "ts", reason: "CV9.DS11.US2 journey rename runs the call" };
+    }
+    // CR250, likewise for a journey called `refile`.
+    if (argv[1] === "refile") {
+      return { command, engine: "ts", reason: "CR250 journey refile runs the call" };
     }
     return { command, engine: "ts", reason: "DS7.US1 journey status read ported to TS" };
   }

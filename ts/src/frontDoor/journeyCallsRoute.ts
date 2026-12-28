@@ -65,7 +65,11 @@ import {
   renderJourneyDeletionPreview,
   renderJourneyDeletionReceipt,
 } from "./render/journeyDeletion.ts";
-import { type JourneyRefusalContext, renderJourneyRefusal } from "./render/journeyRefusal.ts";
+import {
+  type JourneyRefusalContext,
+  nothingWas,
+  renderJourneyRefusal,
+} from "./render/journeyRefusal.ts";
 import {
   type RenameNotes,
   renderJourneyAlreadyNamed,
@@ -84,10 +88,12 @@ export interface JourneyCallsIo {
   resolveDbPath: (args: readonly string[]) => string | null;
   /** Bootstrap a missing database and apply a pending migration, as every CLI write does. */
   ensureReady: (dbPath: string) => void;
+  /** Make the home's dated archive and verify it: its path, or null when there is none to rely on. */
+  archive: (dbPath: string) => string | null;
 }
 
 /** The options that choose the home. A printed command repeats the ones it was given. */
-const HOME_OPTIONS = ["--mirror-home", "--db-path"] as const;
+export const HOME_OPTIONS = ["--mirror-home", "--db-path"] as const;
 
 const CREATE_USAGE =
   "usage: journey create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR] [--mirror-home PATH]";
@@ -95,7 +101,7 @@ const MOVE_USAGE = "usage: journey move <slug> (--parent SLUG | --root) [--mirro
 const DELETE_USAGE = "usage: journey delete <slug> [--confirm DIGEST] [--mirror-home PATH]";
 const RENAME_USAGE = "usage: journey rename <slug> <new-slug> [--dry-run] [--mirror-home PATH]";
 
-function usageError(usage: string, program: string, message: string): JourneyCallsAnswer {
+export function usageError(usage: string, program: string, message: string): JourneyCallsAnswer {
   return { stdout: "", stderr: `${usage}\n${program}: error: ${message}\n`, exitCode: 2 };
 }
 
@@ -130,7 +136,7 @@ function nameFromSlug(slug: string): string {
 }
 
 /** Run a call and answer its refusal as one line on stderr, exit 1. */
-function answering(context: JourneyRefusalContext, call: () => string): JourneyCallsAnswer {
+export function answering(context: JourneyRefusalContext, call: () => string): JourneyCallsAnswer {
   try {
     return { stdout: call(), stderr: "", exitCode: 0 };
   } catch (error) {
@@ -142,7 +148,7 @@ function answering(context: JourneyRefusalContext, call: () => string): JourneyC
         stdout: "",
         stderr:
           `Mirror TS front door: the database is ${error.state}, not current, ` +
-          `so no journey was ${context.verb}. ` +
+          `so ${nothingWas(context.verb)}. ` +
           `\`${PROGRAM} runtime diagnose\` says what it needs.\n`,
         exitCode: 2,
       };
