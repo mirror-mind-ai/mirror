@@ -80,7 +80,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-identity` | `$mm-identity` | `/mm:identity` | Read and update identity directly in the database | `list [--layer L]`, `get <layer> <key>`, `set <layer> <key> [--content TEXT \| --file PATH]`, `edit <layer> <key>` |
 | `/mm-consult` | `$mm-consult` | `/mm:consult` | Asks other LLMs through OpenRouter with Mirror context | `<family> [tier] "prompt"`, `credits` |
 | `/mm-journeys` | `$mm-journeys` | `/mm:journeys` | Lists journeys with status | no arguments |
-| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations; creates, moves, renames, and deletes a journey, stopping at a deletion's preview for your confirmation ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)) | `[journey]`, `update <journey> <content \| - \| --file PATH>`, `create <journey>`, `move <journey>`, `rename <journey> <new-slug>`, `delete <journey>` |
+| `/mm-journey` | `$mm-journey` | `/mm:journey` | Shows detailed journey identity, journey path, memories, and conversations; creates, moves, renames, and deletes a journey, and files the records left under a name no journey has, stopping for your confirmation at the preview of either of the last two ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)) | `[journey]`, `update <journey> <content \| - \| --file PATH>`, `create <journey>`, `move <journey>`, `rename <journey> <new-slug>`, `refile`, `delete <journey>` |
 | `/mm-memories` | `$mm-memories` | `/mm:memories` | Lists or searches memories by type, layer, and journey | `--type T`, `--layer L`, `--journey J`, `--search "Q"`, `--limit N` |
 | `/mm-tasks` | `$mm-tasks` | `/mm:tasks` | Manages tasks by journey | `list`, `add "title"`, `done <id>`, `doing <id>`, `block <id>`, `delete <id>`, `import`, `sync` |
 | `/mm-week` | `$mm-week` | `/mm:week` | Weekly planning | `view`, `plan "text"`, `save` |
@@ -102,7 +102,7 @@ the bare `/mm-<skill>` and qualifies a skill only when two share a name; the
 | `/mm-update` | `$mm-update` | `/mm:update` | Updates the local Mirror runtime through the safe updater | no arguments |
 | `/mm-help` | `$mm-help` | `/mm:help` | Lists available commands | no arguments |
 | `mirror runtime` | — | — | Inspects Mirror runtime status, version, drift, backups, release notes, release promotion readiness, plans updates, and executes safe updates | `status [--mirror-home PATH] [--channel stable|main]`, `version [--start PATH] [--channel stable|main]`, `diagnose [--mirror-home PATH]`, `backup [--mirror-home PATH]`, `backup --verify PATH`, `release-notes [latest|vX.Y.Z]`, `release-notes pending [--from vX.Y.Z] [--ref REF] [--no-fetch]`, `migrate [--mirror-home PATH]`, `update --dry-run [--mirror-home PATH] [--channel stable|main]`, `update --check [--channel stable|main]`, `update [--no-fetch] [--skip-migrations] [--mirror-home PATH] [--channel stable|main]`, `update --repair-updater [--no-fetch] [--mirror-home PATH] [--channel stable|main]`, `channel [stable|main]` |
-| `mirror journey` | — | — | Reads a journey, and creates, moves, renames, re-points, updates, or deletes one ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)) | `[status] [<slug>]`, `create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR]`, `move <slug> (--parent SLUG \| --root)`, `rename <slug> <new-slug> [--dry-run]`, `set-path <slug> <path>`, `update <slug> (<content> \| - \| --file PATH)`, `delete <slug> [--confirm DIGEST]`; each `[--mirror-home PATH]` |
+| `mirror journey` | — | — | Reads a journey, and creates, moves, renames, re-points, updates, or deletes one ([Creating, moving, renaming, and deleting a journey](#creating-moving-renaming-and-deleting-a-journey)); files the records left under a name no journey has ([Records filed under a name no journey has](#records-filed-under-a-name-no-journey-has)) | `[status] [<slug>]`, `create <slug> --description TEXT [--name NAME] [--parent SLUG] [--path DIR]`, `move <slug> (--parent SLUG \| --root)`, `rename <slug> <new-slug> [--dry-run]`, `set-path <slug> <path>`, `update <slug> (<content> \| - \| --file PATH)`, `delete <slug> [--confirm DIGEST]`, `refile [<name>... (--to SLUG \| --to-none) [--apply]]`; each `[--mirror-home PATH]` |
 | `mirror conversation-logger` | — | — | Runtime conversation logging and repair utilities | `discard-current [--interface pi] [--session-id ID]`, `repair-journeys [--limit N] [--apply]`, `session-start --fast --welcome --format json [--session-id ID]` (extension-internal, see below) |
 | `mirror extensions` | — | — | Lists, validates, installs, and removes a home's extensions; `install`, `uninstall`, and `sync` regenerate the home's extensions plugin, `mirror-ext-<user>`, and print the step each runtime on the `PATH` still needs ([each runtime](docs/product/specs/runtime-interface/index.md#how-an-installed-extension-reaches-each-runtime)) | `list`, `validate`, `install <id> [--extensions-root PATH] [--runtime NAME]`, `uninstall <id> [--runtime NAME]`, `sync --runtime NAME --target-root PATH`, `expose-claude --target-root PATH`, `clean-claude --target-root PATH`; each `[--mirror-home PATH]` |
 | `mirror ext` | — | — | Runs an installed extension's subcommands; alone with an id, lists them and the extension's installation settings; binds its Mirror Mode context providers | `list`, `<id> [--help]`, `<id> <subcommand> [args...]`, `<id> bind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> unbind <capability> (--persona <id> \| --journey <id> \| --global)`, `<id> bindings`, `<id> migrate` |
@@ -181,7 +181,11 @@ mirror journey move kia --root
   `--name`, the journey is named from its slug: `kobana-mcp` becomes `Kobana Mcp`.
   `--path` takes `~` and a relative path, and must name an existing directory that
   is not a symbolic link. The command prints the next step: how to give the journey
-  a project folder, or how to load it when it has one.
+  a project folder, or how to load it when it has one. A slug that already carried
+  records gives them to the journey, and the output says so: `It took what was
+  already filed under that name: 2 memories.` Nothing separates them from the
+  journey's own afterwards
+  ([Records filed under a name no journey has](#records-filed-under-a-name-no-journey-has)).
 - **Move.** A journey moves with its child journeys, and every conversation, memory,
   task, and attachment stays filed under the journey it was. A move to where the
   journey already is says so and changes nothing.
@@ -193,7 +197,7 @@ mirror journey move kia --root
   usage error, exit 2.
 
 `mirror journey status <slug>` reads a journey whose slug is `create`, `move`,
-`rename`, or `delete`.
+`rename`, `refile`, or `delete`.
 
 #### Renaming a journey
 
@@ -255,10 +259,11 @@ What a rename does:
   is not there; a new slug outside the [grammar](#journey-slugs-and-persona-ids); a
   new slug that is a journey; and a new slug that anything that would follow already
   holds, a closed session's mode included. A rename never merges two journeys, so
-  the refusal says what holds the slug:
+  the refusal says what holds the slug, and how to clear it when only
+  [old records](#records-filed-under-a-name-no-journey-has) do:
 
   ```text
-  Error: no journey was renamed: 'orphan-slug' is already in use, though no journey has it: held by 1 conversation and 3 tasks. Choose another slug.
+  Error: no journey was renamed: 'billing' is already in use, though no journey has it: held by 3 memories and 1 task. Choose another slug, or file them elsewhere first with `mirror journey refile billing --to <slug>`.
   ```
 
 - **The same slug** says so, exits 0, and changes nothing.
@@ -278,6 +283,89 @@ Mirror Desktop windows that loaded them: each still holds the old slug. Rename, 
 run `mirror runtime diagnose`. The undo is renaming back. It works only while
 nothing has been filed under the old slug, because a record there holds it and the
 rename back is refused.
+
+#### Records filed under a name no journey has
+
+Up to v0.44, a memory or a task was filed under whatever journey the model named,
+and a command filed under whatever slug it was given, whether or not a journey had
+it. A home that is a year old can hold hundreds of such records. No journey shows
+them, though a search with no journey still finds them; a journey created under one
+of the names takes them; and a rename to one is refused. `mirror runtime diagnose`
+says when a home has some.
+
+`mirror journey refile` lists the names, and changes nothing:
+
+```text
+8 records are filed under 4 names no journey has. No journey shows them.
+
+Their memories came from conversations of 'kobana':
+  'billing'     3 memories, 1 task  "Invoice numbers restart each year"
+  'kobana-api'  1 memory  "Webhook retries back off"
+  To file them there:  mirror journey refile billing kobana-api --to kobana
+
+Its memories came from more than one place:
+  'old-site'    2 memories  "The landing page needs one call to action"
+                from conversations of 'kobana' (1) and 'mirror' (1)
+
+Nothing says where this came from:
+  'printer'     1 task  "Buy toner"
+
+To file a name's records elsewhere:  mirror journey refile <name>... --to <slug>
+To file them under no journey:       mirror journey refile <name>... --to-none
+Each shows what it would change, and changes nothing until you add --apply.
+```
+
+Beside each name are its counts and the title of its newest record. The groups say
+which journey's conversations the memories came from. That is where they came from,
+and not always what they are about, so nothing is filed by it: you choose. A task
+does not record its conversation, so a name with only tasks says nothing.
+
+With names and a destination, it shows what would change and prints the command that
+does it, the same with `--apply`:
+
+```bash
+mirror journey refile billing --to kobana-billing
+mirror journey refile billing --to kobana-billing --apply
+```
+
+```text
+Filed under 'kobana-billing': 3 memories and 1 task.
+Nothing is filed under 'billing' any more.
+Archive: /Users/ana/.mirror-minds/ana/backups/memory_20261228_182713.zip (verified)
+3 names no journey has are left. To list them, run: mirror journey refile
+```
+
+- **Together.** Everything under a name goes to one place, in one transaction: its
+  memories, conversations, tasks and sessions, and an extension's rows in a column
+  called `journey_id` or `journey`. What stayed behind would file new records under
+  the name again.
+- **Only where a record is filed changes.** No record is deleted or rewritten, and
+  text that mentions the name keeps it.
+- **`--to-none`** leaves the records under no journey, where a search still finds
+  them. A conversation left under none is not learned from.
+- **The way back is the archive.** It is made and verified before anything changes.
+  Afterwards nothing tells the records apart from the journey's own. Each run that
+  files makes one, so give the names that go to one place in one command.
+- **Refused,** with one `Error:` line, exit 1, nothing changed and no archive made: a
+  name that is a journey, or that nothing is filed under; a destination that is no
+  journey; what only a journey can have, such as an explorer story or an attachment,
+  under `--to-none` or where the journey already has its own; and a name that holds an
+  extension's binding, a routing descriptor, or a child journey, which do not move.
+- **Any name can be given.** Mirror quotes it in the commands it prints. One that
+  begins with a dash goes after `--`:
+  `mirror journey refile --to kobana -- --help`.
+
+When the slug you want for a journey is one of these names, file its records under
+that journey first, and then rename it:
+
+```bash
+mirror journey refile billing --to kobana-billing --apply
+mirror journey rename kobana-billing billing
+```
+
+In an agent session, the `mm-journey` skill shows the list, shows what a choice of
+yours would change, stops, and files only on your confirmation. It does not choose
+for you ([CR250](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md)).
 
 #### Deleting a journey
 
@@ -722,7 +810,7 @@ Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_
 
 It also knows the plugin wiring (CV21.DS4.TS6). Codex copies the plugin into a versioned cache (`$CODEX_HOME/plugins/cache/mirror-mind/mirror-mind/<version>`, default `~/.codex`), so an npm update changes the install but not that copy: when the newest cached version is behind the installed one, diagnose reports `codex_plugin_cache_behind` (severity: warning) naming both versions and the level-up command — `codex plugin add mirror-mind@mirror-mind`, the re-add, because Codex 0.163.0 has no plugin-update verb. Claude Code links the plugin in place (`~/.claude/skills/mirror-mind`); a link whose target no longer reads is `claude_plugin_link_dangling` (severity: warning) with a relink route. Grok Build copies the plugin too, under `$GROK_HOME/installed-plugins/` (default `~/.grok`), keyed by the install path's spelling, and `grok plugin update` leaves a local copy as it is (CV21.DS10.US1, grok 1.0.62): a copy behind the installed version is `grok_plugin_copy_behind` (severity: warning), repaired by `grok plugin uninstall mirror-mind --confirm && grok plugin install "<pkg>/plugins/mirror-mind" --trust` with the install's own path; two copies — a plugin installed again from a differently spelt path — are `grok_plugin_copies_duplicated` (severity: warning), uninstalled until one remains and then reinstalled; the rule link `~/.grok/rules/mirror-mind.md` whose target no longer reads is `grok_rules_link_dangling` (severity: warning), relinked or removed. Antigravity stages a copy as well, under `~/.gemini/config/plugins/mirror-mind/`, and an update leaves it as it was (CV21.DS11.TS4, agy 1.4.7): a copy behind the installed version is `agy_plugin_copy_behind` (severity: warning), repaired by `agy plugin install "<pkg>/plugins/mirror-mind"` with the install's own path, the line `mirror init` prints; installing again replaces the copy. Absence is not drift: a machine with no Codex cache, no Claude link, no agy copy, and no Grok copy or rule reports none of them.
 
-Beside its findings it prints notes: something true of the home and worth knowing that nobody has to repair. A note is not counted, and neither the status nor the exit code turns on it. There is one, `backups_outside_home`: the home's `backups/` leads outside the home, and it names the folder every copy of the database goes to ([Data at rest](#data-at-rest)).
+Beside its findings it prints notes: something true of the home and worth knowing that nobody has to repair. A note is not counted, and neither the status nor the exit code turns on it. There are two. `backups_outside_home`: the home's `backups/` leads outside the home, and it names the folder every copy of the database goes to ([Data at rest](#data-at-rest)). `records_under_unknown_journeys`: how many records are filed under names no journey has, and under how many names, which it never prints ([Records filed under a name no journey has](#records-filed-under-a-name-no-journey-has)).
 
 ### Backup
 
