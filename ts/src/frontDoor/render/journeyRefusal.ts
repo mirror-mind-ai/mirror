@@ -4,10 +4,10 @@
 // Desktop runs (`#journey/journeyCalls.ts`, `#journey/journeyRename.ts`,
 // `#journey/journeyDeletion.ts`), `refile` runs one of the same shape
 // (`#journey/journeyRefile.ts`), and a call refuses with a reason code meant for a
-// host. This is the same refusal for a
-// person, or for an agent deciding its next move: it leads with what did not
-// happen, as every `Error:` line of the front door does, then gives the reason
-// and what to do. Nothing was written, whatever the reason.
+// host. This is the same refusal for a person, or for an agent deciding its next
+// move: it leads with what did not happen, as every `Error:` line of the front door
+// does, then gives the reason and what to do. Nothing was written, whatever the
+// reason.
 //
 // The table is keyed by the reason, so a reason added to the calls does not
 // compile until it has a line here.

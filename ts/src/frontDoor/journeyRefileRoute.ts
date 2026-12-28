@@ -25,7 +25,6 @@ import {
   refileRecords,
 } from "#journey/journeyRefile.ts";
 import { PROGRAM } from "#util/program.ts";
-import { pyHasLineBoundary } from "#util/pythonText.ts";
 import { shellWord } from "#util/shellWord.ts";
 import { parseArgs } from "#util/strictArgs.ts";
 import {
@@ -44,10 +43,16 @@ import {
 const REFILE_USAGE =
   "usage: journey refile [<name>... (--to SLUG | --to-none) [--apply]] [--mirror-home PATH]";
 
+/**
+ * What a terminal obeys instead of showing: a control character, a line or paragraph
+ * break, and the marks that turn text around. Quoting stops a shell, and not these.
+ */
+const OBEYED = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
+
 /** A printed `refile` command. Names that would read as options go after `--`, all of them. */
 function command(names: readonly string[], options: readonly string[]): string {
-  // A name that would break the line cannot be pasted: it is named instead.
-  const words = names.map((name) => (pyHasLineBoundary(name) ? "<name>" : shellWord(name)));
+  // A name with such a character is not printed as it is: the command names it instead.
+  const words = names.map((name) => (OBEYED.test(name) ? "<name>" : shellWord(name)));
   const verb = [PROGRAM, "journey", "refile"];
   return names.some((name) => name.startsWith("-"))
     ? [...verb, ...options, "--", ...words].join(" ")

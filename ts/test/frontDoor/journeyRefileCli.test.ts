@@ -256,16 +256,23 @@ test("a name with a space, a quote, a dash in front, or that is a help flag is f
   assert.deepEqual([...new Set(Object.values(filedUnder(w)))], ["kobana"]);
 });
 
-test("a name that would break the line is printed escaped, and named <name> in a command", () => {
-  const w = world();
-  add(w, "kobana");
-  conversation(w, "c-1", "kobana");
-  memory(w, "m-1", "two\nlines", "x", "c-1");
+test("a name that would break the line, or that a terminal would obey, is printed escaped, and named <name> in a command", () => {
+  for (const [name, escaped] of [
+    ["two\nlines", "'two\\nlines'"],
+    ["red \u001b[31m", "'red \\x1b[31m'"],
+    ["back\u202ewards", "'back\\u202ewards'"],
+  ] as const) {
+    const w = world();
+    add(w, "kobana");
+    conversation(w, "c-1", "kobana");
+    memory(w, "m-1", name, "x", "c-1");
 
-  const listed = w.run("journey", "refile").stdout;
+    const listed = w.run("journey", "refile").stdout;
 
-  assert.match(listed, /^ {2}'two\\nlines' /mu);
-  assert.match(printed(listed)[0] as string, /^mirror journey refile <name> --to kobana /u);
+    assert.ok(listed.includes(`  ${escaped}  1 memory`), listed);
+    assert.ok(!listed.includes(name), "the name reaches the terminal as it is");
+    assert.match(printed(listed)[0] as string, /^mirror journey refile <name> --to kobana /u);
+  }
 });
 
 test("each refusal is one line saying what is in the way, exits 1, writes nothing, and makes no archive", () => {

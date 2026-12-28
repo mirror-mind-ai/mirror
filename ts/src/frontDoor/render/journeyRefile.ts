@@ -146,20 +146,23 @@ function together(names: RefilePreview["names"]): PlacesHeld {
   return Object.fromEntries(Object.entries(sum).filter(([, rows]) => rows > 0));
 }
 
+/** The names, as a sentence says none of them is left; past a handful, how many they were. */
+function anyOf(names: readonly string[]): string {
+  if (names.length > 5) return `those ${names.length} names`;
+  const quoted = names.map((name) => pyRepr(name));
+  if (quoted.length <= 2) return quoted.join(" or ");
+  return `${quoted.slice(0, -1).join(", ")}, or ${quoted.at(-1)}`;
+}
+
 /** What was filed, the archive that undoes it, and what is left to place. */
 export function renderRefileReceipt(
   filed: RefilePreview,
   after: { archive: string; namesLeft: number; list: string },
 ): string {
-  const quoted = filed.names.map(({ name }) => pyRepr(name));
-  const names =
-    quoted.length <= 2
-      ? quoted.join(" or ")
-      : `${quoted.slice(0, -1).join(", ")}, or ${quoted.at(-1)}`;
   const { archive, namesLeft, list } = after;
   return `${[
     `Filed ${destination(filed.journeyId)}: ${joined(recordsInWords(together(filed.names)))}.`,
-    `Nothing is filed under ${names} any more.`,
+    `Nothing is filed under ${anyOf(filed.names.map(({ name }) => name))} any more.`,
     `Archive: ${archive} (verified)`,
     namesLeft === 0
       ? "No name without a journey is left."

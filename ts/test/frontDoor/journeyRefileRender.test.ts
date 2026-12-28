@@ -138,3 +138,20 @@ test("a receipt lists the kinds in the order every journey command does, whateve
     "Filed under no journey: 1 conversation, 1 memory, 2 tasks, and 1 row of extension table 'ext_probe_notes'.",
   );
 });
+
+test("a receipt over many names counts them instead of reciting them", () => {
+  const receipt = (many: number) =>
+    renderRefileReceipt(
+      {
+        journeyId: null,
+        names: Array.from({ length: many }, (_, index) => ({
+          name: `n${index}`,
+          records: 1,
+          places: { tasks: 1 },
+        })),
+      },
+      { archive: "/x.zip", namesLeft: 0, list: "LIST" },
+    ).split("\n")[1];
+  assert.equal(receipt(5), "Nothing is filed under 'n0', 'n1', 'n2', 'n3', or 'n4' any more.");
+  assert.equal(receipt(27), "Nothing is filed under those 27 names any more.");
+});
