@@ -1,8 +1,8 @@
-// Every place a Journey is named, with what a deletion and a rename each do there
-// (CV9.DS11.US1, CV9.DS11.US2).
+// Every place a Journey is named, with what a deletion, a rename and a refile each
+// do there (CV9.DS11.US1, CV9.DS11.US2, CR250).
 //
-// One list, read by both operations, so no place is handled by one and forgotten
-// by the other. `tables` is closed-world: `journeyDeletion.test.ts` fails for a
+// One list, read by the three operations, so no place is handled by one and
+// forgotten by another. `tables` is closed-world: `journeyDeletion.test.ts` fails for a
 // table of the schema that has no entry, whatever its shape, and checks each
 // entry against the columns of a freshly created database. An entry is the list
 // of the table's places, or a sentence saying why the table names no Journey.
@@ -53,6 +53,21 @@ export type JourneyPlaceRename =
   /** The place stays as it was written, the old slug included. */
   | "kept";
 
+/**
+ * What a refile does with what a place holds under a name no Journey has
+ * (CR250). It files the name's records under a Journey the person names, or
+ * under none.
+ */
+export type JourneyPlaceRefile =
+  /** It goes where the records go. */
+  | "moves"
+  /** Only a Journey can have it: refused under none, and where the Journey has its own. */
+  | "journey_only"
+  /** While the name holds something here, the refile refuses. */
+  | "refused"
+  /** The place stays as it was written. */
+  | "kept";
+
 export interface JourneyPlace {
   /** Stable and unique: the place's statement is registered under it. */
   id: string;
@@ -63,22 +78,37 @@ export interface JourneyPlace {
   rows: string;
   deletion: JourneyPlaceDeletion;
   rename: JourneyPlaceRename;
+  refile: JourneyPlaceRefile;
 }
 
-/** Both operations' decisions for a place, given together so that neither is left out. */
+/** The operations' decisions for a place, given together so that none is left out. */
 interface Decisions {
   deletion: JourneyPlaceDeletion;
   rename: JourneyPlaceRename;
+  refile: JourneyPlaceRefile;
 }
 
-/** The Journey's own: deleted with it, and following its rename. */
-const OWN: Decisions = { deletion: "deleted", rename: "follows" };
+/** The Journey's own: deleted with it, and following its rename. A refile moves it. */
+const OWN: Decisions = { deletion: "deleted", rename: "follows", refile: "moves" };
+/** The Journey's own, of a kind that cannot be under none. */
+const ONLY_A_JOURNEYS: Decisions = {
+  deletion: "deleted",
+  rename: "follows",
+  refile: "journey_only",
+};
+/**
+ * What makes the Journey work: its own row, its descriptor, its bindings. A
+ * refile refuses a name that holds one. A name with its own row is a Journey, a
+ * descriptor describes what is gone, and a binding would put an extension's
+ * context, which can be a mailbox, into the Journey the records go to.
+ */
+const MACHINERY: Decisions = { deletion: "deleted", rename: "follows", refile: "refused" };
 /** A live choice: a deletion clears it, and it follows a rename. */
-const LIVE: Decisions = { deletion: "cleared", rename: "follows" };
-/** History, which both operations keep as it was written. */
-const HISTORY: Decisions = { deletion: "kept", rename: "kept" };
+const LIVE: Decisions = { deletion: "cleared", rename: "follows", refile: "moves" };
+/** History, which every operation keeps as it was written. */
+const HISTORY: Decisions = { deletion: "kept", rename: "kept", refile: "kept" };
 /** A child Journey's parent: a deletion refuses while one names it, and it follows a rename. */
-const PARENT: Decisions = { deletion: "refused", rename: "follows" };
+const PARENT: Decisions = { deletion: "refused", rename: "follows", refile: "refused" };
 
 const OWN_ROWS = "every row that names the Journey";
 
@@ -106,18 +136,21 @@ function words(id: string, name: string, rows: string): JourneyPlace {
 }
 
 /**
- * Every place a Journey is named, each with the deletion's decision and the
- * rename's. `satisfies`, not a cast: a place without both decisions, or without
- * an id, does not compile, an inline one beside the helpers' included.
+ * Every place a Journey is named, each with the deletion's decision, the
+ * rename's and the refile's. `satisfies`, not a cast: a place without one of
+ * them, or without an id, does not compile, an inline one beside the helpers'
+ * included.
  */
 export const JOURNEY_INVENTORY = {
   tables: {
-    _ext_bindings: [pair("bindings", "target_kind", "target_id", "target_kind = 'journey'", OWN)],
+    _ext_bindings: [
+      pair("bindings", "target_kind", "target_id", "target_kind = 'journey'", MACHINERY),
+    ],
     _ext_migrations: "an extension's applied migrations",
-    attachments: [column("attachments", "journey_id", OWN)],
-    builder_change_requests: [column("change_requests", "journey", OWN)],
-    builder_refinement_cursors: [column("refinement_cursors", "journey", OWN)],
-    builder_refinement_stories: [column("refinement_stories", "journey", OWN)],
+    attachments: [column("attachments", "journey_id", ONLY_A_JOURNEYS)],
+    builder_change_requests: [column("change_requests", "journey", ONLY_A_JOURNEYS)],
+    builder_refinement_cursors: [column("refinement_cursors", "journey", ONLY_A_JOURNEYS)],
+    builder_refinement_stories: [column("refinement_stories", "journey", ONLY_A_JOURNEYS)],
     consolidations:
       "target_layer and target_key are an identity layer and key, and apply accepts only ego and self",
     conversation_embeddings: "keyed by its conversation",
@@ -128,19 +161,19 @@ export const JOURNEY_INVENTORY = {
       words("conversation_tags", "tags", "a conversation's themes, which a model chose"),
     ],
     exploratory_stories: [
-      column("explorer_stories", "journey", OWN),
+      column("explorer_stories", "journey", ONLY_A_JOURNEYS),
       words("explorer_story_text", "current_story", "an explorer story's own words"),
       words("explorer_story_titles", "title", "an explorer story's title, taken from its words"),
     ],
     identity: [
-      pair("journey", "layer", "key", "layer = 'journey': the Journey's own row", OWN),
-      pair("journey_paths", "layer", "key", "layer = 'journey_path'", OWN),
+      pair("journey", "layer", "key", "layer = 'journey': the Journey's own row", MACHINERY),
+      pair("journey_paths", "layer", "key", "layer = 'journey_path'", ONLY_A_JOURNEYS),
       pair(
         "scene_orientations",
         "layer",
         "key",
         "layer = 'scene_orientation', key = 'journey:<id>'",
-        OWN,
+        ONLY_A_JOURNEYS,
       ),
       json("children", "metadata", "$.parent_journey of a child Journey", PARENT),
       column(
@@ -150,9 +183,9 @@ export const JOURNEY_INVENTORY = {
         "a child Journey: the projection of its metadata's parent_journey",
       ),
     ],
-    identity_descriptors: [pair("descriptors", "layer", "key", "layer = 'journey'", OWN)],
+    identity_descriptors: [pair("descriptors", "layer", "key", "layer = 'journey'", MACHINERY)],
     identity_integrations: [
-      pair("identity_integrations", "layer", "key", "layer = 'journey'", OWN),
+      pair("identity_integrations", "layer", "key", "layer = 'journey'", ONLY_A_JOURNEYS),
     ],
     // The administration's audit of what was done to the tree, a deletion included.
     journey_mutation_receipts: [column("mutation_receipts", "journey_id", HISTORY)],
@@ -181,7 +214,7 @@ export const JOURNEY_INVENTORY = {
         kind: "session_id",
         columns: ["session_id"],
         rows: "__builder_delivery_cursor__:<id>, __builder_method_adoption__:<id> and __explorer_story__:<id>, each with the Journey in its journey column",
-        ...OWN,
+        ...ONLY_A_JOURNEYS,
       },
       column("default_journey", "journey", LIVE, "__global_sticky_defaults__: the default journey"),
       json("operating_mode", "metadata", "$.active_journey of __global_operating_mode__", LIVE),
@@ -198,13 +231,14 @@ export const JOURNEY_INVENTORY = {
         {
           deletion: "kept",
           rename: "follows",
+          refile: "moves",
         },
       ),
       json(
         "plan_preauthorization",
         "metadata",
         "$.plan_preauthorization.journey of the Journey's delivery cursor: a receipt whose fingerprint hashes the slug",
-        { deletion: "deleted", rename: "kept" },
+        { deletion: "deleted", rename: "kept", refile: "kept" },
       ),
       words(
         "explorer_session_text",
@@ -217,9 +251,11 @@ export const JOURNEY_INVENTORY = {
   /**
    * `ext_*` tables are not in the schema: an extension's migrations create them.
    * Their places are the columns named exactly journey_id or journey, which a
-   * deletion deletes and a rename moves. Nothing else in them is searched.
+   * deletion deletes, and a rename and a refile move. Nothing else in them is
+   * searched.
    */
-  extensionTables: "a column named exactly journey_id or journey: deleted, or follows a rename",
+  extensionTables:
+    "a column named exactly journey_id or journey: deleted, or follows a rename or a refile",
   /** Tables whose rows the deletion removes, so references into them need a decision. */
   deletedTables: [
     "conversations",
