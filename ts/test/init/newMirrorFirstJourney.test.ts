@@ -226,7 +226,12 @@ test("the Guide's prompt holds the person's word, the backup, the language, and 
   assert.match(prompt, /\bword\b/i);
   assert.match(prompt, /exact target/i);
   assert.match(prompt, /\blanguage\b/i);
-  assert.match(prompt, /https:\/\/github\.com\/mirror-mind-ai\b/);
+  assert.match(prompt, /github\.com\/mirror-mind-ai\/nautilus-app\/issues/);
+  assert.match(prompt, /github\.com\/mirror-mind-ai\/mirror\/issues/);
+  assert.match(prompt, /Start and set up/);
+  assert.match(prompt, /in the app, Settings/);
+  const keywords = readPersona(created.dbPath, { persona: "mirror-guide" }).routingKeywords;
+  assert.ok(!keywords.includes("briefing") && !keywords.includes("backup"));
   assert.match(prompt, /Prompt Engineer/);
   for (const absent of [/software[- ]engineer/i, /analista[- ]sql/i, /sql analyst/i]) {
     assert.doesNotMatch(prompt, absent);

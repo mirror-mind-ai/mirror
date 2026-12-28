@@ -30,8 +30,10 @@ language, so the first Journey cannot reach the person in theirs.
   - answers in the person's language, confirms it once in its first answer and says, in one
     sentence, where it changes: in the app's settings, or in the Journey's briefing;
   - leaves a persona's text to the Prompt Engineer;
-  - leaves defects and feature requests outside its subject, pointing to the
-    `mirror-mind-ai` organization on GitHub;
+  - after making a Journey, tells the person to open it in the app and use Start and set up;
+  - leaves defects and feature requests outside its subject, pointing to the issues of the
+    app (`mirror-mind-ai/nautilus-app`) and of the Mirror (`mirror-mind-ai/mirror`), since the
+    organization's page lists eleven repositories and leads to neither;
   - names no persona the templates lack.
 - **A Journey template names its default persona.** `default_persona` in a Journey's YAML is
   written to the Journey's metadata, merged into what the metadata already holds (a forced
@@ -85,11 +87,14 @@ Tests first: `ts/test/init/createHome.test.ts`, `ts/test/init/init.test.ts`,
   `personal-growth`.
 - Mutations, each failing the tests: no merge of the metadata (1), no check of the persona (2),
   no locale overlay (2).
+- Reading changes (see Outcome) rerun the init and seed tests: green.
 - Suites in a clean environment: typecheck clean, lint with the standing warning, 4,212 tests,
   4,208 pass, 3 skipped, 1 fail (`diagnose.test.ts:323`, the standing failure). The pack
   contents guard is clean (562 files).
 
 ## Outcome
 
-Built, not merged, not pushed, not released. The Navigator reads the Guide's and My Mirror's
-texts before any preview.
+Built, not merged, not pushed, not released. The Navigator read the Guide's and My Mirror's
+texts and asked four changes, made: Start and set up after a Journey is made, the language
+sentence names the app's Settings and the terminal, no `briefing` or `backup` among the
+routing keywords, and the issues pages named directly. Ready to validate.
