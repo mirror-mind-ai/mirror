@@ -14,7 +14,7 @@
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { userHomePath } from "#frontDoor/mirrorHomes.ts";
 import { runningTreeRoot } from "#runtime/treeRoot.ts";
 
@@ -86,6 +86,16 @@ export interface InitUserHomeOptions {
   templatesIdentityRoot?: string;
   /** Overrides the destination home (tests only; production uses defaultUserHome). */
   userHome?: string;
+  /**
+   * CR252: a language other than English copies `<templates>/locales/<language>/identity`
+   * over the copied tree, so the home holds each file once, in its language.
+   */
+  language?: string;
+}
+
+/** `<templates root>/../locales/<language>/identity`, the files a language replaces. */
+export function templatesLocaleRoot(templatesRoot: string, language: string): string {
+  return join(dirname(templatesRoot), "locales", language, "identity");
 }
 
 /**
@@ -99,6 +109,12 @@ export function initUserHome(user: string, options: InitUserHomeOptions = {}): s
     throw new TemplatesNotFoundError(`Identity templates not found: ${templatesRoot}`);
   }
 
+  const language = options.language ?? "en";
+  const localeRoot = language === "en" ? null : templatesLocaleRoot(templatesRoot, language);
+  if (localeRoot !== null && !existsSync(localeRoot)) {
+    throw new TemplatesNotFoundError(`Identity templates for ${language} not found: ${localeRoot}`);
+  }
+
   const destinationHome = options.userHome ?? defaultUserHome(user);
   const identityRoot = join(destinationHome, "identity");
   if (existsSync(identityRoot) && readdirSync(identityRoot).length > 0) {
@@ -107,6 +123,7 @@ export function initUserHome(user: string, options: InitUserHomeOptions = {}): s
 
   mkdirSync(destinationHome, { recursive: true });
   cpSync(templatesRoot, identityRoot, { recursive: true });
+  if (localeRoot !== null) cpSync(localeRoot, identityRoot, { recursive: true });
   substituteUserName(identityRoot, user);
   return identityRoot;
 }

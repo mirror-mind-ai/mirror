@@ -65,8 +65,19 @@ templates/identity/
     therapist.yaml
     thinker.yaml
     writer.yaml
+    mirror-guide.yaml
   journeys/
-    personal-growth.yaml
+    my-mirror.yaml
+```
+
+A language other than English replaces some of these files when a host creates the
+home in it (`createHome` with `language`):
+
+```text
+templates/locales/
+  pt-BR/identity/
+    journeys/
+      my-mirror.yaml
 ```
 
 ## Required vs optional identity
@@ -78,8 +89,8 @@ Required core identity for seeding:
 
 Optional:
 - `organization/`
-- `personas/` — 12 starter lenses covering the most common domains
-- `journeys/` — starter long-running arc for personal growth
+- `personas/` — 13 starter lenses: 12 common domains and the Mirror Guide
+- `journeys/` — the starter journey My Mirror
 
 ## Starter defaults
 
@@ -90,7 +101,7 @@ no manual editing required.
 The `{{user_name}}` token in `self/soul.yaml` and `user/identity.yaml` is
 replaced automatically with the user's name during `memory init`.
 
-### Personas (12)
+### Personas (13)
 
 | File | Domain |
 |------|--------|
@@ -106,11 +117,20 @@ replaced automatically with the user's name during `memory init`.
 | `financial.yaml` | Money, budgeting, investment, financial decisions |
 | `designer.yaml` | Product design, UX, visual design, creative direction |
 | `prompt-engineer.yaml` | Prompt design, AI system architecture, Mirror self-improvement |
+| `mirror-guide.yaml` | The person's own Mirror: journeys, personas, how to start and set it up |
 
 ### Journey
 
-- `journeys/personal-growth.yaml` — a broadly useful journey for reflection,
-  self-knowledge, and intentional change
+- `journeys/my-mirror.yaml` — My Mirror, the place to ask the Mirror about the
+  Mirror. Its `default_persona: mirror-guide` is written to the journey's metadata,
+  and seeding fails if the home holds no such persona.
+
+### Languages
+
+The templates are English. A home created in Brazilian Portuguese gets
+`locales/pt-BR/identity/` copied over the English tree, so it holds My Mirror once,
+named Meu Mirror, and a later `mirror seed` reads the same text. Every other file,
+the Mirror Guide's text included, stays in English.
 
 ## Notes
 

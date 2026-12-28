@@ -17,7 +17,7 @@ import { tempDir } from "#helpers/tempDir.ts";
 import { createHome } from "#init/createHome.ts";
 
 const HOST = "mirror-desktop-ts";
-const JOURNEY = "personal-growth";
+const JOURNEY = "my-mirror";
 
 function home(): string {
   const homePath = join(tempDir("mirror-persona-conversation-deletion-"), "ana-souza");

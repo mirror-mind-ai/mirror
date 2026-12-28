@@ -162,7 +162,7 @@ your identity home contains real, usable content.
 - `ego/behavior.yaml` — tone, intellectual method, universal constraints
 - `user/identity.yaml` — your name, with room to deepen over time
 
-**12 starter personas** — specialized lenses the mirror activates by context:
+**13 starter personas** — specialized lenses the mirror activates by context:
 
 | Persona | Domain |
 |---------|--------|
@@ -178,9 +178,11 @@ your identity home contains real, usable content.
 | `financial` | Money, budgeting, investment, financial decisions |
 | `designer` | Product design, UX, visual design, creative direction |
 | `prompt-engineer` | Prompt design, AI system architecture, Mirror self-improvement |
+| `mirror-guide` | Your own Mirror: what a journey and a persona are, how to start, how to set it up |
 
-**1 starter journey** — `personal-growth`, a broadly useful arc for reflection,
-self-knowledge, and intentional change.
+**1 starter journey** — `my-mirror`, My Mirror: the place to ask the Mirror about
+the Mirror, answered by `mirror-guide`, its default persona. A home made by a host
+in Brazilian Portuguese names it Meu Mirror; `mirror init` makes it in English.
 
 ---
 
@@ -439,8 +441,8 @@ mirror inspect persona writer
 ```
 
 What to check:
-- `list personas --verbose` shows 12 seeded personas with routing keywords
-- `list journeys` shows `personal-growth`
+- `list personas --verbose` shows 13 seeded personas with routing keywords
+- `list journeys` shows `my-mirror`
 - `detect-persona` shows which personas' routing keywords each query matches: a check
   of what was seeded. A turn's persona is chosen at runtime by Mirror's router, which
   reads the personas' descriptions and needs `OPENROUTER_API_KEY`
@@ -450,8 +452,8 @@ What to check:
 
 - `~/.mirror-minds/your-name/identity/` exists with your name substituted in templates
 - `mirror seed` completes without errors
-- 12 personas appear in `mirror list personas --verbose`
-- `personal-growth` appears in `mirror list journeys`
+- 13 personas appear in `mirror list personas --verbose`
+- `my-mirror` appears in `mirror list journeys`
 - `mirror detect-persona "..."` matches the seeded routing keywords
 - your chosen runtime (Pi, Claude Code, Codex, or Antigravity) answers `/mm-journeys`
   from the installed package, and `mirror runtime status` reports
@@ -510,7 +512,7 @@ cannot add one, so it is a step you take once, if you want it: add `statusLine` 
 ```
 
 Each session then shows its own line, such as
-`◇ your-name · Personal Growth on ■ Builder Mode · ✓`: your Mirror home, the journey,
+`◇ your-name · My Mirror on ■ Builder Mode · ✓`: your Mirror home, the journey,
 and the session's own mode. The journey shown beside Mirror Mode is the last one any
 session chose. Claude Code runs the command when the conversation changes, and each
 run starts one `mirror` process: 0.3 to 1.5 seconds on the machine it was measured

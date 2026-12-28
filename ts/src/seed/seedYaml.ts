@@ -105,6 +105,8 @@ export interface JourneyYamlContent {
   journeyId: string;
   content: string;
   version: string;
+  /** CR252: the persona the Journey names as its default, kept out of the content. */
+  defaultPersona: string | null;
 }
 
 /** Port of `load_journey_content` (`_resolve_journey_id` inlined). */
@@ -129,5 +131,6 @@ export function loadJourneyContent(
   const context = stringField(data, "context");
   if (context) parts.push(`\n## Context\n\n${context}`);
 
-  return { journeyId, content: parts.join("\n"), version };
+  const defaultPersona = stringField(data, "default_persona")?.trim() || null;
+  return { journeyId, content: parts.join("\n"), version, defaultPersona };
 }

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { WritableDatabase } from "#db/database.ts";
 import { identityRowExists } from "#identity/identityRead.ts";
 import { setIdentity } from "#identity/setIdentity.ts";
+import { metadataOf } from "#journey/journeyTree.ts";
 import { PROGRAM } from "#util/program.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
 import { shellWord } from "#util/shellWord.ts";
@@ -195,6 +196,13 @@ function seedPersonas(
   }
 }
 
+function journeyMetadata(db: WritableDatabase, journeyId: string): string | null {
+  const row = db
+    .prepare("SELECT metadata FROM identity WHERE layer = 'journey' AND key = ?")
+    .get(journeyId) as { metadata?: unknown } | undefined;
+  return typeof row?.metadata === "string" ? row.metadata : null;
+}
+
 function seedJourneys(
   db: WritableDatabase,
   identityRoot: string,
@@ -206,7 +214,7 @@ function seedJourneys(
   for (const fileName of yamlFileNames(journeysDir)) {
     const stem = fileName.slice(0, -".yaml".length);
     try {
-      const { journeyId, content, version } = loadJourneyContent(
+      const { journeyId, content, version, defaultPersona } = loadJourneyContent(
         join(journeysDir, fileName),
         readFile,
       );
@@ -216,9 +224,21 @@ function seedJourneys(
       if (!record(result, existing, force, label, editCommand("journey", journeyId))) {
         continue;
       }
+      // CR252: checked against the home's personas, seeded above, so a Journey
+      // never points at no one; merged, so a forced seed keeps the rest.
+      if (defaultPersona !== null && !identityRowExists(db, "persona", defaultPersona)) {
+        throw new Error(`default persona '${defaultPersona}' is not a persona of this home`);
+      }
+      const metadata =
+        defaultPersona === null
+          ? undefined
+          : JSON.stringify({
+              ...metadataOf(journeyMetadata(db, journeyId)),
+              default_persona: defaultPersona,
+            });
       setIdentity(
         db,
-        { id: newId(), layer: "journey", key: journeyId, content, version },
+        { id: newId(), layer: "journey", key: journeyId, content, version, metadata },
         nowIso(),
       );
       if (existing) {

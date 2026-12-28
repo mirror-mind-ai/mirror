@@ -121,3 +121,84 @@ test("initUserHome throws TemplatesNotFoundError when the given templates root d
     home.cleanup();
   }
 });
+
+// CR252: a language's overlay, copied over the English tree at creation.
+
+function buildLocaleTemplates(root: string): string {
+  const identity = join(root, "identity");
+  buildFakeTemplates(identity);
+  mkdirSync(join(identity, "journeys"), { recursive: true });
+  writeFileSync(join(identity, "journeys", "start.yaml"), "name: Start\n");
+  writeFileSync(join(identity, "journeys", "other.yaml"), "name: Other\n");
+  const overlay = join(root, "locales", "pt-BR", "identity", "journeys");
+  mkdirSync(overlay, { recursive: true });
+  writeFileSync(join(overlay, "start.yaml"), "name: Começo de {{user_name}}\n");
+  return identity;
+}
+
+test("initUserHome copies a language's overlay over the English files, and only those", () => {
+  const templates = tempDir("mirror-core-init-locale-");
+  const home = tempDir("mirror-core-init-locale-home-");
+  try {
+    const identity = buildLocaleTemplates(templates.dir);
+    const identityRoot = initUserHome("ana", {
+      templatesIdentityRoot: identity,
+      userHome: home.dir,
+      language: "pt-BR",
+    });
+    assert.equal(
+      readFileSync(join(identityRoot, "journeys", "start.yaml"), "utf8"),
+      "name: Começo de ana\n",
+    );
+    assert.equal(
+      readFileSync(join(identityRoot, "journeys", "other.yaml"), "utf8"),
+      "name: Other\n",
+    );
+  } finally {
+    templates.cleanup();
+    home.cleanup();
+  }
+});
+
+test("initUserHome without a language, or in English, copies no overlay", () => {
+  for (const language of [undefined, "en"] as const) {
+    const templates = tempDir("mirror-core-init-locale-en-");
+    const home = tempDir("mirror-core-init-locale-en-home-");
+    try {
+      const identity = buildLocaleTemplates(templates.dir);
+      const identityRoot = initUserHome("ana", {
+        templatesIdentityRoot: identity,
+        userHome: home.dir,
+        ...(language ? { language } : {}),
+      });
+      assert.equal(
+        readFileSync(join(identityRoot, "journeys", "start.yaml"), "utf8"),
+        "name: Start\n",
+        String(language),
+      );
+    } finally {
+      templates.cleanup();
+      home.cleanup();
+    }
+  }
+});
+
+test("initUserHome refuses a language whose overlay the templates lack", () => {
+  const templates = tempDir("mirror-core-init-locale-missing-");
+  const home = tempDir("mirror-core-init-locale-missing-home-");
+  try {
+    buildFakeTemplates(templates.dir);
+    assert.throws(
+      () =>
+        initUserHome("ana", {
+          templatesIdentityRoot: templates.dir,
+          userHome: home.dir,
+          language: "pt-BR",
+        }),
+      TemplatesNotFoundError,
+    );
+  } finally {
+    templates.cleanup();
+    home.cleanup();
+  }
+});
