@@ -1,4 +1,4 @@
-// Pre-write backup and restore for the front door's sanctioned live writes.
+// The pre-write snapshot of the front door's sanctioned live writes.
 //
 // Since CR233 a turn's writes are not among them: a logged prompt, a logged
 // reply, and the doorman's delivery open through `openLiveTurnDatabase`, which
@@ -17,7 +17,9 @@
 // before the most recent routed write — and nothing older. If a write corrupts
 // data and another routed write runs before anyone notices, the corrupted
 // state becomes the backed-up state. The backup is a last-write undo, not an
-// archive; scheduled archives remain `mm-backup`'s job.
+// archive; scheduled archives remain `mm-backup`'s job. Nothing in Mirror restores
+// it: a person does, by the troubleshooting guide's steps, which a test runs as
+// they are written there (CR227).
 //
 // Concurrent writers (CV22.DS10.TS5, finding F21). Until F21 every writer
 // removed the fixed file and recreated it in place with `VACUUM INTO`, with no
@@ -40,10 +42,10 @@
 // those before taking its own -- a staging file whose process no longer runs
 // and which is older than any snapshot takes (TS5 handoff review, finding N4).
 
-import { chmodSync, copyFileSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stagingToken, sweepAbandoned } from "#backup/staging.ts";
-import { type BackupRecord, requireBackup, sha256File } from "#db/backupGate.ts";
+import { sha256File } from "#db/backupGate.ts";
 import {
   openDatabaseForTurnWrites,
   openDatabaseForWrite,
@@ -132,18 +134,4 @@ export function openLiveWriteDatabase(dbPath: string): WritableDatabase {
 export function openLiveTurnDatabase(dbPath: string): WritableDatabase {
   beforeLiveWrite?.(dbPath);
   return openDatabaseForTurnWrites(dbPath);
-}
-
-/**
- * Restore the live database from a verified pre-write backup: re-verify the
- * record's hash, copy the snapshot over the live file, and remove stale
- * `-wal`/`-shm` sidecars so SQLite cannot replay post-backup pages over the
- * restored state. Callers must ensure nothing holds the database open.
- */
-export function restoreFromBackup(backup: BackupRecord, dbPath: string): void {
-  requireBackup(backup);
-  copyFileSync(backup.path, dbPath);
-  rmSync(`${dbPath}-wal`, { force: true });
-  rmSync(`${dbPath}-shm`, { force: true });
-  chmodSync(dbPath, 0o600);
 }

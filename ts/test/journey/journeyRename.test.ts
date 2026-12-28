@@ -33,6 +33,7 @@ import {
   inventoryColumns,
   namedIn,
   RESIDUE,
+  residueMemory,
   seedResidue,
   write,
 } from "#helpers/journeyResidue.ts";
@@ -438,7 +439,7 @@ test("the memory search index is whole after a rename, and finds the renamed Jou
       "SELECT m.id FROM memories_fts JOIN memories m ON m.rowid = memories_fts.rowid WHERE memories_fts MATCH 'x' AND m.journey = ?",
       RENAMED,
     ),
-    "m-r",
+    residueMemory(),
   );
 });
 

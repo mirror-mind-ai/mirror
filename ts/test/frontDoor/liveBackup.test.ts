@@ -15,7 +15,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { type BackupRecord, sha256File } from "#db/backupGate.ts";
 import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts";
-import { backupPathFor, openLiveWriteDatabase, restoreFromBackup } from "#frontDoor/liveBackup.ts";
+import { backupPathFor, openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
+import { restoreByTheGuide } from "#helpers/guideRestore.ts";
 
 function walDb(): { dbPath: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "mirror-core-livebackup-"));
@@ -99,34 +100,36 @@ test("a snapshot that cannot be taken aborts the write and leaves nothing behind
   }
 });
 
-test("restoreFromBackup brings the pre-write state back and clears stale sidecars", () => {
+test("the guide's steps bring the pre-write state back, and keep what they replace", () => {
   const ws = walDb();
+  const base = (path: string) => {
+    const db = openDatabaseReadOnly(path);
+    try {
+      return db.prepare("SELECT content FROM identity WHERE id = ?").get("base")?.content;
+    } finally {
+      db.close();
+    }
+  };
   try {
-    const backup = snapshotViaLiveWrite(ws.dbPath);
+    snapshotViaLiveWrite(ws.dbPath);
+    // Killed with its writes still in the write-ahead log: a log left beside the
+    // restored file would replay over it.
+    const killed = spawnSync(process.execPath, [
+      "-e",
+      `const { DatabaseSync } = require("node:sqlite");
+       const db = new DatabaseSync(${JSON.stringify(ws.dbPath)});
+       db.exec("UPDATE identity SET content = '# Corrupted' WHERE id = 'base'");
+       process.kill(process.pid, "SIGKILL");`,
+    ]);
+    assert.equal(killed.signal, "SIGKILL");
+    assert.ok(statSync(`${ws.dbPath}-wal`).size > 0, "test setup: the write is in the log");
 
-    const mutator = openDatabaseCopyForWrite(ws.dbPath);
-    mutator.prepare("UPDATE identity SET content = ? WHERE id = ?").run("# Corrupted", "base");
-    mutator.close();
+    restoreByTheGuide(ws.dbPath);
 
-    restoreFromBackup(backup, ws.dbPath);
     assert.ok(!existsSync(`${ws.dbPath}-wal`));
-    assert.ok(!existsSync(`${ws.dbPath}-shm`));
-
-    const db = openDatabaseReadOnly(ws.dbPath);
-    const row = db.prepare("SELECT content FROM identity WHERE id = ?").get("base");
-    db.close();
-    assert.equal(row?.content, "# Base");
-  } finally {
-    ws.cleanup();
-  }
-});
-
-test("restoreFromBackup refuses a tampered backup", () => {
-  const ws = walDb();
-  try {
-    const backup = snapshotViaLiveWrite(ws.dbPath);
-    const tampered = { ...backup, sha256: "0".repeat(64) };
-    assert.throws(() => restoreFromBackup(tampered, ws.dbPath), /hash does not match/);
+    assert.equal(base(ws.dbPath), "# Base");
+    assert.equal(statSync(ws.dbPath).mode & 0o777, 0o600);
+    assert.equal(base(join(dirname(ws.dbPath), "before-restore", "copy.db")), "# Corrupted");
   } finally {
     ws.cleanup();
   }

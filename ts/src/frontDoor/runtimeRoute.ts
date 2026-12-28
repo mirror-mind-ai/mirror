@@ -24,6 +24,7 @@ import {
 } from "#runtime/backup.ts";
 import { channelFor, channelForReport, renderChannel, setChannel } from "#runtime/channel.ts";
 import {
+  backupsLocationNotes,
   diagnoseRuntime,
   extensionPluginFindings,
   extractionReasoningFindings,
@@ -365,7 +366,8 @@ export async function runRuntimeReadRoute(
       // oracle's answer when it cannot reach OpenRouter.
       ...(await probeModelPins(null, "")),
     ];
-    writeOut(io, renderRuntimeDiagnosis(findings));
+    // A note is said and not counted: the exit code is the findings' alone (CR227).
+    writeOut(io, renderRuntimeDiagnosis(findings, backupsLocationNotes(report)));
     return findings.length === 0 ? 0 : 1;
   }
 

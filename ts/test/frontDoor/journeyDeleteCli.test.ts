@@ -7,8 +7,8 @@
 // stderr, exit 1, and writes nothing: not a row, and not a file in `backups/`.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import {
   addJourneyTo as add,
@@ -58,6 +58,11 @@ function seed(w: World): void {
   );
   sql(
     w,
+    "INSERT INTO consolidations (id, action, proposal, source_memory_ids, target_layer, target_key, status, created_at) VALUES ('co-b', 'identity_update', 'BILLING-WORDS', '[\"m-b\"]', 'ego', 'behavior', 'pending', ?)",
+    NOW,
+  );
+  sql(
+    w,
     "INSERT INTO identity_descriptors (layer, key, descriptor, generated_at) VALUES ('journey', 'billing', 'x', ?)",
     NOW,
   );
@@ -97,9 +102,10 @@ test("`journey delete <slug>` shows what will go and the command that deletes it
     "  1 task",
     "  1 routing descriptor",
     "  1 message",
+    "  1 consolidation drawn from its memories",
     "  extension 'probe': the binding of capability 'context'",
     "  1 memory of another journey came from these conversations; it stays, and stops pointing at the deleted conversation",
-    `The whole database is copied to ${join(w.homePath, "backups")} first. Mirror never removes that copy.`,
+    `Mirror first takes a snapshot of the whole database, in ${join(realpathSync(w.homePath), "backups")}, and never removes it.`,
   ]) {
     assert.ok(preview.stdout.split("\n").includes(line), `missing: ${line}\n${preview.stdout}`);
   }
@@ -137,7 +143,7 @@ test("the printed command deletes exactly what the preview showed, and names the
   assert.equal(deleted.stderr, "");
   assert.match(deleted.stdout, /^Deleted journey 'billing'\.\n/u);
   assert.ok(deleted.stdout.split("\n").includes("  1 conversation"), deleted.stdout);
-  const backup = /^Backup: (\S+) \(\d+\.\d MB\)$/mu.exec(deleted.stdout)?.[1];
+  const backup = /^Snapshot: (\S+) \(\d+\.\d MB\)$/mu.exec(deleted.stdout)?.[1];
   assert.ok(backup, deleted.stdout);
   assert.match(backup, /backups\/pre-journey-deletion-billing-\d{8}T\d{6}Z-[0-9a-f]{12}\.db$/u);
   assert.ok(existsSync(backup));
@@ -148,6 +154,53 @@ test("the printed command deletes exactly what the preview showed, and names the
     journeys(w).filter((key) => key === "billing" || key === "keeper"),
     ["keeper"],
   );
+});
+
+test("CR227: with `backups/` a link out of the home, both runs name the folder the snapshot is in", () => {
+  const w = world();
+  seed(w);
+  const synced = join(realpathSync(w.root), "synced");
+  mkdirSync(synced);
+  rmSync(join(w.homePath, "backups"), { recursive: true, force: true });
+  symlinkSync(synced, join(w.homePath, "backups"));
+
+  const preview = w.run("journey", "delete", "billing");
+
+  const shown = preview.stdout.split("\n");
+  assert.ok(
+    shown.includes(
+      `Mirror first takes a snapshot of the whole database, in ${synced}, and never removes it.`,
+    ),
+    preview.stdout,
+  );
+  assert.ok(shown.includes("That folder is outside this home: its backups/ leads there."));
+  assert.ok(shown.includes("No archive there holds this journey."));
+
+  const deleted = w.paste(printedCommand(preview.stdout));
+
+  const snapshot = /^Snapshot: (\S+) \(\d+\.\d MB\)$/mu.exec(deleted.stdout)?.[1];
+  assert.ok(snapshot, deleted.stdout);
+  assert.equal(dirname(snapshot), synced);
+  assert.ok(existsSync(snapshot));
+  // The home had no archive, so the deletion's own write made one first (CR233),
+  // and it holds the journey too.
+  assert.ok(
+    deleted.stdout.includes(
+      "\n1 archive made there since this journey began holds it too. It is removed 30 days after it was made.\n",
+    ),
+    deleted.stdout,
+  );
+});
+
+test("CR226: a pending proposal drawn from a deleted journey cannot be applied after it", () => {
+  const w = world();
+  seed(w);
+  assert.equal(w.paste(printedCommand(w.run("journey", "delete", "billing").stdout)).status, 0);
+
+  const applied = w.run("consolidate", "apply", "co-b");
+
+  assert.notEqual(applied.status, 0, applied.stdout);
+  assert.doesNotMatch(w.run("identity", "get", "ego", "behavior").stdout, /BILLING-WORDS/u);
 });
 
 test("a home that changed after the preview is refused, and nothing is written", () => {

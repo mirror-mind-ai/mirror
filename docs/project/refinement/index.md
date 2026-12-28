@@ -9,7 +9,7 @@ If a linked document and this index disagree, this index wins.
 ## Current Focus
 
 - Refinement Story: RS010
-- Change Request: CR233
+- Change Request: none
 
 Selecting a focus is an explicit project decision. Reading this file never selects or
 executes work.
@@ -129,8 +129,6 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 97 | [CR222](rs010-cv22-oracle-and-port-hygiene/cr222-a-short-journey-slug-passes-the-grammar-and-is-refused-by-the-journey-calls.md) | RS010 | A journey slug of one or two characters passes the identity grammar and is refused by the journey calls | captured | — | — |
 | 98 | [CR223](rs010-cv22-oracle-and-port-hygiene/cr223-a-mirror-home-that-does-not-exist-is-created-empty-and-answered-from.md) | RS010 | A command given a `--mirror-home` that does not exist creates an empty home there and answers from it | captured | — | — |
 | 100 | [CR225](rs010-cv22-oracle-and-port-hygiene/cr225-mirror-init-creates-a-home-that-runtime-diagnose-reports-as-loose.md) | RS010 | `mirror init` creates a home that `runtime diagnose` reports as `loose_permissions` | captured | — | — |
-| 101 | [CR226](rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md) | RS010 | A deleted journey's memories stay cited, and distilled, in pending consolidations | captured | — | — |
-| 102 | [CR227](rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md) | RS010 | Full copies of the database land wherever `backups/` leads, a deleted journey's included, and nothing says it may be a synced folder | captured | — | — |
 | 103 | [CR228](rs010-cv22-oracle-and-port-hygiene/cr228-repair-encoding-scans-two-columns-of-fixed-values-as-free-text.md) | RS010 | `repair-encoding` scans `memories.layer` and `tasks.status`, which hold fixed values, as free text | captured | — | — |
 | 104 | [CR229](rs010-cv22-oracle-and-port-hygiene/cr229-build-set-cadence-sends-a-slug-that-names-no-journey-to-build-adopt.md) | RS010 | `build set-cadence` sends a slug that names no journey to `build adopt`, which refuses it | captured | — | — |
 | 105 | [CR230](rs010-cv22-oracle-and-port-hygiene/cr230-a-memorys-persona-is-taken-from-a-models-answer-unchecked.md) | RS010 | A memory's persona is taken from a model's answer without checking that a persona has it | captured | — | — |
@@ -139,6 +137,10 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 108 | [CR233](rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md) | RS010 | Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day | validated | @viniciusteles | `main` |
 | 109 | [CR235](rs010-cv22-oracle-and-port-hygiene/cr235-a-turn-whose-log-fails-leaves-no-line-saying-so.md) | RS010 | A turn whose log fails leaves no line saying so, unless the failure is a refusal | captured | — | — |
 | 110 | [CR246](rs010-cv22-oracle-and-port-hygiene/cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md) | RS010 | A session's end copies the whole database before it closes anything, inside a bound of about a second | captured | — | — |
+| 111 | [CR249](rs010-cv22-oracle-and-port-hygiene/cr249-a-deleted-journeys-words-stay-in-stored-prompts-of-unlinked-calls.md) | RS010 | Where the ledger is set to keep prompts, a deleted journey's words stay in the calls that name no conversation | captured | — | — |
+| 112 | [CR250](rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md) | RS010 | Records are filed under names no journey has, and nothing shows them or sets them right | captured | — | — |
+| — | [CR226](rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md) | RS010 | A deleted journey's memories stay cited, and distilled, in pending consolidations | done | @viniciusteles | [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88) |
+| — | [CR227](rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md) | RS010 | Full copies of the database land wherever `backups/` leads, a deleted journey's included, and nothing says it may be a synced folder | done | @viniciusteles | [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88) |
 | — | [CR238](rs013-persona-desks-for-the-host/cr238-a-persona-has-no-briefing-of-its-own.md) | RS013 | A persona has no briefing of its own | done | @alissonvale | `main` |
 | — | [CR239](rs013-persona-desks-for-the-host/cr239-a-persona-has-no-desk-the-core-records.md) | RS013 | A persona has no desk the Core records | done | @alissonvale | `main` |
 | — | [CR240](rs014-the-territory-for-a-held-persona/cr240-a-held-persona-sees-none-of-the-journeys.md) | RS014 | A held persona sees none of the Journeys | done | @alissonvale | `main` |

@@ -11,6 +11,74 @@ resolved.
 
 ## Completed Decisions
 
+### Mirror's own copies stay in `backups/`, wherever it leads, and Mirror says where that is
+
+**Date:** 2026-12-25
+**Reference:** [CR227](refinement/rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md), its plan, review, and evidence
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed the plan (security-engineer, database-architect, devops-engineer, engineer, quality-assurance, product-designer, writer)
+
+A home's `backups/` holds two kinds of file: the dated archives, and the copies
+Mirror takes for itself, before a write that can replace or delete, before a
+migration, and before a deletion. Both of the Navigator's homes make that folder a
+link into a synced one, for the archives, and every copy follows it. So a deleted
+Journey stays in the synced folder, in a snapshot Mirror never removes, and
+nothing said so.
+
+**Decided:**
+
+1. **The copies stay where they are.** The plan and its review recommended a folder
+   of their own inside the home, `snapshots/`, with `backups/` left to the archives.
+   The Navigator chose the alternative. Mirror follows the link, as it did.
+2. **Mirror says where they land.** One read, `backupsLocation`, answers the folder
+   with every link followed, and whether it is outside the home. A Journey's
+   deletion says it before it is confirmed, with how many archives there hold the
+   Journey, and its receipt names the snapshot where it really is. REFERENCE says
+   what it means for a persona and a Conversation too.
+3. **Where the copies are is beside the preview, not in it.** The digest covers what
+   a deletion changes, and all of the preview is under it. An archive made between
+   the two runs is no reason to refuse the second.
+4. **`runtime diagnose` says it as a note, not a finding.** The person chose the
+   folder, so there is nothing to repair. A finding would hold their home at
+   "attention needed", exit 1, for as long as they keep it, and hide the next real
+   one. A note is printed beside the findings and is not counted.
+5. **Nothing in Mirror restores a snapshot.** `restoreFromBackup` had no caller but
+   its tests, and did less than the troubleshooting guide, which first copies aside
+   what it replaces. It is gone, and the tests that need a restore run the guide's
+   own commands.
+
+### A Journey's deletion takes the consolidations drawn from its memories, and keeps what the accepted ones wrote
+
+**Date:** 2026-12-25
+**Reference:** [CR226](refinement/rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md), and the plan it shares with [CR227](refinement/rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md)
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed the plan (security-engineer, database-architect, devops-engineer, engineer, quality-assurance, product-designer, writer)
+
+A consolidation is a proposal a model wrote from a cluster of memories. Its row
+names them in a JSON array, which no foreign key sees, so a Journey's deletion
+left it. The Journey's words stayed in it, and one still pending could be
+applied: an identity update wrote them into the identity whether its memories
+existed or not.
+
+**Decided:**
+
+1. **Every consolidation that cites a deleted memory goes,** whatever its status.
+   It is [rule 2 of the deletion](#a-journey-is-reshaped-from-the-cli-through-mirror-desktops-calls-and-a-deletion-leaves-nothing-a-later-journey-could-inherit):
+   what belongs to a deleted memory goes with it, as a deleted conversation's
+   provider calls do. Keeping the accepted ones as history was offered and
+   declined: their text is the Journey's too, and one whose memories were all
+   deleted would cite nothing.
+2. **What an accepted one wrote is not its record, and stays where it outlives the
+   Journey:** in the identity, in the shadow layer, or in a merged memory filed
+   under another Journey. A merged memory filed under the deleted Journey is that
+   Journey's own, and goes.
+3. **The preview counts both, and promises only what is true.** The plan had it
+   count every accepted consolidation as a change that stays. On the Navigator's
+   production home, for the Journey with the most, that would have said 8, and 4
+   do; for the next, 7, and none does. It now counts apart the accepted ones whose
+   change outlives the Journey, which a merge's first source tells.
+4. **The inventory names what no schema scan can see:** a memory's id inside a JSON
+   column, and inside words. A residue run follows a deleted memory's id through
+   every column, as it follows the slug, and fails when one is left anywhere else.
+
 ### A turn's writes are narrowed, not snapshotted, and a home is archived before a write
 
 **Date:** 2026-12-08

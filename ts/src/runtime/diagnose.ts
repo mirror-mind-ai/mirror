@@ -27,6 +27,7 @@
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, posix, win32 } from "node:path";
 import { ARCHIVE_FAILED, backupsDirFor, newestArchiveInstant } from "#backup/archiveDue.ts";
+import { backupsLocation } from "#backup/backupsLocation.ts";
 import { openDatabaseReadOnly } from "#db/database.ts";
 import {
   type ExtensionPluginReport,
@@ -67,6 +68,18 @@ export interface DriftFinding {
   detail: string;
   recommendation: string;
   repair_route: string;
+}
+
+/**
+ * Something true of the home and worth knowing, which is not drift: nothing is
+ * wrong, and nobody has to repair it. It is said beside the findings and is not
+ * one of them, so neither the status nor the exit code turns on it (CR227).
+ */
+export interface DiagnosisNote {
+  code: string;
+  detail: string;
+  /** What it means for the person, in a sentence of its own. */
+  meaning: string;
 }
 
 /**
@@ -343,6 +356,32 @@ export function archiveOverdueFindings(
         "run `mirror backup` and read what it answers; an archive is made before the first " +
         "write once the newest is 20 hours old, so one this old means that step cannot write it",
       repair_route: "mirror backup",
+    },
+  ];
+}
+
+/**
+ * CR227: a home whose `backups/` leads outside it. Every whole copy of the database
+ * follows that link, a deletion's among them, and a person who made it for their
+ * archives has no other way to learn so.
+ *
+ * A note and not a finding, because the person chose the folder. A finding would
+ * hold their home at "attention needed", exit 1, for as long as they keep it, and
+ * the next real finding would change nothing they look at.
+ */
+export function backupsLocationNotes(
+  report: Pick<RuntimeStatusReport, "db_path" | "db_exists">,
+): DiagnosisNote[] {
+  if (report.db_path === null || !report.db_exists) return [];
+  const { folder, outsideHome } = backupsLocation(report.db_path);
+  if (!outsideHome) return [];
+  return [
+    {
+      code: "backups_outside_home",
+      detail: `this home's backups/ leads to ${folder}, outside the home`,
+      meaning:
+        "Every copy Mirror makes of the whole database goes there: the archives, the snapshot " +
+        "before a change, and the one before a deletion, which Mirror never removes.",
     },
   ];
 }
@@ -862,11 +901,15 @@ export async function probeModelPins(
   ];
 }
 
-/** Port of `render_runtime_diagnosis`. */
-export function renderRuntimeDiagnosis(findings: readonly DriftFinding[]): string {
+/** Port of `render_runtime_diagnosis`, and the notes, which Python did not have. */
+export function renderRuntimeDiagnosis(
+  findings: readonly DriftFinding[],
+  notes: readonly DiagnosisNote[] = [],
+): string {
   const lines: string[] = ["Mirror runtime drift diagnosis", ""];
+  const said = notes.flatMap((note) => ["", `[note] ${note.code}: ${note.detail}`, note.meaning]);
   if (findings.length === 0) {
-    lines.push("Findings: 0", "", "Status: ready");
+    lines.push("Findings: 0", ...said, "", "Status: ready");
     return `${lines.join("\n")}\n`;
   }
   lines.push(`Findings: ${findings.length} attention needed`);
@@ -877,7 +920,7 @@ export function renderRuntimeDiagnosis(findings: readonly DriftFinding[]): strin
     lines.push(`Recommendation: ${finding.recommendation}`);
     lines.push(`Repair route: ${finding.repair_route}`);
   }
-  lines.push("", "Status: attention needed");
+  lines.push(...said, "", "Status: attention needed");
   return `${lines.join("\n")}\n`;
 }
 

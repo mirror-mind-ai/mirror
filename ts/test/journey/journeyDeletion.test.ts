@@ -20,10 +20,21 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { archiveStamp } from "#backup/zipBackup.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { readJourneyTree } from "#conversation/hostReads.ts";
 import type { WritableDatabase } from "#db/database.ts";
@@ -36,6 +47,7 @@ import {
   inventoryColumns,
   namedIn,
   RESIDUE,
+  residueMemory,
   seedResidue,
   write,
 } from "#helpers/journeyResidue.ts";
@@ -52,6 +64,7 @@ import {
 import {
   deleteJourneyWithRecords,
   previewJourneyDeletion,
+  readJourneyDeletionCopies,
   verifiedJourneyDeletionBackup,
 } from "#journey/journeyDeletion.ts";
 import { JOURNEY_INVENTORY, type JourneyPlaceDeletion } from "#journey/journeyInventory.ts";
@@ -187,6 +200,10 @@ function seed(dbPath: string): void {
       NOW,
     );
     run("INSERT INTO memory_access_log (memory_id, accessed_at) VALUES ('m-d', ?)", NOW);
+    run(
+      "INSERT INTO consolidations (id, action, proposal, source_memory_ids, status, created_at) VALUES ('co-d', 'merge', 'x', '[\"m-d\"]', 'pending', ?)",
+      NOW,
+    );
     // Rule 3: other Journeys' records that point into the deleted ones.
     run(
       "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES ('m-k', 'note', 'Keeper', 'x', 'keeper', 'c-d', ?)",
@@ -194,6 +211,10 @@ function seed(dbPath: string): void {
     );
     run(
       "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES ('m-none', 'note', 'No Journey', 'x', NULL, 'c-d', ?)",
+      NOW,
+    );
+    run(
+      "INSERT INTO consolidations (id, action, proposal, source_memory_ids, status, created_at) VALUES ('co-k', 'merge', 'x', '[\"m-k\"]', 'pending', ?)",
       NOW,
     );
     run(
@@ -314,6 +335,7 @@ test("the preview counts every record the deletion affects, by rule, and writes 
     conversation_embeddings: 1,
     llm_calls: 1,
     memory_access_log: 1,
+    consolidations: 1,
   });
   assert.deepEqual(preview.detached, {
     memories: 2,
@@ -336,6 +358,7 @@ test("the preview counts every record the deletion affects, by rule, and writes 
     operating_mode: false,
     session_modes: 0,
   });
+  assert.deepEqual(preview.kept, { consolidation_changes: 0 });
   assert.match(preview.digest, /^[0-9a-f]{64}$/);
   assert.equal(everyRow(dbPath), before);
 });
@@ -387,6 +410,7 @@ test("deleting removes the Journey and its records, keeps other Journeys' record
     // prompts are the Journey's own words.
     ["SELECT COUNT(*) FROM llm_calls WHERE id = 'l-d'"],
     ["SELECT COUNT(*) FROM memory_access_log WHERE memory_id = 'm-d'"],
+    ["SELECT COUNT(*) FROM consolidations WHERE id = 'co-d'"],
     ["SELECT COUNT(*) FROM identity_descriptors WHERE layer = 'journey' AND key = 'doomed'"],
     ["SELECT COUNT(*) FROM _ext_bindings WHERE target_kind = 'journey' AND target_id = 'doomed'"],
   ] as [string][]) {
@@ -421,6 +445,7 @@ test("deleting removes the Journey and its records, keeps other Journeys' record
     null,
   );
   assert.equal(count(dbPath, "SELECT COUNT(*) FROM conversations WHERE id = 'c-k'"), 1);
+  assert.equal(count(dbPath, "SELECT COUNT(*) FROM consolidations WHERE id = 'co-k'"), 1);
 
   // Rule 4: the extension rows that named the Journey are gone, and only those.
   assert.equal(
@@ -491,6 +516,60 @@ test("the deletion is taken behind a retained backup that holds exactly what the
     count(receipt.backup.path, "SELECT COUNT(*) FROM messages WHERE conversation_id = 'c-d'"),
     2,
   );
+});
+
+/** Make the home's `backups/` a link to a folder outside it, as a synced one is. */
+function linkBackups(dbPath: string): string {
+  const synced = join(realpathSync(tempDir("mirror-synced-")), "backups");
+  mkdirSync(synced);
+  rmSync(join(dirname(dbPath), "backups"), { recursive: true, force: true });
+  symlinkSync(synced, join(dirname(dbPath), "backups"));
+  return synced;
+}
+
+/** A dated archive in `folder`, made `minutes` after the moment a Journey began. */
+function archiveAt(folder: string, began: string, minutes: number): void {
+  const made = new Date(Date.parse(began) + minutes * 60_000);
+  writeFileSync(join(folder, `memory_${archiveStamp(made)}.zip`), "only its name is read");
+}
+
+test("CR227: beside the preview, a host reads where the copies are and how many archives hold the Journey", () => {
+  const dbPath = home();
+  seed(dbPath);
+  const synced = linkBackups(dbPath);
+  const began = String(
+    scalar(dbPath, "SELECT created_at FROM identity WHERE layer = 'journey' AND key = 'doomed'"),
+  );
+  const preview = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
+
+  assert.deepEqual(readJourneyDeletionCopies(dbPath, { journeyId: "doomed" }), {
+    folder: synced,
+    outsideHome: true,
+    archives: 0,
+  });
+  // Made before the Journey began, one cannot hold it.
+  for (const minutes of [-60, 1, 90]) archiveAt(synced, began, minutes);
+  assert.equal(readJourneyDeletionCopies(dbPath, { journeyId: "doomed" }).archives, 2);
+
+  // Where copies are is not what the deletion changes: the preview, digest included, is the same.
+  assert.deepEqual(previewJourneyDeletion(dbPath, { journeyId: "doomed" }), preview);
+  rejects(() => readJourneyDeletionCopies(dbPath, { journeyId: "nowhere" }), "unknown_journey");
+});
+
+test("CR227: the receipt says where the copies are after the deletion", () => {
+  const dbPath = home();
+  seed(dbPath);
+  const synced = linkBackups(dbPath);
+  const began = String(
+    scalar(dbPath, "SELECT created_at FROM identity WHERE layer = 'journey' AND key = 'doomed'"),
+  );
+  archiveAt(synced, began, 1);
+  const { digest } = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
+
+  const receipt = deleteJourneyWithRecords(dbPath, { journeyId: "doomed", expectedDigest: digest });
+
+  assert.deepEqual(receipt.copies, { folder: synced, outsideHome: true, archives: 1 });
+  assert.ok(existsSync(join(synced, basename(receipt.backup.path))));
 });
 
 test("a backup that does not read as the preview is refused and removed", () => {
@@ -769,6 +848,54 @@ test("a deleted Journey's slug is left nowhere but in the history the inventory 
     scalar(dbPath, "SELECT active FROM runtime_sessions WHERE session_id = 's-closed-r'"),
     0,
   );
+});
+
+/** Every foreign key into `target`, as `table.column`. */
+function foreignKeysInto(dbPath: string, target: string): string[] {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map((row) => String(row.name))
+      .flatMap((table) =>
+        db
+          .prepare(`PRAGMA foreign_key_list("${table}")`)
+          .all()
+          .filter((key) => key.table === target)
+          .map((key) => `${table}.${String(key.from)}`),
+      );
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * CR226: a memory's id is also named where no foreign key holds it. The inventory
+ * lists those places, and this scan is their only guard: an id left in any other
+ * column, JSON or words, fails it.
+ */
+test("a deleted memory's id is left nowhere but in the words the inventory names", () => {
+  const dbPath = home();
+  seedResidue(dbPath);
+  const { unseen } = JOURNEY_INVENTORY.references;
+
+  // The home is complete: the memory's own row, every foreign key into it, and
+  // every place no schema scan can see hold the id.
+  assert.deepEqual(
+    namedIn(dbPath, residueMemory()),
+    [
+      "memories.id",
+      ...foreignKeysInto(dbPath, "memories"),
+      ...unseen.deleted,
+      ...unseen.kept,
+    ].sort(),
+  );
+
+  const preview = previewJourneyDeletion(dbPath, { journeyId: RESIDUE });
+  deleteJourneyWithRecords(dbPath, { journeyId: RESIDUE, expectedDigest: preview.digest });
+
+  assert.deepEqual(namedIn(dbPath, residueMemory()), [...unseen.kept].sort());
 });
 
 // --- What a later Journey with the same slug would inherit ------------------

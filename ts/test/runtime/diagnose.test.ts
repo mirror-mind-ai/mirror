@@ -12,8 +12,10 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -26,6 +28,7 @@ import { checksum } from "#extensions/migrations.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import {
   archiveOverdueFindings,
+  backupsLocationNotes,
   type DriftFinding,
   deferredCloseTailFindings,
   diagnoseRuntime,
@@ -823,4 +826,54 @@ test("CR233: the finding quotes the last failed archive the log holds", () => {
     "the newest archive of this home is 3 days old, and the database was written after it; " +
       "the last archive failed at 2026-12-07T09:00:00.000Z (reason=EACCES)",
   );
+});
+
+// --- CR227: where `backups/` leads is said, and is not a finding ------------------
+
+test("CR227: a home whose backups/ leads outside it is a note that names the folder", () => {
+  const { dbPath, root } = homeWithArchive(null);
+  const synced = realpathSync(tempDir("diagnose-synced-"));
+  symlinkSync(synced, join(root, "backups"));
+
+  assert.deepEqual(backupsLocationNotes({ db_path: dbPath, db_exists: true }), [
+    {
+      code: "backups_outside_home",
+      detail: `this home's backups/ leads to ${synced}, outside the home`,
+      meaning:
+        "Every copy Mirror makes of the whole database goes there: the archives, the snapshot " +
+        "before a change, and the one before a deletion, which Mirror never removes.",
+    },
+  ]);
+});
+
+test("CR227: a home whose backups/ is its own folder, or that has no database, has no note", () => {
+  const { dbPath, root } = homeWithArchive(1);
+  assert.deepEqual(backupsLocationNotes({ db_path: dbPath, db_exists: true }), []);
+  assert.deepEqual(backupsLocationNotes({ db_path: null, db_exists: false }), []);
+  assert.deepEqual(
+    backupsLocationNotes({ db_path: join(root, "absent", "memory.db"), db_exists: false }),
+    [],
+  );
+});
+
+test("CR227: a note is printed after the findings, and changes neither their count nor the status", () => {
+  const note = { code: "a_note", detail: "something is so", meaning: "This is what it means." };
+  const finding: DriftFinding = {
+    code: "a_finding",
+    severity: "attention",
+    subject: "s",
+    detail: "d",
+    recommendation: "r",
+    repair_route: "rr",
+  };
+  const said = "\n[note] a_note: something is so\nThis is what it means.\n";
+  for (const findings of [[], [finding]]) {
+    const plain = renderRuntimeDiagnosis(findings);
+    const at = plain.lastIndexOf("\nStatus: ");
+    assert.equal(
+      renderRuntimeDiagnosis(findings, [note]),
+      `${plain.slice(0, at)}${said}${plain.slice(at)}`,
+    );
+    assert.equal(renderRuntimeDiagnosis(findings, []), plain);
+  }
 });

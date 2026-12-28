@@ -293,19 +293,24 @@ Journey 'billing': nothing has changed. Deleting it would change this.
 Deleted:
   the journey 'billing'
   1 conversation
+  3 memories
   1 task
   1 message
+  2 consolidations drawn from its memories
 
 Deleted from extensions:
   extension 'probe': the binding of capability 'context'
 
 Kept:
   1 memory of another journey came from these conversations; it stays, and stops pointing at the deleted conversation
+  1 accepted consolidation already changed your identity or another journey's memories. That change stays.
 
 No longer naming the journey:
   the default journey (the default persona stays)
 
-The whole database is copied to /Users/ana/.mirror-minds/ana/backups first. Mirror never removes that copy.
+Mirror first takes a snapshot of the whole database, in /Users/ana/Dropbox/ana/backups, and never removes it.
+That folder is outside this home: its backups/ leads there.
+7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
 
 To delete exactly this, run:
   mirror journey delete billing --confirm b17bb6399fbb6cd72b18609f1ff30215b42573df20b3dded95760af32fb03dda
@@ -320,20 +325,27 @@ runs the command only on your confirmation.
 What a deletion does:
 
 - **Deleted:** the journey and its journey path; its conversations with their
-  messages and provider calls; its memories, tasks, attachments, and sessions; its
+  messages and provider calls; its memories, tasks, attachments, and sessions; every
+  consolidation drawn from one of its memories, pending, accepted, or rejected; its
   Explorer and Refinement work; its routing descriptor; its extension bindings; and
   an extension's rows that name it in a column called `journey_id` or `journey`.
 - **Kept:** another journey's record that pointed at something deleted. It stays and
   stops pointing at it. A memory filed under another journey that came from a
-  deleted conversation is one.
+  deleted conversation is one. What an accepted consolidation had already changed
+  stays too, when it changed your identity or another journey's memories. A merged
+  memory filed under the deleted journey is that journey's own, and goes with it.
 - **Cleared:** the default journey, the operating mode's journey, and an open
   session's mode stop naming it. The default persona and the mode stay.
 - **Kept as history:** a closed session's mode, and any text that mentions the slug.
 - **Untouched:** the journey's project folder, and every other file on disk.
 - **Refused:** a journey with child journeys. Move or delete them first.
 
-Before it deletes, Mirror copies the whole database into the home's `backups/`
-folder and prints the copy's path. It never removes that copy
+Before it deletes, Mirror takes a snapshot of the whole database in the home's
+`backups/` folder, and the receipt names the file. Mirror never removes it. So the
+journey is still in that snapshot, and in the archives made while it existed, until you
+remove the one and the others are 30 days old. Both runs name the folder these copies
+are really in. In the example `backups/` is a link into a synced folder, so the first
+run also says that the folder is outside the home
 ([Data at rest](#data-at-rest)).
 
 A journey created later under the same slug starts clean: it takes no binding and no
@@ -709,6 +721,8 @@ mirror runtime diagnose [--mirror-home PATH]
 Classifies attention-needed drift into stable finding codes (`git_dirty`, `core_migration_pending`, `core_migration_unknown`, `extension_migration_pending`, `extension_migration_unknown`, `extension_migration_checksum_drift`, `extension_manifest_invalid`, `database_missing`, `mirror_home_missing`, `identity_key_outside_grammar`, `orphaned_journey_reference`, `archive_overdue`; for the home's extensions plugin, `ext_plugin_codex_cache_stale`, `ext_plugin_agy_copy_stale`, `ext_plugin_grok_copy_stale`, `ext_plugin_claude_link_dangling`, `ext_plugin_grok_copies_duplicated`, each naming the one command that brings the runtime level). Each finding carries severity, subject, recommendation, and a repair route. Read-only. It grades the install's own checkout: run inside another project, it reports none of that project's files.
 
 It also knows the plugin wiring (CV21.DS4.TS6). Codex copies the plugin into a versioned cache (`$CODEX_HOME/plugins/cache/mirror-mind/mirror-mind/<version>`, default `~/.codex`), so an npm update changes the install but not that copy: when the newest cached version is behind the installed one, diagnose reports `codex_plugin_cache_behind` (severity: warning) naming both versions and the level-up command — `codex plugin add mirror-mind@mirror-mind`, the re-add, because Codex 0.163.0 has no plugin-update verb. Claude Code links the plugin in place (`~/.claude/skills/mirror-mind`); a link whose target no longer reads is `claude_plugin_link_dangling` (severity: warning) with a relink route. Grok Build copies the plugin too, under `$GROK_HOME/installed-plugins/` (default `~/.grok`), keyed by the install path's spelling, and `grok plugin update` leaves a local copy as it is (CV21.DS10.US1, grok 1.0.62): a copy behind the installed version is `grok_plugin_copy_behind` (severity: warning), repaired by `grok plugin uninstall mirror-mind --confirm && grok plugin install "<pkg>/plugins/mirror-mind" --trust` with the install's own path; two copies — a plugin installed again from a differently spelt path — are `grok_plugin_copies_duplicated` (severity: warning), uninstalled until one remains and then reinstalled; the rule link `~/.grok/rules/mirror-mind.md` whose target no longer reads is `grok_rules_link_dangling` (severity: warning), relinked or removed. Antigravity stages a copy as well, under `~/.gemini/config/plugins/mirror-mind/`, and an update leaves it as it was (CV21.DS11.TS4, agy 1.4.7): a copy behind the installed version is `agy_plugin_copy_behind` (severity: warning), repaired by `agy plugin install "<pkg>/plugins/mirror-mind"` with the install's own path, the line `mirror init` prints; installing again replaces the copy. Absence is not drift: a machine with no Codex cache, no Claude link, no agy copy, and no Grok copy or rule reports none of them.
+
+Beside its findings it prints notes: something true of the home and worth knowing that nobody has to repair. A note is not counted, and neither the status nor the exit code turns on it. There is one, `backups_outside_home`: the home's `backups/` leads outside the home, and it names the folder every copy of the database goes to ([Data at rest](#data-at-rest)).
 
 ### Backup
 
@@ -1086,7 +1100,7 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
 - **Reported on drift:** `mirror runtime diagnose` emits a
   `loose_permissions` finding (severity: attention) when the mirror home or
   database is group/other-accessible, including the exact `chmod` to run.
-- **Pre-write backup:** a front-door write that can replace or delete what the
+- **Pre-write snapshot:** a front-door write that can replace or delete what the
   home holds first snapshots the database (WAL-safe `VACUUM INTO`) to
   `<mirror home>/backups/` `frontdoor-pre-write-backup.db`: an identity edit,
   a deletion, a session's start and end, and every other write but a turn's.
@@ -1142,7 +1156,7 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
     old.
   - Archives are removed 30 days after the date in their name, when the next
     one is made. `mirror backup` makes one whenever you ask.
-- **Deletion backup:** deleting a journey with its records, from
+- **Deletion snapshot:** deleting a journey with its records, from
   `mirror journey delete` or from Mirror Desktop, first copies the whole
   database to `<mirror home>/backups/`
   `pre-journey-deletion-<slug>-<UTC stamp>-<random>.db`, mode `0600`, and
@@ -1151,7 +1165,24 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   so does a host's deletion of one Conversation, named
   `pre-conversation-deletion-<id>-…` (CR234). The name is never reused and
   Mirror never removes the file: each deletion leaves one complete copy of the
-  database, what was deleted included, until you delete it yourself.
+  database, what was deleted included, until you delete it yourself. A persona's
+  rename from Mirror Desktop leaves one too, named `pre-persona-rename-…` (CR248).
+- **Migration snapshot:** a version that has to migrate the database first copies it
+  to `<mirror home>/backups/` `frontdoor-pre-migration-backup.db`, which the next
+  migration replaces. A migration that Mirror Desktop asks for keeps a copy of its
+  own instead, named `pre-migration-<id>-…`, and Mirror never removes that one.
+- **Where every copy goes:** the archives, and every snapshot, before a write, a
+  migration, a deletion, or a persona's rename, go into `<mirror home>/backups/`. If
+  you make that folder a link, to keep your archives in a synced folder for one,
+  every copy follows it (CR227).
+  - What that means for a deletion: the journey, persona, or Conversation you
+    deleted is still in the folder the link leads to. It is in the deletion's
+    snapshot until you remove the file, in the pre-write snapshot until the next
+    write that takes one, and in the archives made while it existed until they are
+    30 days old. A sync service may keep a file you removed for a while longer.
+  - Mirror says where that is. `mirror journey delete` names the folder before you
+    confirm, and `mirror runtime diagnose` names it, as a note, for any home whose
+    `backups/` leads outside it.
 
 ### Identity (CV4 user home)
 

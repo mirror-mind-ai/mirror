@@ -17,9 +17,10 @@
 // `#conversation/importedConversations.ts`; this file parses, opens, and
 // prints. Nothing here is offered to a model: no MCP tool, no skill.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseArchiveStamp, RETENTION_DAYS } from "#backup/zipBackup.ts";
+import { archivesMadeSince, type DatedArchive } from "#backup/backupsLocation.ts";
+import { RETENTION_DAYS } from "#backup/zipBackup.ts";
 import {
   countLiveSessionsByFolder,
   type ImportedConversation,
@@ -311,18 +312,12 @@ function backupsHoldingCopies(dbPath: string, removed: readonly ImportedConversa
   // An archive made before the earliest removed import cannot hold any of them.
   const since = Math.min(...removed.map((item) => Date.parse(item.importedAt)));
   const backupsDir = join(dirname(dbPath), "backups");
-  const archives = existsSync(backupsDir)
-    ? readdirSync(backupsDir)
-        .map((name) => ({ name, made: parseArchiveStamp(name) }))
-        .filter((entry): entry is { name: string; made: Date } => entry.made !== null)
-        .filter((entry) => entry.made.getTime() >= since)
-        .sort((a, b) => a.made.getTime() - b.made.getTime())
-    : [];
+  const archives = archivesMadeSince(backupsDir, since);
   const preWrite = backupPathFor(dbPath);
   const lines: string[] = [];
   if (archives.length > 0) {
-    const oldest = localDay((archives[0] as { made: Date }).made);
-    const newest = localDay((archives[archives.length - 1] as { made: Date }).made);
+    const oldest = localDay((archives[0] as DatedArchive).made);
+    const newest = localDay((archives[archives.length - 1] as DatedArchive).made);
     const made = oldest === newest ? oldest : `${oldest} to ${newest}`;
     lines.push(
       `  ${plural(archives.length, "dated archive")} in ${backupsDir}, made ${made} ` +

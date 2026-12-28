@@ -743,11 +743,9 @@ rm -f memory.db-wal memory.db-shm   # stale sidecars must not replay over the re
 chmod 600 memory.db
 ```
 
-The restore semantics (verify, copy back, clear sidecars) are implemented and
-tested in `ts/src/frontDoor/liveBackup.ts` (`restoreFromBackup`); the manual
-steps above are their operator form, with the copy aside added. The pre-write
-snapshot reaches back only to the last write that took one; for anything
-older, restore a dated archive.
+Nothing in Mirror restores a snapshot for you, and a test runs these steps as
+they are written here. The pre-write snapshot reaches back only to the last
+write that took one; for anything older, restore a dated archive.
 
 ### Recovery — restore a dated archive
 

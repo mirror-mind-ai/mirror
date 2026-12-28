@@ -16,6 +16,9 @@
 // id. Prose is not searched: a slug in the words of any row is a word, and both
 // operations keep words as they were written. The `text` places are the ones
 // the residue tests write and expect back.
+//
+// A deleted memory's id is named out of a schema scan's sight too, and
+// `references.unseen` lists where (CR226). A residue run follows it the same way.
 
 import type { Database } from "#db/database.ts";
 
@@ -244,6 +247,17 @@ export const JOURNEY_INVENTORY = {
       "builder_refinement_cursors.active_refinement_story_id",
       "builder_refinement_cursors.active_change_request_id",
     ],
+    /** Where a memory's id is named and no foreign key says so (CR226). */
+    unseen: {
+      /** A consolidation's sources, a JSON array: the row goes with the memory. */
+      deleted: ["consolidations.source_memory_ids"],
+      /**
+       * Inside words, which stay as they were written: a merged memory's
+       * "Merged from: …", the search index over it, and a shadow scan's prompt,
+       * where the ledger is set to keep prompts.
+       */
+      kept: ["memories.context", "memories_fts.context", "llm_calls.prompt"],
+    },
   },
 } as const;
 

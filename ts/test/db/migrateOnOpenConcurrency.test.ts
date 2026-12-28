@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 
-import { sha256File } from "#db/backupGate.ts";
 import { bootstrapDatabase } from "#db/bootstrap.ts";
 import { openDatabaseReadOnly } from "#db/database.ts";
 import { ensureMigratedOnOpen, migrationBackupPathFor } from "#db/migrateOnOpen.ts";
-import { restoreFromBackup } from "#frontDoor/liveBackup.ts";
+import { restoreByTheGuide } from "#helpers/guideRestore.ts";
 import { regressToPre017 } from "#helpers/legacyDb.ts";
 import { createJourney } from "#journey/journeyWrite.ts";
 
@@ -148,7 +147,7 @@ test("the pre-migration backup captures the pre-017 state and migrate-on-open re
     }
 
     // Simulate a crash that lost the migration: restore the pre-migration backup.
-    restoreFromBackup({ path: backupPath, sha256: sha256File(backupPath) }, dbPath);
+    restoreByTheGuide(dbPath, relative(dirname(dbPath), backupPath));
     assert.ok(!migrationIds(dbPath).includes("017_journey_parent_column"), "restored to pre-017");
 
     // Re-running migrate-on-open resumes cleanly.

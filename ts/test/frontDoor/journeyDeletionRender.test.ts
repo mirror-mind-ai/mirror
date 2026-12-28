@@ -2,7 +2,8 @@
 //
 // The preview is read by a person before they confirm, so it says in words what
 // goes, what stays and stops pointing at something deleted, and what is cleared.
-// The receipt says the same of what was done, and names the backup once.
+// The receipt says the same of what was done, and names the snapshot once. Both say
+// where the copies that still hold the journey are (CR227).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -10,9 +11,12 @@ import {
   renderJourneyDeletionPreview,
   renderJourneyDeletionReceipt,
 } from "#frontDoor/render/journeyDeletion.ts";
-import type { JourneyDeletionPreview } from "#journey/journeyDeletion.ts";
+import type { JourneyDeletionCopies, JourneyDeletionPreview } from "#journey/journeyDeletion.ts";
 
 const DIGEST = "ab".repeat(32);
+
+/** A home whose `backups/` is its own folder, with no archive of the journey's time. */
+const OWN_FOLDER: JourneyDeletionCopies = { folder: "/b", outsideHome: false, archives: 0 };
 
 function preview(changes: Partial<JourneyDeletionPreview> = {}): JourneyDeletionPreview {
   return {
@@ -33,7 +37,13 @@ function preview(changes: Partial<JourneyDeletionPreview> = {}): JourneyDeletion
       refinement_cursors: 0,
       descriptors: 0,
     },
-    contents: { messages: 0, conversation_embeddings: 0, llm_calls: 0, memory_access_log: 0 },
+    contents: {
+      messages: 0,
+      conversation_embeddings: 0,
+      llm_calls: 0,
+      memory_access_log: 0,
+      consolidations: 0,
+    },
     detached: {
       memories: 0,
       runtime_sessions: 0,
@@ -44,6 +54,7 @@ function preview(changes: Partial<JourneyDeletionPreview> = {}): JourneyDeletion
     extensions: [],
     bindings: [],
     cleared: { default_journey: false, operating_mode: false, session_modes: 0 },
+    kept: { consolidation_changes: 0 },
     digest: DIGEST,
     ...changes,
   };
@@ -65,7 +76,13 @@ const FULL = preview({
     refinement_cursors: 0,
     descriptors: 1,
   },
-  contents: { messages: 41, conversation_embeddings: 1, llm_calls: 0, memory_access_log: 7 },
+  contents: {
+    messages: 41,
+    conversation_embeddings: 1,
+    llm_calls: 0,
+    memory_access_log: 7,
+    consolidations: 5,
+  },
   detached: {
     memories: 2,
     runtime_sessions: 1,
@@ -79,6 +96,7 @@ const FULL = preview({
   ],
   bindings: [{ extension: "maestro", capability: "context" }],
   cleared: { default_journey: true, operating_mode: true, session_modes: 2 },
+  kept: { consolidation_changes: 2 },
 });
 
 const FULL_CHANGES = `Deleted:
@@ -93,6 +111,7 @@ const FULL_CHANGES = `Deleted:
   41 messages
   1 conversation summary embedding
   7 memory access log entries
+  5 consolidations drawn from its memories
 
 Deleted from extensions:
   extension 'maestro': 2 rows in 'ext_maestro_overlays'
@@ -102,6 +121,7 @@ Deleted from extensions:
 Kept:
   2 memories of other journeys came from these conversations; they stay, and stop pointing at the deleted conversation
   1 session of another journey used one of these conversations; it stays, and stops pointing at the deleted conversation
+  2 accepted consolidations already changed your identity or other journeys' memories. Those changes stay.
 
 No longer naming the journey:
   the default journey (the default persona stays)
@@ -113,12 +133,14 @@ test("the preview says what goes, what stays, what is cleared, and the command t
   assert.equal(
     renderJourneyDeletionPreview(FULL, {
       command: `mirror journey delete billing --confirm ${DIGEST}`,
-      backupsDir: "/home/ana/.mirror-minds/ana/backups",
+      copies: { folder: "/home/ana/Dropbox/ana/backups", outsideHome: true, archives: 7 },
     }),
     `Journey 'billing': nothing has changed. Deleting it would change this.
 
 ${FULL_CHANGES}
-The whole database is copied to /home/ana/.mirror-minds/ana/backups first. Mirror never removes that copy.
+Mirror first takes a snapshot of the whole database, in /home/ana/Dropbox/ana/backups, and never removes it.
+That folder is outside this home: its backups/ leads there.
+7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
 
 To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
@@ -130,14 +152,15 @@ test("an empty journey's preview lists the journey alone", () => {
   assert.equal(
     renderJourneyDeletionPreview(preview(), {
       command: `mirror journey delete billing --confirm ${DIGEST}`,
-      backupsDir: "/b",
+      copies: OWN_FOLDER,
     }),
     `Journey 'billing': nothing has changed. Deleting it would change this.
 
 Deleted:
   the journey 'billing'
 
-The whole database is copied to /b first. Mirror never removes that copy.
+Mirror first takes a snapshot of the whole database, in /b, and never removes it.
+No archive there holds this journey.
 
 To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
@@ -145,24 +168,27 @@ To delete exactly this, run:
   );
 });
 
-test("the receipt says what was deleted and names the backup once", () => {
+test("the receipt says what was deleted, and names the snapshot once, where it really is", () => {
   const text = renderJourneyDeletionReceipt({
     journeyId: "billing",
     tree: { roots: [] } as never,
     deleted: FULL,
+    // The path the core wrote to goes through the home's link; the folder it leads to is named.
     backup: {
-      path: "/b/pre-journey-deletion-billing-20261130T120000Z-0123456789ab.db",
+      path: "/home/ana/.mirror-minds/ana/backups/pre-journey-deletion-billing-20261130T120000Z-0123456789ab.db",
       sha256: "0".repeat(64),
       sizeBytes: 3 * 1024 * 1024 + 512 * 1024,
     },
+    copies: { folder: "/home/ana/Dropbox/ana/backups", outsideHome: true, archives: 1 },
   });
   assert.equal(
     text,
     `Deleted journey 'billing'.
 
 ${FULL_CHANGES}
-Backup: /b/pre-journey-deletion-billing-20261130T120000Z-0123456789ab.db (3.5 MB)
+Snapshot: /home/ana/Dropbox/ana/backups/pre-journey-deletion-billing-20261130T120000Z-0123456789ab.db (3.5 MB)
 It is the whole database as it was before the deletion. Mirror never removes it: delete the file when you no longer need it.
+1 archive made there since this journey began holds it too. It is removed 30 days after it was made.
 `,
   );
   assert.equal(text.match(/never removes/gu)?.length, 1);
@@ -170,7 +196,7 @@ It is the whole database as it was before the deletion. Mirror never removes it:
 
 test("every kind of kept record has its own words, singular and plural", () => {
   const kept = (detached: JourneyDeletionPreview["detached"]) =>
-    renderJourneyDeletionPreview(preview({ detached }), { command: "c", backupsDir: "/b" })
+    renderJourneyDeletionPreview(preview({ detached }), { command: "c", copies: OWN_FOLDER })
       .split("\n")
       .filter((line) => line.includes(" stay"));
   assert.deepEqual(
@@ -205,6 +231,24 @@ test("every kind of kept record has its own words, singular and plural", () => {
   );
 });
 
+test("one consolidation, and one change that stays, are said in the singular", () => {
+  const text = renderJourneyDeletionPreview(
+    preview({
+      contents: { ...preview().contents, consolidations: 1 },
+      kept: { consolidation_changes: 1 },
+    }),
+    { command: "c", copies: OWN_FOLDER },
+  );
+  const lines = text.split("\n");
+  assert.ok(lines.includes("  1 consolidation drawn from its memories"), text);
+  assert.ok(
+    lines.includes(
+      "  1 accepted consolidation already changed your identity or another journey's memories. That change stays.",
+    ),
+    text,
+  );
+});
+
 test("what the database holds is printed escaped, so it cannot forge a line of the preview", () => {
   const text = renderJourneyDeletionPreview(
     preview({
@@ -212,7 +256,7 @@ test("what the database holds is printed escaped, so it cannot forge a line of t
       extensions: [{ extension: "x\ny", table: "ext_t\nu", rows: 1 }],
       bindings: [{ extension: "e\nf", capability: "c\nd" }],
     }),
-    { command: "c", backupsDir: "/b" },
+    { command: "c", copies: OWN_FOLDER },
   );
   assert.ok(text.includes("Journey 'a\\nDeleted:\\n  nothing': nothing has changed."), text);
   assert.ok(text.includes("  extension 'x\\ny': 1 row in 'ext_t\\nu'"), text);
