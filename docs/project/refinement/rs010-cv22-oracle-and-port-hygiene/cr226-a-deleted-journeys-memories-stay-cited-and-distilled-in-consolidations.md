@@ -58,19 +58,29 @@ two CR records, two validations, two closures. Batched because both change what 
 journey's deletion leaves behind, and both change its preview, its receipt, and
 REFERENCE's account of it.
 
-This CR's part of the plan, pending Navigator approval:
+Resumed on 2026-12-25, at the Navigator's direction, while CR233's soak runs. The plan was
+reviewed on 2026-12-03 and is rewritten in CR227's record, the review with it.
 
-- **Decision required at approval** (CR227's decision 1). Recommended: every
-  consolidation that cites a deleted memory goes with it, whatever its status, as a
-  deleted conversation's provider calls go. What an accepted one wrote stays where it was
-  written. The alternative keeps an accepted one as history, the deleted ids removed from
-  its sources.
-- The deletion's rule 2 gains consolidations. The preview counts them and the accepted
-  among them, the digest covers both, and the text preview and receipt say them in words.
+Approved by the Navigator the same day. Driver `@viniciusteles`, Delivery the branch
+`cr226-cr227`. This CR's part of the plan:
+
+- **Decided at approval** (CR227's decision 1), as recommended: every consolidation that
+  cites a deleted memory goes with it, whatever its status, as a deleted conversation's
+  provider calls go. What an accepted one wrote stays where it outlives the journey. The
+  alternative kept an accepted one as history, the deleted ids removed from its sources.
+- The deletion's rule 2 gains consolidations, by one condition that the count and the
+  deletion share, guarded against a row whose sources are not valid JSON.
+- The preview counts them and, apart, the accepted ones whose change stays: an identity
+  update, a shadow observation, or a merge filed under another journey. A merge filed
+  under the deleted journey is that journey's own memory and goes with it, so it is not
+  promised. The digest covers both counts, and the text preview and receipt say them in
+  words.
 - The inventory names the references no schema scan can see: a memory's id in a JSON
   column (`consolidations.source_memory_ids`, deleted) and in words (a merged memory's
-  `Merged from:`, kept). The residue test gains a memory-id run that fails when a deleted
-  memory's id is left in any column the inventory does not keep.
+  `Merged from:`, and a shadow scan's prompt where the ledger is set to keep prompts,
+  both kept). The residue test gains a memory-id run that fails when a deleted memory's id is left in any column the inventory
+  does not keep, and shows first that every place it lists held the id.
+- It is the first of the plan's two commits.
 - No existing row is repaired: in both of the Navigator's homes no pending or rejected
   consolidation cites a missing memory (Planning reads, below).
 
@@ -112,6 +122,25 @@ and only counts were read.
 - **Scan prompts.** `consolidate scan` and `shadow scan` log their calls under the roles
   `consolidation` and `shadow_scan`, with the clustered memories' text in the prompt and no
   link to the memories. The development home's `llm_calls` holds no row with either role.
+  *Corrected on 2026-12-25: the ledger stores a prompt only when `MEMORY_LOG_LLM_CALLS` is
+  `full`, and by default stores none
+  ([CR249](cr249-a-deleted-journeys-words-stay-in-stored-prompts-of-unlinked-calls.md)).*
+
+### Planning reads, 2026-12-25
+
+Read again as on 2026-12-03, counts only. The whole reading is in
+[CR227's evidence](cr227-full-copies-of-the-database-land-wherever-backups-leads.md#planning-reads-2026-12-25).
+
+- **The counts are unchanged:** 60 consolidations in each home, 11 pending, 32 accepted, 17
+  rejected, the newest from 2026-06-18.
+- **How often it bites, which Impact calls unknown: today, not at all.** In production no
+  pending proposal could write a deleted journey's words back. Ten are merges within one
+  journey, which answer `source_not_found` once it is gone, and the eleventh cites only
+  memories with no journey. Their text would stay in the table. Six accepted clusters span
+  journeys, so a later scan can propose one that writes back.
+- **Most of what an accepted merge wrote goes with its journey.** On the journey with the
+  most, 8 accepted consolidations cite its memories and 4 of them wrote something that
+  outlives it. On the next, 7 do and none did.
 
 ## Outcome
 
