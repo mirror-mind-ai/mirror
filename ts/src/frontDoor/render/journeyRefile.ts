@@ -14,7 +14,7 @@
 import type { PlacesHeld, RefilePreview, UnknownJourneyName } from "#journey/journeyRefile.ts";
 import { clipCodePoints } from "#util/clipCodePoints.ts";
 import { pyRepr, pySplitWhitespace } from "#util/pythonText.ts";
-import { heldInWords, joined } from "./journeyPlaces.ts";
+import { joined, recordsInWords } from "./journeyPlaces.ts";
 
 /** The commands the list ends with, for the home it was asked of. */
 export interface RefileCommands {
@@ -27,12 +27,6 @@ export interface RefileCommands {
 const TITLE_WIDTH = 60;
 /** The names' column stops growing here, so one long name does not push every line out. */
 const NAME_WIDTH = 28;
-
-/** What the places hold, in words. A pseudo-session's id is its session, already counted. */
-function words(places: PlacesHeld): string[] {
-  const { session_ids: _, ...held } = places;
-  return heldInWords("runtime_sessions" in places ? held : places);
-}
 
 function titled(title: string | null): string {
   if (title === null) return "";
@@ -61,7 +55,7 @@ export function renderUnknownNames(
   }
   const width = Math.min(NAME_WIDTH, Math.max(...names.map(({ name }) => pyRepr(name).length)));
   const line = ({ name, places, newestTitle }: UnknownJourneyName): string =>
-    `  ${pyRepr(name).padEnd(width)}  ${words(places).join(", ")}${titled(newestTitle)}`;
+    `  ${pyRepr(name).padEnd(width)}  ${recordsInWords(places).join(", ")}${titled(newestTitle)}`;
   /** One name's memories, or several names'. */
   const whose = (entries: readonly UnknownJourneyName[]): string =>
     entries.length === 1 ? "Its" : "Their";
@@ -130,7 +124,7 @@ export function renderRefilePreview(preview: RefilePreview, command: string): st
   return `${[
     `Nothing has changed. This would file these records ${destination(journeyId)}:`,
     "",
-    ...names.map(({ name, places }) => `  ${pyRepr(name)}: ${joined(words(places))}`),
+    ...names.map(({ name, places }) => `  ${pyRepr(name)}: ${joined(recordsInWords(places))}`),
     "",
     journeyId === null
       ? "Afterwards nothing says which name they were under."
@@ -163,7 +157,7 @@ export function renderRefileReceipt(
       : `${quoted.slice(0, -1).join(", ")}, or ${quoted.at(-1)}`;
   const { archive, namesLeft, list } = after;
   return `${[
-    `Filed ${destination(filed.journeyId)}: ${joined(words(together(filed.names)))}.`,
+    `Filed ${destination(filed.journeyId)}: ${joined(recordsInWords(together(filed.names)))}.`,
     `Nothing is filed under ${names} any more.`,
     `Archive: ${archive} (verified)`,
     namesLeft === 0

@@ -36,6 +36,7 @@ import {
   readExtensionPlugin,
 } from "#extensions/extensionPlugin.ts";
 import { identityKeyBreaksGrammar, SLUG_KEYED_LAYERS } from "#identity/identityKey.ts";
+import { countRecordsUnderUnknownNames } from "#journey/journeyRefile.ts";
 import {
   hasOpenRouterKey,
   keyFileInstruction,
@@ -382,6 +383,47 @@ export function backupsLocationNotes(
       meaning:
         "Every copy Mirror makes of the whole database goes there: the archives, the snapshot " +
         "before a change, and the one before a deletion, which Mirror never removes.",
+    },
+  ];
+}
+
+/**
+ * CR250: records filed under names no journey has, which no journey shows.
+ *
+ * A note, by the rule above: nothing is wrong that a person has to repair, and a
+ * finding would hold a long-lived home at "attention needed" until its last old
+ * name was dealt with. It gives the counts and never a name. A name can be anything
+ * a model answered with, and people paste this report into issues.
+ *
+ * A database that cannot be read says nothing here; other findings say why.
+ */
+export function unknownJourneyNotes(
+  report: Pick<RuntimeStatusReport, "db_path" | "db_exists">,
+): DiagnosisNote[] {
+  if (report.db_path === null || !report.db_exists) return [];
+  let under: { names: number; records: number };
+  try {
+    const db = openDatabaseReadOnly(report.db_path);
+    try {
+      under = countRecordsUnderUnknownNames(db);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+  const { names, records } = under;
+  if (names === 0) return [];
+  const them = records === 1 ? "it" : "them";
+  return [
+    {
+      code: "records_under_unknown_journeys",
+      detail:
+        `${records} ${records === 1 ? "record is" : "records are"} filed under ` +
+        `${names} ${names === 1 ? "name" : "names"} no journey has`,
+      meaning:
+        `No journey shows ${them}. \`mirror journey refile\` lists ${them}, ` +
+        `and files ${them} where you choose.`,
     },
   ];
 }

@@ -277,8 +277,31 @@ test("each refusal is one line saying what to do, exits 1, and writes nothing", 
     w,
     rename("kobana-billing", "orphan-slug"),
     "Error: no journey was renamed: 'orphan-slug' is already in use, though no journey has it: " +
-      "held by 1 conversation and 3 tasks. Choose another slug.",
+      "held by 1 conversation and 3 tasks. Choose another slug, or file them elsewhere first with " +
+      "`mirror journey refile orphan-slug --to <slug>`.",
     before,
+  );
+});
+
+test("a slug that old records hold is free for a rename once they are filed under the journey (CR250)", () => {
+  const w = world();
+  add(w, "kobana-billing");
+  sql(
+    w,
+    "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES ('t-1', 'billing', 'x', ?, ?)",
+    NOW,
+    NOW,
+  );
+  assert.equal(w.run("journey", "rename", "kobana-billing", "billing").status, 1);
+
+  const filed = w.run("journey", "refile", "billing", "--to", "kobana-billing", "--apply");
+  assert.equal(filed.status, 0, filed.stderr);
+  const renamed = w.run("journey", "rename", "kobana-billing", "billing");
+
+  assert.equal(renamed.status, 0, renamed.stderr);
+  assert.match(
+    renamed.stdout,
+    /^Renamed journey 'kobana-billing' to 'billing'\.\n\nFollowed:\n {2}1 task\n/u,
   );
 });
 

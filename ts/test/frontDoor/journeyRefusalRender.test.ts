@@ -169,6 +169,13 @@ test("a rename's refusals name the new slug, and say what holds it in words (CV9
       "held by 1 child journey, 1 task, the default journey, 66 closed sessions' modes, " +
       "and 2 rows of extension table 'ext_session_export_log'. Choose another slug.",
   );
+  // What a refile can clear says so. A child's parent, above and below, it cannot.
+  assert.equal(
+    renamed("journey_slug_in_use", ["memories=1", "ext_probe_notes.journey=1"]),
+    "Error: no journey was renamed: 'billing' is already in use, though no journey has it: " +
+      "held by 1 memory and 1 row of extension table 'ext_probe_notes'. Choose another slug, " +
+      "or file them elsewhere first with `mirror journey refile billing --to <slug>`.",
+  );
   assert.equal(
     renamed("journey_slug_in_use", ["children_column=2"]),
     "Error: no journey was renamed: 'billing' is already in use, though no journey has it: " +

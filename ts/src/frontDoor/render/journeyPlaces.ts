@@ -51,6 +51,15 @@ export function heldInWords(places: Readonly<Record<string, number>>): string[] 
   });
 }
 
+/**
+ * What the places hold, as records a person has. A pseudo-session's id is left out:
+ * its row is a session, already counted.
+ */
+export function recordsInWords(places: Readonly<Record<string, number>>): string[] {
+  const { session_ids: _, ...records } = places;
+  return heldInWords("runtime_sessions" in places ? records : places);
+}
+
 /** The places a refusal carries, as `<place>=<rows>`. */
 export function placesOf(populated: readonly string[]): Record<string, number> {
   return Object.fromEntries(

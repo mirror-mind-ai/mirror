@@ -37,6 +37,7 @@ import {
   renderRuntimeDiagnosis,
   rootStateFindings,
   staleRevertGateFindings,
+  unknownJourneyNotes,
 } from "#runtime/diagnose.ts";
 import {
   checkUpdateAvailability,
@@ -367,7 +368,8 @@ export async function runRuntimeReadRoute(
       ...(await probeModelPins(null, "")),
     ];
     // A note is said and not counted: the exit code is the findings' alone (CR227).
-    writeOut(io, renderRuntimeDiagnosis(findings, backupsLocationNotes(report)));
+    const notes = [...backupsLocationNotes(report), ...unknownJourneyNotes(report)];
+    writeOut(io, renderRuntimeDiagnosis(findings, notes));
     return findings.length === 0 ? 0 : 1;
   }
 

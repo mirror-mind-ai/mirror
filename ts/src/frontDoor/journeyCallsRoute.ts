@@ -44,6 +44,7 @@ import {
   previewJourneyDeletion,
   readJourneyDeletionCopies,
 } from "#journey/journeyDeletion.ts";
+import { readPlacesUnder } from "#journey/journeyRefile.ts";
 import { previewJourneyRename, renameJourney } from "#journey/journeyRename.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 import {
@@ -206,6 +207,8 @@ export function runJourneyCreateRoute(
     // An empty path would resolve to the working directory, which nobody named.
     if (path !== undefined && path.trim() === "")
       throw new JourneyCallRejectedError("invalid_path");
+    // Read before the call: afterwards they are the journey's own (CR250).
+    const carried = readPlacesUnder(dbPath, slug);
     const { tree } = addJourney(dbPath, {
       slug,
       name: parsed.values.get("--name") ?? nameFromSlug(slug),
@@ -219,6 +222,7 @@ export function runJourneyCreateRoute(
       name: created?.name ?? slug,
       parent,
       projectPath: typeof created?.projectPath === "string" ? created.projectPath : null,
+      carried,
     });
   });
 }

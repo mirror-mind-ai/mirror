@@ -58,7 +58,8 @@ mirror journey move JOURNEY --root
 - `--path` is the journey's project folder: an existing directory.
 - A created or moved journey goes last among its new siblings. A journey moves
   with its child journeys and its records.
-- Present the output, including the next step `create` prints.
+- Present the output, including the next step `create` prints. When the name
+  already carried records, `create` says what the journey took: relay that line.
 - A refusal is one `Error:` line that says what to do, and nothing was written.
   Relay it. Do not retry with a value the user did not give.
 

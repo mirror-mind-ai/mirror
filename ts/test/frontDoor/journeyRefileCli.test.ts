@@ -373,3 +373,21 @@ test("`journey refile --help` answers its usage, and lists nothing", () => {
   );
   assert.ok(!help.stdout.includes("billing-api"));
 });
+
+test("`runtime diagnose` says so in a note, and answers the same with it and without it", () => {
+  const w = world();
+  add(w, "kobana");
+  // Each run is one front-door log line, and a line that is not an error changes nothing here.
+  const without = w.run("runtime", "diagnose");
+  task(w, "t-1", "printer", "Buy toner");
+
+  const said = w.run("runtime", "diagnose");
+
+  const note =
+    "\n[note] records_under_unknown_journeys: 1 record is filed under 1 name no journey has\n" +
+    "No journey shows it. `mirror journey refile` lists it, and files it where you choose.\n";
+  assert.ok(said.stdout.includes(note), said.stdout);
+  assert.equal(said.stdout.replace(note, ""), without.stdout);
+  assert.equal(said.status, without.status);
+  assert.ok(!said.stdout.includes("printer"));
+});

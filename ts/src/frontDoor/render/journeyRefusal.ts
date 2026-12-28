@@ -13,6 +13,7 @@
 // compile until it has a line here.
 
 import type { JourneyCallRejectedError, JourneyCallRejection } from "#journey/journeyCalls.ts";
+import { journeyPlaces } from "#journey/journeyInventory.ts";
 import { PROGRAM } from "#util/program.ts";
 import { pyRepr } from "#util/pythonText.ts";
 import { shellWord } from "#util/shellWord.ts";
@@ -58,16 +59,28 @@ type Reason = (context: JourneyRefusalContext, populated: readonly string[]) => 
 
 const GRAMMAR = "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.";
 
+/** The places a refile refuses, by the inventory's decision (CR250). */
+const NOT_REFILED: ReadonlySet<string> = new Set(
+  journeyPlaces()
+    .filter((place) => place.refile === "refused")
+    .map((place) => place.id),
+);
+
 /**
  * A new slug in use, in words (CV9.DS11.US2): what holds it, by the call's
- * `<place>=<rows>`. A slug that is a journey is said so.
+ * `<place>=<rows>`. A slug that is a journey is said so. When only what a refile
+ * moves holds it, the refusal ends with the command that clears it (CR250).
  */
 function inUse(slug: string, populated: readonly string[]): string {
   const places = placesOf(populated);
   if ("journey" in places) return `${pyRepr(slug)} is already a journey. Choose another slug.`;
+  const held = `held by ${joined(heldInWords(places))}`;
+  const clears = Object.keys(places).every((place) => !NOT_REFILED.has(place));
   return (
-    `${pyRepr(slug)} is already in use, though no journey has it: held by ${joined(heldInWords(places))}. ` +
-    "Choose another slug."
+    `${pyRepr(slug)} is already in use, though no journey has it: ${held}. Choose another slug` +
+    (clears
+      ? `, or file them elsewhere first with \`${PROGRAM} journey refile ${shellWord(slug)} --to <slug>\`.`
+      : ".")
   );
 }
 
