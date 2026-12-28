@@ -20,7 +20,7 @@ import type { EmbeddingProvider, EmbeddingResult } from "#providers/embedding.ts
 import type { LlmProvider, LlmRequest, LlmResponse } from "#providers/llm.ts";
 
 const SESSION = "/sessions/desktop-journey-0001.jsonl";
-const JOURNEY = "personal-growth";
+const JOURNEY = "my-mirror";
 const NAMED = "strategist";
 const ROUTED = "writer";
 

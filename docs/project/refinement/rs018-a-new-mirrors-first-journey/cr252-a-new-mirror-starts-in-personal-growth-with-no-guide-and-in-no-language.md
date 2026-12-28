@@ -67,8 +67,29 @@ Tests first: `ts/test/init/createHome.test.ts`, `ts/test/init/init.test.ts`,
 
 ## Evidence
 
-Pending.
+- Built test first on `cr252-a-new-mirror-starts-in-my-mirror`, cut from `main` at
+  `9487a061`. New `ts/test/init/newMirrorFirstJourney.test.ts` (8 tests, the request's
+  acceptance), four seed tests in `ts/test/seed/seed.test.ts`, one in
+  `ts/test/seed/seedYaml.test.ts`, three in `ts/test/init/init.test.ts`: 15 failing before the
+  change.
+- Code: `loadJourneyContent` reads `default_persona`; `seedJourneys` refuses a persona the home
+  lacks and merges the name into the Journey's metadata; `initUserHome` takes `language` and
+  copies `templates/locales/<language>/identity` over the tree; `createHome` takes `language`,
+  refuses `invalid_language`, and answers `language`.
+- Templates: `journeys/personal-growth.yaml` removed; `journeys/my-mirror.yaml`,
+  `personas/mirror-guide.yaml` and `locales/pt-BR/identity/journeys/my-mirror.yaml` added;
+  the templates' README and `docs/getting-started.md` follow.
+- Tests that create a home from the shipped templates follow it to `my-mirror`; the two
+  helpers that need a Journey with no default persona (`deliverContext.test.ts`,
+  `personaRouter.test.ts`) remove it, citing this CR. Tests that build their own tree keep
+  `personal-growth`.
+- Mutations, each failing the tests: no merge of the metadata (1), no check of the persona (2),
+  no locale overlay (2).
+- Suites in a clean environment: typecheck clean, lint with the standing warning, 4,212 tests,
+  4,208 pass, 3 skipped, 1 fail (`diagnose.test.ts:323`, the standing failure). The pack
+  contents guard is clean (562 files).
 
 ## Outcome
 
-Open.
+Built, not merged, not pushed, not released. The Navigator reads the Guide's and My Mirror's
+texts before any preview.

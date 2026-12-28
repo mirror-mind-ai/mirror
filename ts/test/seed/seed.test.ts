@@ -333,3 +333,103 @@ test("CR104: seed refuses a journey or persona file whose key breaks the grammar
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// CR252: a Journey template names its default persona.
+
+function rowMetadata(db: WritableDatabase, layer: string, key: string): unknown {
+  const raw = db
+    .prepare("SELECT metadata FROM identity WHERE layer = ? AND key = ?")
+    .get(layer, key)?.metadata as string | null | undefined;
+  return raw == null ? raw : JSON.parse(raw);
+}
+
+function writeGuideTree(root: string, journeyYaml: string): void {
+  buildIdentityRoot(root);
+  mkdirSync(join(root, "personas"), { recursive: true });
+  writeFileSync(
+    join(root, "personas", "guide.yaml"),
+    "persona_id: guide\nname: Guide\nsystem_prompt: I guide.\n",
+  );
+  mkdirSync(join(root, "journeys"), { recursive: true });
+  writeFileSync(join(root, "journeys", "start.yaml"), journeyYaml);
+}
+
+test("a Journey template's default_persona is written to the Journey's metadata", () => {
+  const { db, cleanup } = tempDb();
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seed-default-"));
+  try {
+    writeGuideTree(root, "journey_id: start\nname: Start\ndefault_persona: guide\n");
+    const result = runSeed(db, root);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(rowMetadata(db, "journey", "start"), { default_persona: "guide" });
+    assert.doesNotMatch(rowContent(db, "journey", "start") ?? "", /guide/);
+  } finally {
+    db.close();
+    cleanup();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a default_persona the home does not hold is a seed error, and the Journey is not written", () => {
+  const { db, cleanup } = tempDb();
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seed-orphan-"));
+  try {
+    writeGuideTree(root, "journey_id: start\nname: Start\ndefault_persona: nobody\n");
+    const result = runSeed(db, root);
+    assert.equal(result.errors.length, 1);
+    assert.match(result.errors[0] ?? "", /^journey\/start: .*nobody/);
+    assert.equal(rowContent(db, "journey", "start"), undefined);
+  } finally {
+    db.close();
+    cleanup();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a default_persona the home holds outside the templates is accepted", () => {
+  const { db, cleanup } = tempDb();
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seed-own-"));
+  try {
+    writeGuideTree(root, "journey_id: start\nname: Start\ndefault_persona: mine\n");
+    db.prepare(
+      "INSERT INTO identity (id, layer, key, content, created_at, updated_at) VALUES ('p', 'persona', 'mine', 'Mine.', 't', 't')",
+    ).run();
+    const result = runSeed(db, root);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(rowMetadata(db, "journey", "start"), { default_persona: "mine" });
+  } finally {
+    db.close();
+    cleanup();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a forced seed merges default_persona into what the Journey's metadata holds", () => {
+  const { db, cleanup } = tempDb();
+  const root = mkdtempSync(join(tmpdir(), "mirror-core-seed-merge-"));
+  try {
+    writeGuideTree(root, "journey_id: start\nname: Start\ndefault_persona: guide\n");
+    runSeed(db, root);
+    db.prepare("UPDATE identity SET metadata = ? WHERE layer = 'journey' AND key = 'start'").run(
+      JSON.stringify({ project_path: "/work/start", default_persona: "someone" }),
+    );
+    const result = runSeed(db, root, { force: true });
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(rowMetadata(db, "journey", "start"), {
+      project_path: "/work/start",
+      default_persona: "guide",
+    });
+
+    // A template that names no persona leaves the metadata as it is.
+    writeFileSync(join(root, "journeys", "start.yaml"), "journey_id: start\nname: Start\n");
+    runSeed(db, root, { force: true });
+    assert.deepEqual(rowMetadata(db, "journey", "start"), {
+      project_path: "/work/start",
+      default_persona: "guide",
+    });
+  } finally {
+    db.close();
+    cleanup();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

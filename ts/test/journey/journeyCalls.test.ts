@@ -26,7 +26,7 @@ import {
 } from "#journey/journeyCalls.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 
-const SEEDED = "personal-growth";
+const SEEDED = "my-mirror";
 const DESCRIPTION = "A place for the work this test needs.";
 
 function home(): string {
@@ -106,7 +106,7 @@ test("a created Journey has Python's template, its name, and comes last among it
   assert.equal(created.version, "1.0.0");
   assert.equal(created.metadata, '{"display_name":"Writing","sibling_position":1}');
   assert.equal(created.parent_journey, null);
-  assert.deepEqual(meta(dbPath, SEEDED), { sibling_position: 0 });
+  assert.deepEqual(meta(dbPath, SEEDED), { default_persona: "mirror-guide", sibling_position: 0 });
   assert.deepEqual(ids(result.tree.roots), [SEEDED, "writing"]);
   assert.deepEqual(result.tree, readJourneyTree(dbPath));
   const node = result.tree.roots[1];
@@ -299,7 +299,8 @@ test("a name edit changes the heading, and display_name only where one is kept",
   });
   const edited = row(dbPath, SEEDED);
   assert.equal(edited.content, seeded.content.replace(/^# .*$/m, "# Growing").trim());
-  assert.equal(edited.metadata, null);
+  assert.equal(edited.metadata, seeded.metadata, "the seeded Journey keeps no display_name");
+  assert.equal(seeded.metadata, '{"default_persona":"mirror-guide"}');
   assert.equal(edited.version, seeded.version);
   assert.equal(result.tree.roots[0]?.name, "Growing");
   add(dbPath, "named");

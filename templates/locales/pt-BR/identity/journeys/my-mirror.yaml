@@ -1,0 +1,32 @@
+# my-mirror.yaml (pt-BR)
+# A primeira journey de um Mirror novo: o lugar para perguntar ao Mirror sobre o Mirror.
+# Copiado sobre templates/identity/journeys/my-mirror.yaml quando a casa é criada em pt-BR.
+
+journey_id: my-mirror
+name: Meu Mirror
+status: active
+version: "1.0.0"
+default_persona: mirror-guide
+
+description: >
+  O lugar para perguntar ao Mirror sobre o Mirror: o que ele é, como começar e
+  como configurá-lo ou mudá-lo, agora e depois. Quem responde aqui é o Mirror
+  Guide.
+
+briefing: >
+  Use esta journey quando a conversa for sobre o próprio Mirror: o que é uma
+  Journey, uma persona ou um briefing, como criar a sua primeira Journey, como
+  configurar ou mudar o que o Mirror guarda, e o que fazer em seguida. A persona
+  dela é o Mirror Guide. Volte aqui sempre que quiser.
+
+context: |
+  # Contexto da Journey
+
+  Um Mirror novo começa aqui, e esta journey fica enquanto for útil. Bons usos:
+  - entender o que o Mirror guarda e como ele funciona
+  - criar a sua primeira Journey
+  - mudar uma Journey, uma persona ou um briefing
+  - saber o que fazer em seguida quando houver dúvida
+
+  Quem responde aqui é o Mirror Guide. Ele explica antes de arrumar e não muda
+  nada sem a palavra da pessoa.

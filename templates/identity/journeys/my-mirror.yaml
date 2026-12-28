@@ -1,0 +1,32 @@
+# my-mirror.yaml
+# The first journey of a new Mirror: the place to ask the Mirror about the Mirror.
+# Its Brazilian Portuguese text is templates/locales/pt-BR/identity/journeys/my-mirror.yaml.
+
+journey_id: my-mirror
+name: My Mirror
+status: active
+version: "1.0.0"
+default_persona: mirror-guide
+
+description: >
+  The place to ask the Mirror about the Mirror: what it is, how to start, and how
+  to set it up or change it, now and later. The Mirror Guide answers here.
+
+briefing: >
+  Use this journey when the conversation is about the Mirror itself: what a
+  Journey, a persona or a briefing is, how to make a first Journey, how to set up
+  or change what the Mirror holds, and what to do next. Its persona is the Mirror
+  Guide. Come back to it at any time.
+
+context: |
+  # Journey Context
+
+  A new Mirror starts here, and this journey stays for as long as it is useful.
+  Good uses include:
+  - understanding what the Mirror holds and how it works
+  - making a first Journey of one's own
+  - changing a Journey, a persona or a briefing
+  - knowing what to do next when unsure
+
+  The Mirror Guide answers here. It explains before it arranges, and changes
+  nothing without the person's word.

@@ -78,6 +78,7 @@ test("a created home is complete, current, and usable by the other calls", () =>
       homePath,
       dbPath: join(homePath, "memory.db"),
       identityRoot: join(homePath, "identity"),
+      language: "en",
       seeded: undefined,
     },
   );

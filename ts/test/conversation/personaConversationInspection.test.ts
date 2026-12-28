@@ -60,7 +60,7 @@ test("a held Conversation names its persona; a Journey's and an older one name n
   }).conversationId;
   const journeys = ensureConversation(dbPath, {
     sessionId: "s-journey",
-    journeyId: "personal-growth",
+    journeyId: "my-mirror",
     title: "In the Journey",
     interface: HOST,
   }).conversationId;
@@ -91,7 +91,7 @@ test("a Journey's Conversation whose metadata names a persona still names none",
   const dbPath = home();
   const { conversationId } = ensureConversation(dbPath, {
     sessionId: "s-journey",
-    journeyId: "personal-growth",
+    journeyId: "my-mirror",
     title: "In the Journey",
     interface: HOST,
   });

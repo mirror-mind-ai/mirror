@@ -119,6 +119,17 @@ test("loadJourneyContent assembles content in name/status/description/briefing/c
   );
 });
 
+test("loadJourneyContent reads default_persona, which stays out of the content (CR252)", () => {
+  const named = loadJourneyContent(
+    "/fake/journeys/start.yaml",
+    fakeReader("journey_id: start\nname: Start\ndefault_persona: guide\n"),
+  );
+  assert.equal(named.defaultPersona, "guide");
+  assert.equal(named.content, "# Start");
+  const none = loadJourneyContent("/fake/journeys/start.yaml", fakeReader("name: Start\n"));
+  assert.equal(none.defaultPersona, null);
+});
+
 test("loadJourneyContent falls back to the file stem when journey_id is absent or empty", () => {
   const result = loadJourneyContent(
     "/fake/journeys/my-journey.yaml",

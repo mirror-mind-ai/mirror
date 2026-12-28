@@ -16,6 +16,10 @@
 //     process on the machine reads. The host keeps the path itself.
 //
 // It reads no environment variable, and it refuses anything at the target.
+//
+// CR252: an optional `language` decides the texts of the first Journey, My
+// Mirror. The templates carry English and Brazilian Portuguese; any other
+// string, or none, seeds English, and the answer says which was seeded.
 
 import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
@@ -25,11 +29,17 @@ import { bootstrapDatabase } from "#db/bootstrap.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { newUserNameProblem } from "#identity/identityKey.ts";
 import { runSeed } from "#seed/seed.ts";
-import { initUserHome, TemplatesNotFoundError, templatesIdentityRoot } from "./init.ts";
+import {
+  initUserHome,
+  TemplatesNotFoundError,
+  templatesIdentityRoot,
+  templatesLocaleRoot,
+} from "./init.ts";
 
 export type CreateHomeRejection =
   | "invalid_user_name"
   | "invalid_home_path"
+  | "invalid_language"
   | "home_exists"
   | "templates_unavailable"
   | "seed_failed";
@@ -50,7 +60,17 @@ export interface CreatedHome {
   homePath: string;
   dbPath: string;
   identityRoot: string;
+  /** CR252: the language the home was seeded in. */
+  language: HomeLanguage;
   seeded: { created: number; updated: number; skipped: number };
+}
+
+/** The languages the templates carry; English is the tree itself. */
+export const HOME_LANGUAGES = ["en", "pt-BR"] as const;
+export type HomeLanguage = (typeof HOME_LANGUAGES)[number];
+
+function homeLanguage(requested: string | undefined): HomeLanguage {
+  return HOME_LANGUAGES.find((language) => language === requested) ?? "en";
 }
 
 /** Tests only: a templates root other than the one shipped with this tree. */
@@ -69,7 +89,7 @@ function occupied(path: string): boolean {
 
 /** Create a complete, seeded home at `homePath`, or nothing at all. */
 export function createHome(
-  request: { homePath: string; userName: string },
+  request: { homePath: string; userName: string; language?: string },
   options: CreateHomeOptions = {},
 ): CreatedHome {
   const userName = request?.userName;
@@ -84,6 +104,11 @@ export function createHome(
   if (!existsSync(parent) || !statSync(parent).isDirectory()) {
     throw new CreateHomeRejectedError("invalid_home_path");
   }
+  const requested: unknown = request?.language;
+  if (requested !== undefined && typeof requested !== "string") {
+    throw new CreateHomeRejectedError("invalid_language");
+  }
+  const language = homeLanguage(requested);
   if (occupied(homePath)) throw new CreateHomeRejectedError("home_exists");
 
   let templatesRoot: string;
@@ -95,6 +120,9 @@ export function createHome(
     throw error;
   }
   if (!existsSync(templatesRoot)) throw new CreateHomeRejectedError("templates_unavailable");
+  if (language !== "en" && !existsSync(templatesLocaleRoot(templatesRoot, language))) {
+    throw new CreateHomeRejectedError("templates_unavailable");
+  }
 
   const staging = join(
     parent,
@@ -106,6 +134,7 @@ export function createHome(
     const stagedIdentity = initUserHome(userName, {
       templatesIdentityRoot: templatesRoot,
       userHome: staging,
+      language,
     });
     const stagedDb = join(staging, "memory.db");
     const db = bootstrapDatabase(stagedDb);
@@ -128,6 +157,7 @@ export function createHome(
       homePath,
       dbPath: join(homePath, "memory.db"),
       identityRoot: join(homePath, "identity"),
+      language,
       seeded: { created: seeded.created, updated: seeded.updated, skipped: seeded.skipped },
     };
   } finally {

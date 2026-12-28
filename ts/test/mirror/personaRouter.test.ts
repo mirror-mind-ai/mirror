@@ -246,6 +246,15 @@ function home(): { dbPath: string; journey: string } {
   const homePath = join(root, "ana-souza");
   createHome({ homePath, userName: "ana-souza" });
   const dbPath = join(homePath, "memory.db");
+  // The seeded Journey, My Mirror, names the Mirror Guide (CR252); these tests
+  // need a Journey with no default of its own.
+  const write = new DatabaseSync(dbPath);
+  write
+    .prepare(
+      "UPDATE identity SET metadata = json_remove(metadata, '$.default_persona') WHERE layer = 'journey'",
+    )
+    .run();
+  write.close();
   const db = openDatabaseReadOnly(dbPath);
   const journey = String(
     db.prepare("SELECT key FROM identity WHERE layer = 'journey' ORDER BY key").get()?.key,

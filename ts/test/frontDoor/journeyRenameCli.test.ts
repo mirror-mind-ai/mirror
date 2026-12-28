@@ -174,16 +174,16 @@ test("a slug that would break the command's line is named <slug> in it", () => {
 
 test("a seed file that names the old slug is named, with the edit that keeps `mirror seed` from creating it again", () => {
   const w = world();
-  const byId = join(w.homePath, "identity", "journeys", "personal-growth.yaml");
+  const byId = join(w.homePath, "identity", "journeys", "my-mirror.yaml");
   const byIdBytes = readFileSync(byId, "utf8");
 
-  const growth = w.run("journey", "rename", "personal-growth", "growth");
+  const growth = w.run("journey", "rename", "my-mirror", "growth");
 
   assert.equal(growth.status, 0, growth.stderr);
   assert.match(
     growth.stdout,
     new RegExp(
-      `^  the seed file ${byId.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}: change its journey_id to growth, or \`mirror seed\` creates 'personal-growth' again$`,
+      `^  the seed file ${byId.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}: change its journey_id to growth, or \`mirror seed\` creates 'my-mirror' again$`,
       "mu",
     ),
   );

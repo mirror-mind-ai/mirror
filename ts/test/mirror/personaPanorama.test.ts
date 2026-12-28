@@ -35,7 +35,7 @@ const PANORAMA = [
   "=== panorama ===",
   OPENING,
   "",
-  "- Personal Growth (`personal-growth`): A broad journey for becoming more conscious, coherent, and intentional in how life is lived. It can hold reflections, de",
+  "- My Mirror (`my-mirror`): The place to ask the Mirror about the Mirror: what it is, how to start, and how to set it up or change it, now and later",
   "- Studio (`studio`): Starting. Where the work is made, by hand.",
   `  - Garden (\`garden\`): ${LONG_STAGE.slice(0, 160)}. What grows slowly, season by season.`,
   "- Letters (`letters`): Starting. Old correspondence, kept and read.",
@@ -90,7 +90,7 @@ const status = (value: string) => (content: string) =>
 /**
  * Journeys in every state: active with a child, an active child under a paused
  * parent, a completed one, one with no Status line, one with neither Stage nor
- * Description, and the seeded `personal-growth` (no Stage, a long Description).
+ * Description, and the seeded `my-mirror` (no Stage, a long Description).
  */
 function territory(dbPath: string): void {
   const add = (slug: string, name: string, description: string, parentId?: string) =>

@@ -175,7 +175,7 @@ test("a Journey Conversation's extraction prompts are byte for byte today's", as
 
 /** The flat list of `home()`'s Journeys in motion, in the tree's order. */
 const LIST = [
-  "- personal-growth: Personal Growth. A broad journey for becoming more conscious, coherent, and intentional in how life is lived. It can hold reflections, de",
+  "- my-mirror: My Mirror. The place to ask the Mirror about the Mirror: what it is, how to start, and how to set it up or change it, now and later",
   "- studio: Studio. Where the work is made, by hand.",
   "- drafts: Drafts. Loose pages.",
 ].join("\n");
