@@ -170,6 +170,13 @@ Built on `cr226-cr227`, in a worktree of its own, from `d23919cc`.
   rows. The one with the most was deleted there: 60 consolidations became 48, none of them
   cites a deleted memory, and no foreign key is broken.
 
+### Validation and debt review, 2026-12-28
+
+Accepted by the Navigator on 2026-12-28, with CR227: one route covers both, and one debt
+review. Both are in
+[CR227's record](cr227-full-copies-of-the-database-land-wherever-backups-leads.md#validation-2026-12-28).
+
 ## Outcome
 
-Built, not validated.
+Done on 2026-12-28, delivered by [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88).
+Not released.

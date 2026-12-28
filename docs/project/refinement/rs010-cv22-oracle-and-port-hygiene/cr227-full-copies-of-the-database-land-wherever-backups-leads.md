@@ -576,6 +576,53 @@ Built on `cr226-cr227`, in a worktree of its own, after CR226's part, whose evid
   this tree under bash 3.2: every step ok. On the tree before the change eleven steps say
   `NOT OK`, among them that the deleted journey's words were written into `ego/behavior`.
 
+### Validation, 2026-12-28
+
+**Accepted by the Navigator on 2026-12-28,** for CR226 and CR227 together. He ran
+[`cr227-route.sh`](cr227-route.sh) on his machine, in the branch's worktree at `1404a202`
+(Mirror 0.45.0-next.3), and it passed. Its 23 checks hold, among them:
+
+- the preview of `doomed`'s deletion counted the five consolidations drawn from it, and
+  promised the one change that stays;
+- it named the folder behind the link for the snapshot, as outside the home, and counted
+  the archive that holds the journey and not the older one;
+- after the deletion only `keeper`'s consolidation was left, the accepted change was still
+  in `ego/behavior`, and a proposal drawn from `doomed` could no longer be applied;
+- `runtime diagnose` named the folder in a note, and answered the same with and without it;
+- no real home's `front-door.log` gained a line.
+
+### Debt review, 2026-12-28
+
+For both CRs.
+
+1. **REFERENCE did not name the migration snapshots.** It said that they go to `backups/`,
+   and named neither file, so a person looking in the folder the link leads to could not
+   tell them from their own. Recommendation: **pay now.** Two sentences in Data at rest.
+2. **Each writer of a whole copy works out the folder, and names its file, by hand,** and
+   nothing holds REFERENCE's list to them. The persona rename (CR248) shipped on 2026-12-26
+   without being in it, and was found only because this branch was rebased. A test that
+   reads the names from the sources would not see them all: the persona calls build theirs
+   from a label. One function that takes every named copy would hold both, the folder and
+   the list. Recommendation: **defer.** Revisit trigger: the next writer of a whole copy.
+3. **A host's screen may not show the two new counts.** Both are under the digest, so a
+   deletion confirmed on a screen that lists only the kinds it knows would take something
+   it did not say. Mirror cannot see that screen. Recommendation: **tell Mirror Desktop's
+   maintainer**, by name, before a release carries this.
+4. **The import removal and the repairs still name their archive by the home's path,** and
+   not by where `backups/` leads. Recommendation: **no action.** The archives are what a
+   person points that folder elsewhere for, and `runtime diagnose` says where it leads.
+
+Proportionality: two SQL conditions, one module of 81 lines, and a second kind of line in
+one report. Nothing runs on a turn's path. Checked, and nothing found: a merge filed by
+another rule than its first source's would make the preview's promise wrong, and the test
+that holds it accepts the merge through `applyMerge` itself, so it would fail.
+
+**Navigator decision, 2026-12-28:** every recommendation accepted. Finding 1 is paid with
+this record. Finding 2 waits for the next writer of a whole copy. For finding 3, Mirror
+Desktop's maintainer was told the same day,
+[on the pull request](https://github.com/mirror-mind-ai/mirror/pull/88#issuecomment-8156313633). No action on finding 4.
+
 ## Outcome
 
-Built, not validated.
+Done on 2026-12-28, delivered by [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88).
+Not released.

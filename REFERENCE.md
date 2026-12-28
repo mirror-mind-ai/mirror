@@ -1167,6 +1167,10 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
   Mirror never removes the file: each deletion leaves one complete copy of the
   database, what was deleted included, until you delete it yourself. A persona's
   rename from Mirror Desktop leaves one too, named `pre-persona-rename-…` (CR248).
+- **Migration snapshot:** a version that has to migrate the database first copies it
+  to `<mirror home>/backups/` `frontdoor-pre-migration-backup.db`, which the next
+  migration replaces. A migration that Mirror Desktop asks for keeps a copy of its
+  own instead, named `pre-migration-<id>-…`, and Mirror never removes that one.
 - **Where every copy goes:** the archives, and every snapshot, before a write, a
   migration, a deletion, or a persona's rename, go into `<mirror home>/backups/`. If
   you make that folder a link, to keep your archives in a synced folder for one,
