@@ -6,7 +6,7 @@
 // what was done, and names the backup. Mirror Desktop reads the same preview as
 // JSON (`previewJourneyDeletion`); this is its text.
 //
-// The three label tables are keyed by the preview's own fields, so a kind added
+// The label tables are keyed by the preview's own fields, so a kind added
 // to the deletion does not compile until it has words here. A deletion the
 // preview did not show is the one thing this command must never do.
 //
@@ -17,6 +17,7 @@ import type {
   JourneyDeletionPreview,
   JourneyDeletionReceipt,
   JourneyDetachedRecords,
+  JourneyLastingChanges,
   JourneyOwnedContents,
   JourneyOwnRecords,
 } from "#journey/journeyDeletion.ts";
@@ -50,6 +51,10 @@ const CONTENTS: Readonly<Record<keyof JourneyOwnedContents, Noun>> = {
   conversation_embeddings: ["conversation summary embedding", "conversation summary embeddings"],
   llm_calls: ["provider call", "provider calls"],
   memory_access_log: ["memory access log entry", "memory access log entries"],
+  consolidations: [
+    "consolidation drawn from its memories",
+    "consolidations drawn from its memories",
+  ],
 };
 
 /** Rule 3, in plain words: another journey's record that stays, and what it stops pointing at. */
@@ -75,6 +80,18 @@ const KEPT: Readonly<Record<keyof JourneyDetachedRecords, Noun>> = {
     "refinement cursors of other journeys are focused on these stories or change requests; they stay, with no focus",
   ],
 };
+
+/** Rule 2, for what stays: a change a deleted consolidation had already made (CR226). */
+const LASTING: Readonly<Record<keyof JourneyLastingChanges, Noun>> = {
+  consolidation_changes: [
+    "1 accepted consolidation already changed your identity or another journey's memories. That change stays.",
+    "accepted consolidations already changed your identity or other journeys' memories. Those changes stay.",
+  ],
+};
+
+/** A line that is a sentence of its own: the singular carries its number. */
+const sentence = (count: number, [one, many]: Noun): string =>
+  count === 1 ? one : `${count} ${many}`;
 
 export function counted(count: number, [one, many]: Noun): string {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
@@ -115,12 +132,10 @@ function changes(preview: JourneyDeletionPreview): string[] {
           `extension ${pyRepr(extension)}: the binding of capability ${pyRepr(capability)}`,
       ),
     ]),
-    ...section(
-      "Kept",
-      lines(preview.detached, KEPT, (count, [one, many]) =>
-        count === 1 ? one : `${count} ${many}`,
-      ),
-    ),
+    ...section("Kept", [
+      ...lines(preview.detached, KEPT, sentence),
+      ...lines(preview.kept, LASTING, sentence),
+    ]),
     ...section("No longer naming the journey", [
       ...(cleared.default_journey ? ["the default journey (the default persona stays)"] : []),
       ...(cleared.operating_mode ? ["the operating mode (the mode stays, with no journey)"] : []),

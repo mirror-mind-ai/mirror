@@ -11,6 +11,39 @@ resolved.
 
 ## Completed Decisions
 
+### A Journey's deletion takes the consolidations drawn from its memories, and keeps what the accepted ones wrote
+
+**Date:** 2026-12-25
+**Reference:** [CR226](refinement/rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md), and the plan it shares with [CR227](refinement/rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md)
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed the plan (security-engineer, database-architect, devops-engineer, engineer, quality-assurance, product-designer, writer)
+
+A consolidation is a proposal a model wrote from a cluster of memories. Its row
+names them in a JSON array, which no foreign key sees, so a Journey's deletion
+left it. The Journey's words stayed in it, and one still pending could be
+applied: an identity update wrote them into the identity whether its memories
+existed or not.
+
+**Decided:**
+
+1. **Every consolidation that cites a deleted memory goes,** whatever its status.
+   It is [rule 2 of the deletion](#a-journey-is-reshaped-from-the-cli-through-mirror-desktops-calls-and-a-deletion-leaves-nothing-a-later-journey-could-inherit):
+   what belongs to a deleted memory goes with it, as a deleted conversation's
+   provider calls do. Keeping the accepted ones as history was offered and
+   declined: their text is the Journey's too, and one whose memories were all
+   deleted would cite nothing.
+2. **What an accepted one wrote is not its record, and stays where it outlives the
+   Journey:** in the identity, in the shadow layer, or in a merged memory filed
+   under another Journey. A merged memory filed under the deleted Journey is that
+   Journey's own, and goes.
+3. **The preview counts both, and promises only what is true.** The plan had it
+   count every accepted consolidation as a change that stays. On the Navigator's
+   production home, for the Journey with the most, that would have said 8, and 4
+   do; for the next, 7, and none does. It now counts apart the accepted ones whose
+   change outlives the Journey, which a merge's first source tells.
+4. **The inventory names what no schema scan can see:** a memory's id inside a JSON
+   column, and inside words. A residue run follows a deleted memory's id through
+   every column, as it follows the slug, and fails when one is left anywhere else.
+
 ### A turn's writes are narrowed, not snapshotted, and a home is archived before a write
 
 **Date:** 2026-12-08

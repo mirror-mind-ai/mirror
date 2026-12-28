@@ -33,7 +33,13 @@ function preview(changes: Partial<JourneyDeletionPreview> = {}): JourneyDeletion
       refinement_cursors: 0,
       descriptors: 0,
     },
-    contents: { messages: 0, conversation_embeddings: 0, llm_calls: 0, memory_access_log: 0 },
+    contents: {
+      messages: 0,
+      conversation_embeddings: 0,
+      llm_calls: 0,
+      memory_access_log: 0,
+      consolidations: 0,
+    },
     detached: {
       memories: 0,
       runtime_sessions: 0,
@@ -44,6 +50,7 @@ function preview(changes: Partial<JourneyDeletionPreview> = {}): JourneyDeletion
     extensions: [],
     bindings: [],
     cleared: { default_journey: false, operating_mode: false, session_modes: 0 },
+    kept: { consolidation_changes: 0 },
     digest: DIGEST,
     ...changes,
   };
@@ -65,7 +72,13 @@ const FULL = preview({
     refinement_cursors: 0,
     descriptors: 1,
   },
-  contents: { messages: 41, conversation_embeddings: 1, llm_calls: 0, memory_access_log: 7 },
+  contents: {
+    messages: 41,
+    conversation_embeddings: 1,
+    llm_calls: 0,
+    memory_access_log: 7,
+    consolidations: 5,
+  },
   detached: {
     memories: 2,
     runtime_sessions: 1,
@@ -79,6 +92,7 @@ const FULL = preview({
   ],
   bindings: [{ extension: "maestro", capability: "context" }],
   cleared: { default_journey: true, operating_mode: true, session_modes: 2 },
+  kept: { consolidation_changes: 2 },
 });
 
 const FULL_CHANGES = `Deleted:
@@ -93,6 +107,7 @@ const FULL_CHANGES = `Deleted:
   41 messages
   1 conversation summary embedding
   7 memory access log entries
+  5 consolidations drawn from its memories
 
 Deleted from extensions:
   extension 'maestro': 2 rows in 'ext_maestro_overlays'
@@ -102,6 +117,7 @@ Deleted from extensions:
 Kept:
   2 memories of other journeys came from these conversations; they stay, and stop pointing at the deleted conversation
   1 session of another journey used one of these conversations; it stays, and stops pointing at the deleted conversation
+  2 accepted consolidations already changed your identity or other journeys' memories. Those changes stay.
 
 No longer naming the journey:
   the default journey (the default persona stays)
@@ -202,6 +218,24 @@ test("every kind of kept record has its own words, singular and plural", () => {
       "  2 change requests of other journeys belong to these refinement stories; they stay, with no story",
       "  2 refinement cursors of other journeys are focused on these stories or change requests; they stay, with no focus",
     ],
+  );
+});
+
+test("one consolidation, and one change that stays, are said in the singular", () => {
+  const text = renderJourneyDeletionPreview(
+    preview({
+      contents: { ...preview().contents, consolidations: 1 },
+      kept: { consolidation_changes: 1 },
+    }),
+    { command: "c", backupsDir: "/b" },
+  );
+  const lines = text.split("\n");
+  assert.ok(lines.includes("  1 consolidation drawn from its memories"), text);
+  assert.ok(
+    lines.includes(
+      "  1 accepted consolidation already changed your identity or another journey's memories. That change stays.",
+    ),
+    text,
   );
 });
 

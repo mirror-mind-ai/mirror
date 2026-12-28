@@ -27,6 +27,11 @@ import { activateOperatingMode } from "#mode/operatingMode.ts";
 /** A slug no prose contains. */
 export const RESIDUE = "zq-residue-7f3a";
 
+/** The id of the seeded Journey's memory: one no other text contains, so a hit is a reference. */
+export function residueMemory(tag = "r"): string {
+  return `zq-memory-4c1e-${tag}`;
+}
+
 const NOW = "2026-11-06T12:00:00.000000Z";
 const DESCRIPTION = "A place for the work this test needs.";
 
@@ -108,6 +113,7 @@ export function seedResidue(dbPath: string, options: ResidueOptions = {}): strin
   const slug = options.slug ?? RESIDUE;
   const keeper = options.keeper ?? "keeper";
   const tag = options.tag ?? "r";
+  const memory = residueMemory(tag);
   const child = options.child ? `child-${tag}` : null;
   addJourney(dbPath, { slug, name: "Residue", description: DESCRIPTION });
   addJourney(dbPath, { slug: keeper, name: keeper, description: DESCRIPTION });
@@ -157,7 +163,7 @@ export function seedResidue(dbPath: string, options: ResidueOptions = {}): strin
     );
     run(
       "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES (?, 'note', 'x', 'x', ?, ?, ?)",
-      `m-${tag}`,
+      memory,
       slug,
       `c-${tag}`,
       NOW,
@@ -318,6 +324,36 @@ export function seedResidue(dbPath: string, options: ResidueOptions = {}): strin
       JSON.stringify({ journey: slug }),
       JSON.stringify({ candidates: [{ journey: slug }] }),
       NOW,
+      NOW,
+    );
+    // What names its memory by id (CR226). Two foreign keys: a logged access, and an
+    // integration of a persona's that came from it. And three places no schema scan
+    // can see: a proposal over it and the keeper's, the memory another such proposal
+    // left with the keeper, and a prompt, in a home whose ledger keeps prompts.
+    run("INSERT INTO memory_access_log (memory_id, accessed_at) VALUES (?, ?)", memory, NOW);
+    run(
+      "INSERT INTO identity_integrations (id, layer, key, content, source, journal_id, created_at) VALUES (?, 'persona', 'writer', 'x', 'soul_mode', ?, ?)",
+      `ii-k-${tag}`,
+      memory,
+      NOW,
+    );
+    run(
+      "INSERT INTO consolidations (id, action, proposal, source_memory_ids, status, created_at) VALUES (?, 'merge', 'x', ?, 'pending', ?)",
+      `co-k-${tag}`,
+      JSON.stringify([`m-k-${tag}`, memory]),
+      NOW,
+    );
+    run(
+      "INSERT INTO memories (id, memory_type, title, content, context, journey, created_at) VALUES (?, 'note', 'x', 'x', ?, ?, ?)",
+      `m-merged-${tag}`,
+      `Merged from: m-k-${tag}, ${memory}`,
+      keeper,
+      NOW,
+    );
+    run(
+      "INSERT INTO llm_calls (id, role, model, prompt, response, called_at) VALUES (?, 'shadow_scan', 'm', ?, 'x', ?)",
+      `l-scan-${tag}`,
+      `### [${memory}] x`,
       NOW,
     );
   });

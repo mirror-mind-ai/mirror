@@ -58,6 +58,11 @@ function seed(w: World): void {
   );
   sql(
     w,
+    "INSERT INTO consolidations (id, action, proposal, source_memory_ids, target_layer, target_key, status, created_at) VALUES ('co-b', 'identity_update', 'BILLING-WORDS', '[\"m-b\"]', 'ego', 'behavior', 'pending', ?)",
+    NOW,
+  );
+  sql(
+    w,
     "INSERT INTO identity_descriptors (layer, key, descriptor, generated_at) VALUES ('journey', 'billing', 'x', ?)",
     NOW,
   );
@@ -97,6 +102,7 @@ test("`journey delete <slug>` shows what will go and the command that deletes it
     "  1 task",
     "  1 routing descriptor",
     "  1 message",
+    "  1 consolidation drawn from its memories",
     "  extension 'probe': the binding of capability 'context'",
     "  1 memory of another journey came from these conversations; it stays, and stops pointing at the deleted conversation",
     `The whole database is copied to ${join(w.homePath, "backups")} first. Mirror never removes that copy.`,
@@ -148,6 +154,17 @@ test("the printed command deletes exactly what the preview showed, and names the
     journeys(w).filter((key) => key === "billing" || key === "keeper"),
     ["keeper"],
   );
+});
+
+test("CR226: a pending proposal drawn from a deleted journey cannot be applied after it", () => {
+  const w = world();
+  seed(w);
+  assert.equal(w.paste(printedCommand(w.run("journey", "delete", "billing").stdout)).status, 0);
+
+  const applied = w.run("consolidate", "apply", "co-b");
+
+  assert.notEqual(applied.status, 0, applied.stdout);
+  assert.doesNotMatch(w.run("identity", "get", "ego", "behavior").stdout, /BILLING-WORDS/u);
 });
 
 test("a home that changed after the preview is refused, and nothing is written", () => {

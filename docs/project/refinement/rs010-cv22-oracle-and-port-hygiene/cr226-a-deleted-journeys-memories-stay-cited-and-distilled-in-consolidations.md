@@ -142,6 +142,34 @@ Read again as on 2026-12-03, counts only. The whole reading is in
   most, 8 accepted consolidations cite its memories and 4 of them wrote something that
   outlives it. On the next, 7 do and none did.
 
+### Implementation, 2026-12-25
+
+Built on `cr226-cr227`, in a worktree of its own, from `d23919cc`.
+
+- **The rule,** `ts/src/journey/journeyDeletion.ts`: `CITES_A_DELETED_MEMORY`, the one
+  condition the count and the deletion ask, and `LEFT_A_CHANGE`, which picks the accepted
+  ones whose text outlives the journey. The preview gains `contents.consolidations` and
+  `kept.consolidation_changes`, and the digest covers both.
+- **The words,** `ts/src/frontDoor/render/journeyDeletion.ts`.
+- **The inventory,** `references.unseen` in `ts/src/journey/journeyInventory.ts`. Three
+  places keep a deleted memory's id: the plan named two, and the search index over a
+  memory's context is the third.
+- **Tests, written first.** Twelve failed against the code as it was. One is this CR's
+  defect through the CLI: `billing` deleted, `mirror consolidate apply` on a proposal drawn
+  from its memory answered `✓ Updated identity: ego/behavior` and wrote its words there.
+  - `ts/test/journey/journeyDeletionConsolidations.test.ts`, new: every status and action;
+    sources that span journeys, that are not JSON, that only look alike; and the changes
+    that stay, made by Mirror's own `applyIdentityUpdate`, `applyShadowApply` and
+    `applyMerge`, then checked again after the deletion.
+  - The memory-id run in `ts/test/journey/journeyDeletion.test.ts`. The seed's memory has
+    an id no other text contains.
+  - `journeyDeletionRender`, `journeyDeleteCli`.
+- **Ten mutations** of the two conditions, the digest and the deletion were each caught.
+- **On a scratch copy of the production database,** removed after: all 39 journeys were
+  previewed, and both counts agree with the same reading done in plain JavaScript from the
+  rows. The one with the most was deleted there: 60 consolidations became 48, none of them
+  cites a deleted memory, and no foreign key is broken.
+
 ## Outcome
 
-Open.
+Built, not validated.

@@ -293,14 +293,17 @@ Journey 'billing': nothing has changed. Deleting it would change this.
 Deleted:
   the journey 'billing'
   1 conversation
+  3 memories
   1 task
   1 message
+  2 consolidations drawn from its memories
 
 Deleted from extensions:
   extension 'probe': the binding of capability 'context'
 
 Kept:
   1 memory of another journey came from these conversations; it stays, and stops pointing at the deleted conversation
+  1 accepted consolidation already changed your identity or another journey's memories. That change stays.
 
 No longer naming the journey:
   the default journey (the default persona stays)
@@ -320,12 +323,15 @@ runs the command only on your confirmation.
 What a deletion does:
 
 - **Deleted:** the journey and its journey path; its conversations with their
-  messages and provider calls; its memories, tasks, attachments, and sessions; its
+  messages and provider calls; its memories, tasks, attachments, and sessions; every
+  consolidation drawn from one of its memories, pending, accepted, or rejected; its
   Explorer and Refinement work; its routing descriptor; its extension bindings; and
   an extension's rows that name it in a column called `journey_id` or `journey`.
 - **Kept:** another journey's record that pointed at something deleted. It stays and
   stops pointing at it. A memory filed under another journey that came from a
-  deleted conversation is one.
+  deleted conversation is one. What an accepted consolidation had already changed
+  stays too, when it changed your identity or another journey's memories. A merged
+  memory filed under the deleted journey is that journey's own, and goes with it.
 - **Cleared:** the default journey, the operating mode's journey, and an open
   session's mode stop naming it. The default persona and the mode stay.
 - **Kept as history:** a closed session's mode, and any text that mentions the slug.

@@ -13,11 +13,16 @@
 //      conversations, memories, tasks, attachments, runtime sessions, explorer
 //      and refinement stories, change requests and refinement cursor.
 //   2. What belongs to a deleted conversation or memory goes with it: messages,
-//      summary embeddings, provider calls and memory access log entries.
-//      Discarding ONE conversation keeps its provider calls
+//      summary embeddings, provider calls, memory access log entries, and
+//      consolidations. Discarding ONE conversation keeps its provider calls
 //      (`conversationDeletion.ts`: "a provider call still happened"); deleting a
 //      Journey takes them, because their prompts are the Journey's own words and
-//      the person asked for the Journey to be gone.
+//      the person asked for the Journey to be gone. A consolidation goes for the
+//      same reason, whatever its status: it is a proposal a model wrote from the
+//      memories it cites (CR226). What an accepted one already wrote is not its
+//      record. It stays where it outlives the Journey, in the identity or in
+//      another Journey's memories, and the preview counts those apart. A merge
+//      filed under the Journey is the Journey's own memory, and rule 1 takes it.
 //   3. Another Journey's record that only points at something deleted is kept,
 //      its link cleared. Memories are filed under the Journey they are about, not
 //      the conversation they came from: in one long-lived home, 956 memories
@@ -107,6 +112,8 @@ export interface JourneyOwnedContents {
   conversation_embeddings: number;
   llm_calls: number;
   memory_access_log: number;
+  /** The consolidations that cite a deleted memory, of any status and action (CR226). */
+  consolidations: number;
 }
 
 /** Rule 3: other Journeys' rows that point at a deleted row, kept with the link cleared. */
@@ -142,6 +149,16 @@ export interface JourneyClearedChoices {
   session_modes: number;
 }
 
+/** Rule 2: what a deleted row had already changed elsewhere, which stays (CR226). */
+export interface JourneyLastingChanges {
+  /**
+   * Of `contents.consolidations`, the accepted ones whose text outlives the
+   * Journey: in an identity layer, the shadow layer, or a merged memory that is
+   * not the Journey's own.
+   */
+  consolidation_changes: number;
+}
+
 export interface JourneyDeletionPreview {
   journeyId: string;
   /** Child Journeys, by key. Any child refuses the deletion. */
@@ -154,6 +171,7 @@ export interface JourneyDeletionPreview {
   /** Ordered by extension, then capability. */
   bindings: JourneyExtensionBinding[];
   cleared: JourneyClearedChoices;
+  kept: JourneyLastingChanges;
   /** SHA-256 over everything above and the Journey's row. The deletion refuses any other. */
   digest: string;
 }
@@ -220,6 +238,36 @@ function deletedKeys(db: Database, journeyId: string): DeletedKeys {
 }
 
 const IN = (param: string) => `IN (SELECT value FROM json_each(${param}))`;
+
+/**
+ * Does a consolidation cite a deleted memory? Its sources are a JSON array of
+ * memory ids, which no foreign key sees (CR226). The one parameter is the
+ * deleted memories' keys. The preview and the deletion both ask it here, so what
+ * is counted is what goes.
+ *
+ * `json_each` raises on text that is not JSON, and one such row would fail every
+ * Journey's preview. So a row whose sources cannot be read cites nothing.
+ */
+const CITES_A_DELETED_MEMORY = `CASE WHEN json_valid(source_memory_ids) THEN EXISTS (
+  SELECT 1 FROM json_each(source_memory_ids) AS source WHERE source.value ${IN("?")}
+) ELSE 0 END`;
+
+/**
+ * Did an accepted consolidation leave text the deletion does not take? An
+ * identity update and a shadow observation wrote into the identity. A merge
+ * filed its memory where its FIRST source is (`applyMerge`), so it outlives the
+ * Journey, the one parameter, only when that source is not the Journey's. A
+ * shadow candidate wrote no text. Asked only of rows `CITES_A_DELETED_MEMORY`
+ * picks, and guarded as it is.
+ */
+const LEFT_A_CHANGE = `CASE
+  WHEN status <> 'accepted' OR NOT json_valid(source_memory_ids) THEN 0
+  WHEN action IN ('identity_update', 'shadow_observation') THEN 1
+  WHEN action = 'merge' THEN EXISTS (
+    SELECT 1 FROM memories
+    WHERE id = json_extract(source_memory_ids, '$[0]') AND journey IS NOT ?
+  )
+  ELSE 0 END`;
 
 function extensionWhere(columns: readonly string[]): string {
   return columns.map((column) => `"${column}" = ?`).join(" OR ");
@@ -321,6 +369,19 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
       `SELECT COUNT(*) AS n FROM memory_access_log WHERE memory_id ${IN("?")}`,
       keys.memories,
     ),
+    consolidations: number(
+      db,
+      `SELECT COUNT(*) AS n FROM consolidations WHERE ${CITES_A_DELETED_MEMORY}`,
+      keys.memories,
+    ),
+  };
+  const kept: JourneyLastingChanges = {
+    consolidation_changes: number(
+      db,
+      `SELECT COUNT(*) AS n FROM consolidations WHERE ${CITES_A_DELETED_MEMORY} AND ${LEFT_A_CHANGE}`,
+      keys.memories,
+      j,
+    ),
   };
   const detached: JourneyDetachedRecords = {
     memories: number(
@@ -404,6 +465,7 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
     extensions,
     bindings,
     cleared,
+    kept,
   };
   const digest = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   return {
@@ -415,6 +477,7 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
     extensions,
     bindings,
     cleared,
+    kept,
     digest,
   };
 }
@@ -517,6 +580,7 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
   // Rule 2 before rule 1, for what the rows to delete still hold.
   run(`DELETE FROM llm_calls WHERE conversation_id ${IN("?")}`, keys.conversations);
   run(`DELETE FROM memory_access_log WHERE memory_id ${IN("?")}`, keys.memories);
+  run(`DELETE FROM consolidations WHERE ${CITES_A_DELETED_MEMORY}`, keys.memories);
   run("DELETE FROM identity_integrations WHERE layer = 'journey' AND key = ?", j);
   // Rule 3: an integration of another Journey keeps its place in the identity.
   run(

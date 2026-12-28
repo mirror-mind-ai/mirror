@@ -36,6 +36,7 @@ import {
   inventoryColumns,
   namedIn,
   RESIDUE,
+  residueMemory,
   seedResidue,
   write,
 } from "#helpers/journeyResidue.ts";
@@ -187,6 +188,10 @@ function seed(dbPath: string): void {
       NOW,
     );
     run("INSERT INTO memory_access_log (memory_id, accessed_at) VALUES ('m-d', ?)", NOW);
+    run(
+      "INSERT INTO consolidations (id, action, proposal, source_memory_ids, status, created_at) VALUES ('co-d', 'merge', 'x', '[\"m-d\"]', 'pending', ?)",
+      NOW,
+    );
     // Rule 3: other Journeys' records that point into the deleted ones.
     run(
       "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES ('m-k', 'note', 'Keeper', 'x', 'keeper', 'c-d', ?)",
@@ -194,6 +199,10 @@ function seed(dbPath: string): void {
     );
     run(
       "INSERT INTO memories (id, memory_type, title, content, journey, conversation_id, created_at) VALUES ('m-none', 'note', 'No Journey', 'x', NULL, 'c-d', ?)",
+      NOW,
+    );
+    run(
+      "INSERT INTO consolidations (id, action, proposal, source_memory_ids, status, created_at) VALUES ('co-k', 'merge', 'x', '[\"m-k\"]', 'pending', ?)",
       NOW,
     );
     run(
@@ -314,6 +323,7 @@ test("the preview counts every record the deletion affects, by rule, and writes 
     conversation_embeddings: 1,
     llm_calls: 1,
     memory_access_log: 1,
+    consolidations: 1,
   });
   assert.deepEqual(preview.detached, {
     memories: 2,
@@ -336,6 +346,7 @@ test("the preview counts every record the deletion affects, by rule, and writes 
     operating_mode: false,
     session_modes: 0,
   });
+  assert.deepEqual(preview.kept, { consolidation_changes: 0 });
   assert.match(preview.digest, /^[0-9a-f]{64}$/);
   assert.equal(everyRow(dbPath), before);
 });
@@ -387,6 +398,7 @@ test("deleting removes the Journey and its records, keeps other Journeys' record
     // prompts are the Journey's own words.
     ["SELECT COUNT(*) FROM llm_calls WHERE id = 'l-d'"],
     ["SELECT COUNT(*) FROM memory_access_log WHERE memory_id = 'm-d'"],
+    ["SELECT COUNT(*) FROM consolidations WHERE id = 'co-d'"],
     ["SELECT COUNT(*) FROM identity_descriptors WHERE layer = 'journey' AND key = 'doomed'"],
     ["SELECT COUNT(*) FROM _ext_bindings WHERE target_kind = 'journey' AND target_id = 'doomed'"],
   ] as [string][]) {
@@ -421,6 +433,7 @@ test("deleting removes the Journey and its records, keeps other Journeys' record
     null,
   );
   assert.equal(count(dbPath, "SELECT COUNT(*) FROM conversations WHERE id = 'c-k'"), 1);
+  assert.equal(count(dbPath, "SELECT COUNT(*) FROM consolidations WHERE id = 'co-k'"), 1);
 
   // Rule 4: the extension rows that named the Journey are gone, and only those.
   assert.equal(
@@ -769,6 +782,54 @@ test("a deleted Journey's slug is left nowhere but in the history the inventory 
     scalar(dbPath, "SELECT active FROM runtime_sessions WHERE session_id = 's-closed-r'"),
     0,
   );
+});
+
+/** Every foreign key into `target`, as `table.column`. */
+function foreignKeysInto(dbPath: string, target: string): string[] {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map((row) => String(row.name))
+      .flatMap((table) =>
+        db
+          .prepare(`PRAGMA foreign_key_list("${table}")`)
+          .all()
+          .filter((key) => key.table === target)
+          .map((key) => `${table}.${String(key.from)}`),
+      );
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * CR226: a memory's id is also named where no foreign key holds it. The inventory
+ * lists those places, and this scan is their only guard: an id left in any other
+ * column, JSON or words, fails it.
+ */
+test("a deleted memory's id is left nowhere but in the words the inventory names", () => {
+  const dbPath = home();
+  seedResidue(dbPath);
+  const { unseen } = JOURNEY_INVENTORY.references;
+
+  // The home is complete: the memory's own row, every foreign key into it, and
+  // every place no schema scan can see hold the id.
+  assert.deepEqual(
+    namedIn(dbPath, residueMemory()),
+    [
+      "memories.id",
+      ...foreignKeysInto(dbPath, "memories"),
+      ...unseen.deleted,
+      ...unseen.kept,
+    ].sort(),
+  );
+
+  const preview = previewJourneyDeletion(dbPath, { journeyId: RESIDUE });
+  deleteJourneyWithRecords(dbPath, { journeyId: RESIDUE, expectedDigest: preview.digest });
+
+  assert.deepEqual(namedIn(dbPath, residueMemory()), [...unseen.kept].sort());
 });
 
 // --- What a later Journey with the same slug would inherit ------------------
