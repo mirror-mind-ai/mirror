@@ -279,6 +279,30 @@ it; and pushing it with a pull request, because CI runs on a branch only through
 does not cover the merge, which follows the Navigator's acceptance, or the release. No
 command of this work writes to either of his homes.
 
+### Decisions taken during implementation
+
+The Driver's, for the Navigator to change at validation.
+
+1. **The list has only names a record is filed under** (amends acceptance 1). A journey's
+   deletion leaves the name in its closed sessions' modes, as history, on purpose. Listed,
+   every deleted journey would come back as something to place. Such a name can still be
+   given to `refile`, which a rename to it needs.
+2. **`create` does not count that history as something it took,** for the same reason.
+3. **After `--`, `--help` is a name for `journey refile` alone.** Every other command still
+   answers it as help, wherever it is, because no other command reads `--`.
+4. **A rename's refusal offers the refile only when it would work:** not when a binding, a
+   descriptor or a child journey holds the slug too.
+5. **A name with a character a terminal obeys is not printed into a command.** Quoting stops
+   a shell, and not an escape or a mark that turns text around. It is shown escaped, and the
+   command says `<name>`. Neither home has one.
+6. **What the list looks like, after seeing it with 48 real names:** names printed whole,
+   because the command needs them; titles cut to 60 characters; no column for the counts,
+   which pushed 25 lines past 120 characters. A receipt over more than five names counts
+   them.
+7. **`create` reads what it will take in the command, and not in `addJourney`,** which the
+   Navigator's decision made enough: there is nothing to refuse inside the transaction.
+8. **The skill's description and its line in `AGENTS.md`** say that it files these records.
+
 ### Release note draft
 
 > **Records filed under a name no journey has can be found, and filed where they belong**
@@ -407,6 +431,73 @@ Where the memories came from, by name:
   `builder_refinement_stories`, `builder_change_requests`, `identity` and
   `identity_integrations` take no row without a key. `builder_refinement_cursors` would take
   one, because SQLite lets a text primary key be null, so the refile refuses it itself.
+
+### Implementation, 2026-12-28
+
+Built on the branch `cr250-refile`, in a worktree of its own, from `9487a061`. Tests were
+written before the code they hold.
+
+- **The places' statements,** `ts/src/journey/journeyPlaces.ts`: moved out of the rename
+  first, in a commit that changes no behavior. Each then gained the names it holds, and,
+  where they apply, how a row is left under no journey and what clashes at a destination.
+- **The refile,** `ts/src/journey/journeyRefile.ts`: the list, the preview, and the act.
+- **The command,** `ts/src/frontDoor/journeyRefileRoute.ts`, with its renderer, and
+  `verifiedArchive.ts`: an archive is relied on once it was read back.
+- **Deliberate breaks.** 36 rules were broken one at a time, and a test caught each. One was
+  missed at first: an archive that did not verify was trusted. It has a test now, and a
+  module of its own to be tested in.
+
+**On copies of the Navigator's homes,** unpacked from their newest archives and removed after:
+
+- The list agrees with a count made apart from it, in plain JavaScript, name by name: 48
+  names and 458 records in production, 23 and 338 in development. Planning counted 459 rows
+  in production: an Explorer story's session is one row that two places name.
+- In production, the eight commands the list printed ran as printed, and so did the ones
+  their previews printed. The rest went under a journey or under none. At the end no name
+  was left, and the note was gone.
+- Compared cell by cell with the copy as it was: 459 cells differ, each at the place and in
+  the number counted before. No row was gained or lost, no foreign key broke, and the
+  search index is whole.
+- A run that files takes the time of its archive. The refile itself, with the front door's
+  snapshot, took 0.6 s.
+- The name `--help` was refused under none, refused under a journey with an Explorer record,
+  and filed under one without.
+
+**Checks,** on the Driver's machine, Node 26.13.1:
+
+- The suite, 4,256 tests, 4,253 passed and 3 skipped, three times: as CI runs it, with
+  nothing left behind; on a `PATH` with no `mirror`; and with `MEMORY_ENV=test` and the
+  interpreters shadowed, with none spawned.
+- Typecheck clean. Lint with the one warning `main` has.
+- The retired-surface, pack-contents, doc-link, skill-parity, temp-home and plugin checks,
+  clean.
+- The two custody proofs, the four end-to-end smokes, the MCP smoke, and the npm package
+  smoke (112 checks), passed.
+- `smoke_claude_plugin.sh` fails its missing-hook step, on `main` too:
+  [CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md).
+- [`cr250-route.sh`](cr250-route.sh), 25 checks on a scratch home, all ok, under bash 3.2.
+  Run on the code before this change, 17 are not.
+
+Every run had the Navigator's homes out of reach.
+
+### Debt found, for the Navigator's decision
+
+1. **Three routes make an archive and verify it, each in its own words:**
+   `conversations imported`, `conversations skill-turns`, and this one, whose module the
+   other two could use. Proposed: **defer.** Trigger: the next change to either.
+2. **`seed`, `identity set journey` and Mirror Desktop's `addJourney` still take a name's
+   records without a word.** Proposed: **tell Mirror Desktop's maintainer**, and nothing for
+   the other two, which a person seldom uses to make a journey in an old home.
+3. **A name can hold what nobody wants, and nothing removes it.** Production's `--help` is
+   one Explorer story that a bug left. It can be filed under a journey with no Explorer
+   record, and not deleted. Proposed: **no action**: one name, in one home.
+4. **A run that files says nothing while it makes the archive,** 3 to 4 seconds on the
+   production home. Proposed: **no action**: the two routes of item 1 are the same, and the
+   receipt says what the time went to.
+
+Proportionality: about 1,050 lines of source, net, for something a home needs once or
+twice. What a smaller version would drop is the third decision in the inventory, and with it
+the proof that no place is forgotten, or the refusals in words.
 
 ## Outcome
 
