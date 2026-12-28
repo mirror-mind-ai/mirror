@@ -59,7 +59,8 @@ have no journey. Current Focus unchanged.
 Selected as Current Focus on 2026-12-28, at the Navigator's direction. The reorganization
 that validates CV9.DS11 waits for a stable release with `journey rename`, and this has to
 be in it. Plan written, reviewed and approved the same day. Driver `@viniciusteles`,
-Delivery the branch `cr250-refile`.
+Delivery [PR #89](https://github.com/mirror-mind-ai/mirror/pull/89), from the branch
+`cr250-refile`.
 
 ### Decision required at approval
 
