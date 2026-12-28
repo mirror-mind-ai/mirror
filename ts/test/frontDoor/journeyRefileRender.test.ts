@@ -120,3 +120,21 @@ test("a receipt sums the names, and lists more than two as prose does", () => {
     ].join("\n"),
   );
 });
+
+test("a receipt lists the kinds in the order every journey command does, whatever name had them first", () => {
+  const receipt = renderRefileReceipt(
+    {
+      journeyId: null,
+      names: [
+        { name: "a", records: 1, places: { "ext_probe_notes.journey": 1 } },
+        { name: "b", records: 2, places: { tasks: 2 } },
+        { name: "c", records: 2, places: { conversations: 1, memories: 1 } },
+      ],
+    },
+    { archive: "/x.zip", namesLeft: 0, list: "LIST" },
+  );
+  assert.equal(
+    receipt.split("\n")[0],
+    "Filed under no journey: 1 conversation, 1 memory, 2 tasks, and 1 row of extension table 'ext_probe_notes'.",
+  );
+});

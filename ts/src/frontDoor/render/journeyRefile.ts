@@ -11,6 +11,7 @@
 // the command needs it whole. A title is someone's words, cut to fit and stripped of
 // what a terminal would obey. The commands come from the route, already quoted.
 
+import { PLACE_STATEMENTS } from "#journey/journeyPlaces.ts";
 import type { PlacesHeld, RefilePreview, UnknownJourneyName } from "#journey/journeyRefile.ts";
 import { clipCodePoints } from "#util/clipCodePoints.ts";
 import { pyRepr, pySplitWhitespace } from "#util/pythonText.ts";
@@ -136,13 +137,13 @@ export function renderRefilePreview(preview: RefilePreview, command: string): st
   ].join("\n")}\n`;
 }
 
-/** Every place the names held, summed. */
+/** Every place the names held, summed, in the order the places are read; an extension's last. */
 function together(names: RefilePreview["names"]): PlacesHeld {
-  const sum: PlacesHeld = {};
+  const sum: PlacesHeld = Object.fromEntries(PLACE_STATEMENTS.map(({ place }) => [place, 0]));
   for (const { places } of names) {
     for (const [place, rows] of Object.entries(places)) sum[place] = (sum[place] ?? 0) + rows;
   }
-  return sum;
+  return Object.fromEntries(Object.entries(sum).filter(([, rows]) => rows > 0));
 }
 
 /** What was filed, the archive that undoes it, and what is left to place. */
