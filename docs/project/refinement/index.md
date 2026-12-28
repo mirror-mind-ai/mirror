@@ -9,7 +9,7 @@ If a linked document and this index disagree, this index wins.
 ## Current Focus
 
 - Refinement Story: RS010
-- Change Request: none
+- Change Request: CR250
 
 Selecting a focus is an explicit project decision. Reading this file never selects or
 executes work.
@@ -138,7 +138,7 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 109 | [CR235](rs010-cv22-oracle-and-port-hygiene/cr235-a-turn-whose-log-fails-leaves-no-line-saying-so.md) | RS010 | A turn whose log fails leaves no line saying so, unless the failure is a refusal | captured | — | — |
 | 110 | [CR246](rs010-cv22-oracle-and-port-hygiene/cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md) | RS010 | A session's end copies the whole database before it closes anything, inside a bound of about a second | captured | — | — |
 | 111 | [CR249](rs010-cv22-oracle-and-port-hygiene/cr249-a-deleted-journeys-words-stay-in-stored-prompts-of-unlinked-calls.md) | RS010 | Where the ledger is set to keep prompts, a deleted journey's words stay in the calls that name no conversation | captured | — | — |
-| 112 | [CR250](rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md) | RS010 | Records are filed under names no journey has, and nothing shows them or sets them right | captured | — | — |
+| 112 | [CR250](rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md) | RS010 | Records are filed under names no journey has, and nothing shows them or sets them right | in_progress | @viniciusteles | `cr250-refile` |
 | 113 | [CR251](rs010-cv22-oracle-and-port-hygiene/cr251-a-builder-session-can-run-without-the-standing-rules-or-the-engineer-persona.md) | RS010 | A Builder session can run without the standing rules or the engineer persona, and nothing says so | captured | — | — |
 | — | [CR226](rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md) | RS010 | A deleted journey's memories stay cited, and distilled, in pending consolidations | done | @viniciusteles | [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88) |
 | — | [CR227](rs010-cv22-oracle-and-port-hygiene/cr227-full-copies-of-the-database-land-wherever-backups-leads.md) | RS010 | Full copies of the database land wherever `backups/` leads, a deleted journey's included, and nothing says it may be a synced folder | done | @viniciusteles | [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88) |
