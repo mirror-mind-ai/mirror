@@ -172,3 +172,4 @@ evidence stays honest as both cores move.
 - [CR246 · A session's end copies the whole database before it closes anything, inside a bound of about a second](cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md)
 - [CR249 · Where the ledger is set to keep prompts, a deleted journey's words stay in the calls that name no conversation](cr249-a-deleted-journeys-words-stay-in-stored-prompts-of-unlinked-calls.md)
 - [CR250 · Records are filed under names no journey has, and nothing shows them or sets them right](cr250-records-are-filed-under-names-no-journey-has.md)
+- [CR251 · A Builder session can run without the standing rules or the engineer persona, and nothing says so](cr251-a-builder-session-can-run-without-the-standing-rules-or-the-engineer-persona.md)
