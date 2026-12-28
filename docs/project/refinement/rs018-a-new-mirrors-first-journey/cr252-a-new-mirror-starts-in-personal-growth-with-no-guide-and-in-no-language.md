@@ -94,7 +94,7 @@ Tests first: `ts/test/init/createHome.test.ts`, `ts/test/init/init.test.ts`,
 
 ## Outcome
 
-Built, not merged, not pushed, not released. The Navigator read the Guide's and My Mirror's
+Closed on the Navigator's word, 2026-12-28: merged into `main` with `--no-ff` as `fb605018`; the suites ran on the merged result (4,212 tests, 4,208 pass, 3 skipped, 1 fail: `diagnose.test.ts:323`, the standing failure). Not pushed, not released. Before the closing: built, not merged. The Navigator read the Guide's and My Mirror's
 texts and asked four changes, made: Start and set up after a Journey is made, the language
 sentence names the app's Settings and the terminal, no `briefing` or `backup` among the
 routing keywords, and the issues pages named directly. Ready to validate.

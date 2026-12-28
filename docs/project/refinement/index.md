@@ -32,7 +32,7 @@ executes work.
 | 12 | [RS015](rs015-specific-conversations-for-a-held-persona/index.md) | Specific Conversations for a Held Persona | closed |
 | 13 | [RS016](rs016-a-named-persona-for-a-journeys-turn/index.md) | A Named Persona for a Journey's Turn | closed |
 | 14 | [RS017](rs017-calling-and-renaming-personas/index.md) | Calling and Renaming Personas | closed |
-| 15 | [RS018](rs018-a-new-mirrors-first-journey/index.md) | A New Mirror's First Journey | active |
+| 15 | [RS018](rs018-a-new-mirrors-first-journey/index.md) | A New Mirror's First Journey | closed |
 
 ## Change Requests
 
@@ -159,7 +159,7 @@ Open work is ordered intentionally. Terminal history follows open work.
 | — | [CR213](rs010-cv22-oracle-and-port-hygiene/cr213-agents-md-describes-the-persona-routing-cr203-replaced.md) | RS010 | `AGENTS.md` describes the keyword persona routing CR203 replaced, and points the model at a command that still runs it | done | @viniciusteles | `main` |
 | — | [CR234](rs010-cv22-oracle-and-port-hygiene/cr234-let-the-host-delete-a-conversation.md) | RS010 | Let the host delete a Conversation | done | @alissonvale | `main` |
 | — | [CR245](rs012-persona-conversations-for-the-host/cr245-no-test-holds-the-reserved-persona-prefix-out-of-journey-slugs.md) | RS012 | No test holds the reserved persona prefix out of every path that creates a Journey | done | @alissonvale | `main` |
-| — | [CR252](rs018-a-new-mirrors-first-journey/cr252-a-new-mirror-starts-in-personal-growth-with-no-guide-and-in-no-language.md) | RS018 | A new Mirror starts in Personal Growth, with no guide and in no language | in_progress | @alissonvale | `cr252-a-new-mirror-starts-in-my-mirror` |
+| — | [CR252](rs018-a-new-mirrors-first-journey/cr252-a-new-mirror-starts-in-personal-growth-with-no-guide-and-in-no-language.md) | RS018 | A new Mirror starts in Personal Growth, with no guide and in no language | done | @alissonvale | `main` |
 | — | [CR247](rs017-calling-and-renaming-personas/cr247-a-persona-cannot-be-named-for-a-turn-of-another-personas-conversation.md) | RS017 | A persona cannot be named for a turn of another persona's Conversation | done | @alissonvale | `main` |
 | — | [CR248](rs017-calling-and-renaming-personas/cr248-a-personas-id-cannot-be-changed.md) | RS017 | A persona's id cannot be changed | done | @alissonvale | `main` |
 | — | [CR236](rs012-persona-conversations-for-the-host/cr236-a-host-cannot-hold-a-conversation-to-a-persona.md) | RS012 | A host cannot hold a Conversation to a persona | done | @alissonvale | `main` |
