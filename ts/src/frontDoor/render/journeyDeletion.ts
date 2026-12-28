@@ -3,8 +3,17 @@
 // The preview is read by a person before they confirm, so it is written for
 // comprehension: what goes, what stays and stops pointing at something deleted,
 // and which live choices stop naming the journey. The receipt says the same of
-// what was done, and names the backup. Mirror Desktop reads the same preview as
+// what was done, and names the snapshot. Mirror Desktop reads the same preview as
 // JSON (`previewJourneyDeletion`); this is its text.
+//
+// Both close by saying where the copies are that still hold the journey (CR227):
+// the snapshot this deletion takes, and the archives made while the journey lived.
+// The folder is the one they really land in, and a folder outside the home is
+// said to be, because a person who asks for a journey to be gone would not guess
+// that their `backups/` link takes a copy of it into a synced folder.
+//
+// Two nouns: a *snapshot* is the copy Mirror takes before it changes the database,
+// an *archive* is the dated zip.
 //
 // The label tables are keyed by the preview's own fields, so a kind added
 // to the deletion does not compile until it has words here. A deletion the
@@ -13,7 +22,10 @@
 // Everything the database supplied is printed escaped: a journey key, an
 // extension id, a table name. A newline in one of them cannot forge a line.
 
+import { basename, join } from "node:path";
+import { RETENTION_DAYS } from "#backup/zipBackup.ts";
 import type {
+  JourneyDeletionCopies,
   JourneyDeletionPreview,
   JourneyDeletionReceipt,
   JourneyDetachedRecords,
@@ -150,31 +162,44 @@ function changes(preview: JourneyDeletionPreview): string[] {
   ];
 }
 
+/** Which archives still hold the journey, and until when. */
+function archivesLine({ archives }: JourneyDeletionCopies): string {
+  if (archives === 0) return "No archive there holds this journey.";
+  const removed = `removed ${RETENTION_DAYS} days after it was made.`;
+  return archives === 1
+    ? `1 archive made there since this journey began holds it too. It is ${removed}`
+    : `${archives} archives made there since this journey began hold it too. Each is ${removed}`;
+}
+
 /** What deleting the journey would change, and the command that does exactly that. */
 export function renderJourneyDeletionPreview(
   preview: JourneyDeletionPreview,
-  confirm: { command: string; backupsDir: string },
+  confirm: { command: string; copies: JourneyDeletionCopies },
 ): string {
+  const { command, copies } = confirm;
   return `${[
     `Journey ${pyRepr(preview.journeyId)}: nothing has changed. Deleting it would change this.`,
     ...changes(preview),
     "",
-    `The whole database is copied to ${confirm.backupsDir} first. Mirror never removes that copy.`,
+    `Mirror first takes a snapshot of the whole database, in ${copies.folder}, and never removes it.`,
+    ...(copies.outsideHome ? ["That folder is outside this home: its backups/ leads there."] : []),
+    archivesLine(copies),
     "",
     "To delete exactly this, run:",
-    `  ${confirm.command}`,
+    `  ${command}`,
   ].join("\n")}\n`;
 }
 
-/** What the deletion changed, and the backup it took first. */
+/** What the deletion changed, the snapshot it took first, and the archives that hold it too. */
 export function renderJourneyDeletionReceipt(receipt: JourneyDeletionReceipt): string {
   const megabytes = (receipt.backup.sizeBytes / (1024 * 1024)).toFixed(1);
   return `${[
     `Deleted journey ${pyRepr(receipt.journeyId)}.`,
     ...changes(receipt.deleted),
     "",
-    `Backup: ${receipt.backup.path} (${megabytes} MB)`,
+    `Snapshot: ${join(receipt.copies.folder, basename(receipt.backup.path))} (${megabytes} MB)`,
     "It is the whole database as it was before the deletion. " +
       "Mirror never removes it: delete the file when you no longer need it.",
+    archivesLine(receipt.copies),
   ].join("\n")}\n`;
 }

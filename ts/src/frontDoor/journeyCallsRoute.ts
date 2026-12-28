@@ -39,7 +39,11 @@ import { openDatabaseReadOnly } from "#db/database.ts";
 import { newIdentityKeyProblem } from "#identity/identityKey.ts";
 import { getIdentityContent } from "#identity/identityRead.ts";
 import { addJourney, JourneyCallRejectedError, moveJourney } from "#journey/journeyCalls.ts";
-import { deleteJourneyWithRecords, previewJourneyDeletion } from "#journey/journeyDeletion.ts";
+import {
+  deleteJourneyWithRecords,
+  previewJourneyDeletion,
+  readJourneyDeletionCopies,
+} from "#journey/journeyDeletion.ts";
 import { previewJourneyRename, renameJourney } from "#journey/journeyRename.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 import {
@@ -316,7 +320,7 @@ export function runJourneyDeleteRoute(
           preview.digest,
           ...home,
         ].join(" "),
-        backupsDir: join(dirname(dbPath), "backups"),
+        copies: readJourneyDeletionCopies(dbPath, { journeyId: slug }),
       });
     }
     if (digest !== preview.digest) throw new JourneyCallRejectedError("journey_changed");

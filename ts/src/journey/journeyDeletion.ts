@@ -59,13 +59,24 @@
 // re-reads the preview, takes a backup with a name never reused
 // (`backups/pre-journey-deletion-<id>-<UTC stamp>-<random>.db`, 0600) and
 // verifies that the backup reads as the same preview, and only then deletes.
-// The front door's fixed-name pre-write snapshot is replaced by the next write,
-// a turn's append included, so it cannot be the undo for a deletion. The core
-// never deletes the named backup.
+// The front door's fixed-name pre-write snapshot is replaced by the next write
+// that takes one, a session's start among them, so it cannot be the undo for a
+// deletion. The core never deletes the named backup.
+//
+// So the Journey is still in that backup afterwards, and in the archives made
+// while it lived, wherever the home's `backups/` leads (CR227).
+// `readJourneyDeletionCopies` says where that is. It is a read of its own, beside
+// the preview and not in it: the digest covers what the deletion changes, and
+// all of the preview is under it.
 
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  archivesMadeSince,
+  type BackupsLocation,
+  backupsLocation,
+} from "#backup/backupsLocation.ts";
 import { deleteConversation } from "#conversation/conversationDeletion.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import {
@@ -182,10 +193,21 @@ export interface JourneyDeletionBackup {
   sizeBytes: number;
 }
 
+/** Where the copies are that hold a deleted Journey (CR227). */
+export interface JourneyDeletionCopies extends BackupsLocation {
+  /**
+   * The dated archives in that folder made since the Journey began. They hold it
+   * until they age out. An older one cannot.
+   */
+  archives: number;
+}
+
 export interface JourneyDeletionReceipt extends JourneyCallResult {
   /** The preview the deletion acted on: the one the person confirmed. */
   deleted: JourneyDeletionPreview;
   backup: JourneyDeletionBackup;
+  /** Read once the deletion was done, so an archive its own write made is counted. */
+  copies: JourneyDeletionCopies;
 }
 
 function reject(
@@ -273,11 +295,16 @@ function extensionWhere(columns: readonly string[]): string {
   return columns.map((column) => `"${column}" = ?`).join(" OR ");
 }
 
-function journeyRow(db: Database, journeyId: string): { updatedAt: string } | undefined {
+function journeyRow(
+  db: Database,
+  journeyId: string,
+): { createdAt: string; updatedAt: string } | undefined {
   const row = db
-    .prepare("SELECT updated_at FROM identity WHERE layer = 'journey' AND key = ?")
+    .prepare("SELECT created_at, updated_at FROM identity WHERE layer = 'journey' AND key = ?")
     .get(journeyId);
-  return row === undefined ? undefined : { updatedAt: String(row.updated_at) };
+  return row === undefined
+    ? undefined
+    : { createdAt: String(row.created_at), updatedAt: String(row.updated_at) };
 }
 
 /** Read everything the deletion would change. Shared by the preview, the act and the backup check. */
@@ -512,6 +539,36 @@ export function previewJourneyDeletion(
   }
 }
 
+/** The copies of a Journey that began at `createdAt`, a row's own text. Never throws. */
+function copiesSince(dbPath: string, createdAt: string): JourneyDeletionCopies {
+  const location = backupsLocation(dbPath);
+  const began = Date.parse(createdAt);
+  // A moment that cannot be read leaves no archive out.
+  const since = Number.isNaN(began) ? Number.NEGATIVE_INFINITY : began;
+  return { ...location, archives: archivesMadeSince(location.folder, since).length };
+}
+
+/**
+ * Where a deletion of `journeyId` would leave copies that hold it: the folder its
+ * backup goes to, and the archives already there. For a host to say beside the
+ * preview. It is no part of what the deletion changes, so no digest covers it.
+ */
+export function readJourneyDeletionCopies(
+  dbPath: string,
+  request: { journeyId: string },
+): JourneyDeletionCopies {
+  const journeyId = text(request?.journeyId);
+  requireCurrent(dbPath);
+  const db = openDatabaseReadOnly(dbPath);
+  try {
+    const row = journeyRow(db, journeyId);
+    if (!row) reject("unknown_journey");
+    return copiesSince(dbPath, row.createdAt);
+  } finally {
+    db.close();
+  }
+}
+
 function stamp(date: Date): string {
   return date
     .toISOString()
@@ -646,10 +703,12 @@ export function deleteJourneyWithRecords(
   requireCurrent(dbPath);
   const db = openLiveWriteDatabase(dbPath);
   let backup: JourneyDeletionBackup | undefined;
+  let began = "";
   let committed = false;
   try {
     const deleted = withTransaction(db, () => {
       const preview = readPreview(db, journeyId);
+      began = journeyRow(db, journeyId)?.createdAt ?? "";
       if (preview.digest !== expectedDigest) reject("journey_changed");
       if (preview.children.length > 0) reject("journey_has_children", preview.children);
       backup = verifiedJourneyDeletionBackup(dbPath, preview);
@@ -658,7 +717,13 @@ export function deleteJourneyWithRecords(
     });
     committed = true;
     if (!backup) throw new Error("journey deletion committed without a backup");
-    return { journeyId, tree: readTree(db), deleted, backup };
+    return {
+      journeyId,
+      tree: readTree(db),
+      deleted,
+      backup,
+      copies: copiesSince(dbPath, began),
+    };
   } catch (error) {
     // Nothing was deleted: a backup of an unchanged home is only a large file. Once the
     // deletion has committed, the backup is the only way back, whatever fails after it.

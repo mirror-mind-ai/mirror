@@ -16,7 +16,15 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { bootstrapDatabase } from "#db/bootstrap.ts";
@@ -200,6 +208,35 @@ test("a dirty install is still reported, from anywhere: its own files, not the c
     assert.match(diagnose.stdout, /git_dirty: M {1,2}file\.txt/);
     assert.doesNotMatch(diagnose.stdout, /tracked\.txt|untracked\.txt/);
     assert.ok(!existsSync(w.marker), "git ran in the cwd's repository");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("CR227: where backups/ leads is said of a healthy home, which stays ready, exit 0", async () => {
+  // Nothing else to report: the home is owner-only, the clone clean, the key set. So the
+  // verdict is the note's to spoil, and a folder the person chose must not spoil it.
+  const w = world();
+  try {
+    w.env.OPENROUTER_API_KEY = "sk-or-fixture";
+    const diagnose = () => run(w, w.plain, cloneOf(w), ["diagnose", "--mirror-home", w.home]);
+    const before = await diagnose();
+    assert.equal(before.code, 0, before.stdout);
+    assert.match(before.stdout, /^Findings: 0\n\nStatus: ready$/m);
+
+    const synced = join(realpathSync(w.root), "synced");
+    mkdirSync(synced);
+    symlinkSync(synced, join(w.home, "backups"));
+    const after = await diagnose();
+
+    assert.equal(after.code, 0, after.stdout);
+    assert.match(after.stdout, /^Status: ready$/m);
+    const note = new RegExp(
+      `\\n\\[note\\] backups_outside_home: this home's backups/ leads to ${synced}, outside the home\\n.+\\n`,
+      "u",
+    );
+    assert.match(after.stdout, note);
+    assert.equal(after.stdout.replace(note, ""), before.stdout);
   } finally {
     w.cleanup();
   }

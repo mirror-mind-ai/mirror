@@ -20,10 +20,21 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { archiveStamp } from "#backup/zipBackup.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
 import { readJourneyTree } from "#conversation/hostReads.ts";
 import type { WritableDatabase } from "#db/database.ts";
@@ -53,6 +64,7 @@ import {
 import {
   deleteJourneyWithRecords,
   previewJourneyDeletion,
+  readJourneyDeletionCopies,
   verifiedJourneyDeletionBackup,
 } from "#journey/journeyDeletion.ts";
 import { JOURNEY_INVENTORY, type JourneyPlaceDeletion } from "#journey/journeyInventory.ts";
@@ -504,6 +516,60 @@ test("the deletion is taken behind a retained backup that holds exactly what the
     count(receipt.backup.path, "SELECT COUNT(*) FROM messages WHERE conversation_id = 'c-d'"),
     2,
   );
+});
+
+/** Make the home's `backups/` a link to a folder outside it, as a synced one is. */
+function linkBackups(dbPath: string): string {
+  const synced = join(realpathSync(tempDir("mirror-synced-")), "backups");
+  mkdirSync(synced);
+  rmSync(join(dirname(dbPath), "backups"), { recursive: true, force: true });
+  symlinkSync(synced, join(dirname(dbPath), "backups"));
+  return synced;
+}
+
+/** A dated archive in `folder`, made `minutes` after the moment a Journey began. */
+function archiveAt(folder: string, began: string, minutes: number): void {
+  const made = new Date(Date.parse(began) + minutes * 60_000);
+  writeFileSync(join(folder, `memory_${archiveStamp(made)}.zip`), "only its name is read");
+}
+
+test("CR227: beside the preview, a host reads where the copies are and how many archives hold the Journey", () => {
+  const dbPath = home();
+  seed(dbPath);
+  const synced = linkBackups(dbPath);
+  const began = String(
+    scalar(dbPath, "SELECT created_at FROM identity WHERE layer = 'journey' AND key = 'doomed'"),
+  );
+  const preview = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
+
+  assert.deepEqual(readJourneyDeletionCopies(dbPath, { journeyId: "doomed" }), {
+    folder: synced,
+    outsideHome: true,
+    archives: 0,
+  });
+  // Made before the Journey began, one cannot hold it.
+  for (const minutes of [-60, 1, 90]) archiveAt(synced, began, minutes);
+  assert.equal(readJourneyDeletionCopies(dbPath, { journeyId: "doomed" }).archives, 2);
+
+  // Where copies are is not what the deletion changes: the preview, digest included, is the same.
+  assert.deepEqual(previewJourneyDeletion(dbPath, { journeyId: "doomed" }), preview);
+  rejects(() => readJourneyDeletionCopies(dbPath, { journeyId: "nowhere" }), "unknown_journey");
+});
+
+test("CR227: the receipt says where the copies are after the deletion", () => {
+  const dbPath = home();
+  seed(dbPath);
+  const synced = linkBackups(dbPath);
+  const began = String(
+    scalar(dbPath, "SELECT created_at FROM identity WHERE layer = 'journey' AND key = 'doomed'"),
+  );
+  archiveAt(synced, began, 1);
+  const { digest } = previewJourneyDeletion(dbPath, { journeyId: "doomed" });
+
+  const receipt = deleteJourneyWithRecords(dbPath, { journeyId: "doomed", expectedDigest: digest });
+
+  assert.deepEqual(receipt.copies, { folder: synced, outsideHome: true, archives: 1 });
+  assert.ok(existsSync(join(synced, basename(receipt.backup.path))));
 });
 
 test("a backup that does not read as the preview is refused and removed", () => {

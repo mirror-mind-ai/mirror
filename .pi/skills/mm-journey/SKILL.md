@@ -90,8 +90,9 @@ printed:**
 mirror journey delete <slug> --confirm <digest>
 ```
 
-Present the output: what was deleted, and the path of the backup. Mirror copies
-the whole database before deleting, and never removes that copy.
+Present the output: what was deleted, the path of the snapshot, and the archives
+that hold the journey too. Mirror takes the snapshot of the whole database before
+deleting, and never removes it.
 
 - Never write a digest yourself, and never look for a flag that skips the
   preview: there is none.

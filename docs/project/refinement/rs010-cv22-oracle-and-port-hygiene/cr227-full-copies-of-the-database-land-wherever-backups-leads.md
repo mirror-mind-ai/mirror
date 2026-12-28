@@ -375,6 +375,25 @@ nothing of this reaches it, or the soak on it, before the merge. Mirror Desktop'
 maintainers are told at handoff of the two new counts in the deletion's preview and of the
 new read.
 
+### Decisions taken during implementation
+
+1. **Driver, confirmed by the Navigator on 2026-12-28: `runtime diagnose` says it as a
+   note, not a finding.** Decision 2's alternative said that diagnose gains a finding. Any
+   finding, of whatever severity, makes diagnose answer "attention needed" and exit 1. The
+   folder is the person's choice and nothing is wrong with it, so a finding would hold both of the
+   Navigator's homes there for as long as they keep the link, and hide the next real one.
+   So diagnose gains a second kind of line: a note is printed beside the findings, is not
+   counted, and changes neither the status nor the exit code.
+2. **Driver: the receipt carries where the copies are,** read once the deletion is done.
+   The deletion's own write makes the home's dated archive first when one is due (CR233),
+   and that archive holds the journey too: read before, it would have been missed.
+3. **Driver: an archive from the same second as the journey counts.** An archive's name
+   carries whole seconds, so it cannot say on which side of the moment it was made.
+4. **Driver: the test runs the guide's own commands,** read from the guide. The function
+   that went was also what one migration test restored through. Both now run
+   `ts/test/helpers/guideRestore.ts`, so a step that stops working in the guide fails a
+   test.
+
 ### Release note draft
 
 > **Deleting a journey also deletes the consolidation proposals drawn from its memories,
@@ -528,6 +547,35 @@ attribute, and no file in them was opened.
 - **The Windows job** runs `installKind`, `packageStrategy`, `mirrorNodeRule`,
   `archiveDue` and `archiveStep`, and none of the snapshot tests.
 
+### Implementation, 2026-12-25
+
+Built on `cr226-cr227`, in a worktree of its own, after CR226's part, whose evidence is in
+[its own record](cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md#implementation-2026-12-25).
+
+- **Where the copies are,** `ts/src/backup/backupsLocation.ts`: `backupsLocation` follows
+  every link, and `archivesMadeSince` is the listing the import removal had (CR154), now
+  shared.
+- **The deletion,** `readJourneyDeletionCopies` in `ts/src/journey/journeyDeletion.ts`,
+  exported by `lib/desktop.js`; `copies` in the receipt; and the closing lines in
+  `ts/src/frontDoor/render/journeyDeletion.ts`.
+- **The note,** `backupsLocationNotes` in `ts/src/runtime/diagnose.ts`.
+- **What went,** `restoreFromBackup`.
+- **Tests, written first,** and failing on the code as it was:
+  `ts/test/backup/backupsLocation.test.ts`, new: a link through a link, a folder beside the
+  home whose name begins with the home's, a link whose folder is gone, a home reached
+  through a link. And `journeyDeletion`, `journeyDeletionRender`, `journeyDeleteCli`,
+  `diagnose`, `runtimeInstallReads`, `liveBackup`, `migrateOnOpenConcurrency`,
+  `desktopEntry`.
+- **Eleven mutations.** Ten were caught. The eleventh, a note that fails the diagnosis,
+  was not: the test's home had findings of its own and exited 1 either way. The test now
+  runs on a home with nothing else to report, and catches it.
+- **Rebased on 2026-12-28** onto `18a1fdc4`, v0.45.0-next.3, without a conflict. Its
+  persona rename (CR248) takes a named copy of its own, a seventh writer into `backups/`,
+  and REFERENCE names it with the others.
+- **The route,** [`cr227-route.sh`](cr227-route.sh), covers both CRs. The Driver ran it on
+  this tree under bash 3.2: every step ok. On the tree before the change eleven steps say
+  `NOT OK`, among them that the deleted journey's words were written into `ego/behavior`.
+
 ## Outcome
 
-Open.
+Built, not validated.

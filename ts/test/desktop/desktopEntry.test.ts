@@ -98,6 +98,7 @@ describe("mirror-mind/desktop from node_modules", () => {
       "previewPersonaDeletion",
       "previewPersonaRename",
       "readJourney",
+      "readJourneyDeletionCopies",
       "readJourneyTree",
       "readPersona",
       "readPersonaBriefing",
