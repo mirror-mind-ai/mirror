@@ -46,12 +46,8 @@ import {
   type JourneyCallRejection,
 } from "#journey/journeyCalls.ts";
 import { type JourneyPlace, journeyPlaces } from "#journey/journeyInventory.ts";
-import {
-  placeCounts,
-  previewJourneyRename,
-  RENAME_STATEMENTS,
-  renameJourney,
-} from "#journey/journeyRename.ts";
+import { PLACE_STATEMENTS, placeCounts } from "#journey/journeyPlaces.ts";
+import { previewJourneyRename, renameJourney } from "#journey/journeyRename.ts";
 import type { JourneyTreeNode } from "#journey/journeyTree.ts";
 import { upsertRuntimeSession } from "#mirror/runtimeSession.ts";
 import { activateOperatingMode } from "#mode/operatingMode.ts";
@@ -186,7 +182,7 @@ function node(nodes: readonly JourneyTreeNode[] | undefined, id: string): Journe
 test("the rename registers one statement for each place that follows, and none for any other", () => {
   const ids = journeyPlaces().map((place) => place.id);
   assert.equal(new Set(ids).size, ids.length, "each place's id is unique");
-  const registered = RENAME_STATEMENTS.map((statement) => statement.place);
+  const registered = PLACE_STATEMENTS.map((statement) => statement.place);
   assert.equal(new Set(registered).size, registered.length, "one statement for a place");
   assert.deepEqual(
     [...registered].sort(),

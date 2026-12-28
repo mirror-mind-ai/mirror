@@ -7,8 +7,8 @@
 // entry against the columns of a freshly created database. An entry is the list
 // of the table's places, or a sentence saying why the table names no Journey.
 //
-// A place's `id` is stable and unique. The rename registers the statement that
-// moves a place under its id (`journeyRename.ts`), and a test holds that the
+// A place's `id` is stable and unique. The statement that moves a place is
+// registered under its id (`journeyPlaces.ts`), and a test holds that the
 // registered ids are exactly the places that follow a rename.
 //
 // Two kinds of place no schema scan can see, so the residue tests are their only
@@ -54,7 +54,7 @@ export type JourneyPlaceRename =
   | "kept";
 
 export interface JourneyPlace {
-  /** Stable and unique: the rename registers its statement for the place under it. */
+  /** Stable and unique: the place's statement is registered under it. */
   id: string;
   kind: JourneyPlaceKind;
   /** The column that holds the key. For a pair, the kind column first. */
