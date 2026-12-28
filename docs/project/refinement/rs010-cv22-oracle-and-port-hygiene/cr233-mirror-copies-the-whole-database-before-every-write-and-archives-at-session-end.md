@@ -1240,7 +1240,10 @@ which measures it on larger scratch homes and with the hook cut at 1 s.
 
 ### Note to Mirror Desktop's maintainers, drafted 2026-12-21
 
-Not sent. On 2026-12-23 the Navigator left its text and its route open.
+**Sent on 2026-12-28,** at the Navigator's word, as
+[a comment on PR #88](https://github.com/mirror-mind-ai/mirror/pull/88#issuecomment-8156313633):
+shortened, and together with CR226 and CR227's two new counts. The draft stays below as it
+was written. What is left before `done` is the soak.
 
 The plan's authority boundaries name three facts to tell them. Checked against the
 library, the second is smaller than the plan said: the Conversation writer is internal
