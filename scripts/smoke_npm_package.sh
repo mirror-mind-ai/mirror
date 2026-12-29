@@ -153,7 +153,7 @@ set +e
 SEED_OUT="$(mirror seed 2>"$WORK/seed.err")"; SEED_CODE=$?
 set -e
 [ -f "$HOME/.mirror-minds/smokeuser/memory.db" ] && ok "memory.db created in the user's home" || bad "no memory.db"
-contains "seed created the 20 template entries" "$SEED_OUT" "Result: 20 created"
+contains "seed created the 21 template entries" "$SEED_OUT" "Result: 21 created"
 # US3 F1, paid at the Debt Review (2026-10-10): until then the shipped
 # `ego/constraints.yaml` template was empty, seed reported empty content as an
 # error, and a stranger's first seed exited 1 on every machine. The template
