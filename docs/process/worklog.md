@@ -12,6 +12,15 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-28 — v0.45.0-next.4: A New Mirror Starts in My Mirror
+
+A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
+and the updater stay on v0.44.2. It carries RS018 (CR252): a new home starts in My Mirror with
+the Mirror Guide, and `createHome` takes an optional language. It also carries CR226 and
+CR227, merged by their driver, and CR233's last change, which its Navigator has not closed.
+Cut from `main` at the Navigator's word. No schema change, no migration; the desktop API
+version stays 1.
+
 ### 2026-12-26 — v0.45.0-next.3: Calling and Renaming Personas
 
 A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
