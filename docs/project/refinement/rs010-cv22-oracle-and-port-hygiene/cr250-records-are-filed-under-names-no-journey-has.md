@@ -500,6 +500,35 @@ Proportionality: about 1,050 lines of source, net, for something a home needs on
 twice. What a smaller version would drop is the third decision in the inventory, and with it
 the proof that no place is forgotten, or the refusals in words.
 
+**Navigator decision, 2026-12-29:** every proposal accepted. Finding 1 waits for the next
+change to either of the other two routes. For finding 2, the pull request says it, and
+telling Mirror Desktop's maintainer by name waits for the Navigator's word. No action on
+findings 3 and 4.
+
+### Validation, 2026-12-29
+
+**Accepted by the Navigator on 2026-12-29.** What he was given is the second part of
+[`cr250-route.sh`](cr250-route.sh): the list with his own names in it, on a copy of his
+production home's newest archive. He changed none of the Driver's eight decisions above.
+
+The Driver ran the rest before sending it. `main` had moved since the branch was cut, and
+CR252 had changed what a new home starts with, so the branch was merged with `main` at
+`29cb277b` in a scratch clone, without a conflict, and checked there, on Node 26.15.1:
+
+- the suite, 4,272 tests, 4,269 passed and 3 skipped, with nothing left behind;
+- typecheck, lint, the repository and docs checks, the two custody proofs, and the
+  migration, lifecycle, extension, MCP, npm package and updater smokes, all passed;
+- the route's first part, 25 of 25, on the branch and on the merged code.
+
+The second part's four steps were rehearsed on that day's production archive, reading only
+counts: 458 records under 48 names, and 433 under 43 once the first group was filed. The
+copy was removed.
+
+Not run again on this machine: `smoke_claude_plugin.sh`, for
+[CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)'s reason, and
+the suite with the interpreters shadowed. CI runs both.
+
 ## Outcome
 
-Open.
+Done on 2026-12-29, delivered by [PR #89](https://github.com/mirror-mind-ai/mirror/pull/89).
+Not released.
