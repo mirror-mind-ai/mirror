@@ -122,6 +122,10 @@ write nothing for it, and name one that would work:
 Error: no journey was created: 'My Trip' is not a journey slug. Use lowercase letters, digits, and single hyphens, up to 80 characters, for example 'my-trip'.
 ```
 
+A new journey path needs its journey, and a new persona briefing its persona:
+`journey update`, `identity set`, and `identity edit` refuse one whose journey or persona
+is not there.
+
 Nothing is renamed for you: a key stored differently from how it was typed would
 miss the next command that uses it. A key created before this rule keeps working
 and is never rewritten. A journey's slug can be changed to one that follows the
@@ -232,7 +236,7 @@ Still naming 'billing':
 
 It may also be named by extension 'probe', in its own files or in a column other than journey and journey_id.
 Its name is still 'Billing'. Mirror Desktop changes a journey's name.
-1 open session loaded it, and follows it.
+1 open session loaded it. What it holds follows, but an agent there still has the old slug: tell it the new one.
 Use 'kobana-billing' in every later command: 'billing' names no journey.
 ```
 
@@ -268,21 +272,26 @@ What a rename does:
 
 - **The same slug** says so, exits 0, and changes nothing.
 
-After a rename the old slug names no journey. A command that would file something
-under it refuses in one line and writes nothing: `mirror load`, `mode activate`,
-`tasks add`, `journal`, and the soul harvest's save, given `--journey billing`, as
-Builder's commands already did. A journey a model names in its answer is used
-only when a journey has that slug.
+After a rename the old slug names no journey, and nothing is filed under it again
+([CR254](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr254-seven-writers-still-file-under-a-journey-that-does-not-exist.md)).
+A command given the old slug refuses in one line and writes nothing: `mirror load`,
+`mode activate`, `journey update`, `explore story`, `tasks add`, `journal`, and the
+soul harvest's save, as Builder's commands do, and so does a call from Mirror Desktop.
+A journey a model names in its answer is used only when a journey has that slug, and
+what the model learned is filed where its conversation is when it answers, so a rename
+in between is followed. A week's plan saved after its journey is gone keeps the task,
+under no journey, and says so.
 
 ```text
 Error: journey 'billing' not found.
 ```
 
-Before renaming several journeys, take `mirror backup`, and close the sessions and
-Mirror Desktop windows that loaded them: each still holds the old slug. Rename, then
-run `mirror runtime diagnose`. The undo is renaming back. It works only while
-nothing has been filed under the old slug, because a record there holds it and the
-rename back is refused.
+Before renaming several journeys, take `mirror backup`. An agent in a session or a
+Mirror Desktop window that loaded one still has the old slug: tell it the new one, or
+close it. The undo is renaming back. It works while nothing is filed under the old
+slug. A command that was running at the moment of the rename can leave something there,
+and so can an older Mirror on the same home: `mirror runtime diagnose` notes it, and
+`mirror journey refile` files it.
 
 #### Records filed under a name no journey has
 
@@ -400,15 +409,22 @@ Mirror first takes a snapshot of the whole database, in /Users/ana/Dropbox/ana/b
 That folder is outside this home: its backups/ leads there.
 7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
 
+If you are an agent, stop here: show this to the person, and run the command only when they confirm.
+
 To delete exactly this, run:
   mirror journey delete billing --confirm b17bb6399fbb6cd72b18609f1ff30215b42573df20b3dded95760af32fb03dda
 ```
 
-The second run is the command the first one printed. It carries a digest of what was
-shown, so it deletes that and nothing else: if the home changed since the preview,
-it refuses, deletes nothing, and asks for the preview again. No flag skips the
-preview. In an agent session, the `mm-journey` skill stops after the preview and
-runs the command only on your confirmation.
+The second run is the command the first one printed. It carries a digest of the records
+that were shown, so it deletes those and nothing else: if one was added, removed, or
+changed since, it refuses, deletes nothing, and asks for the preview again. No flag skips
+the preview. In an agent session, the preview tells the agent to stop, and the
+`mm-journey` skill runs the command only on your confirmation.
+
+A conversation may go on in between. It is still the same conversation, and it goes with
+what was said in it since, which the receipt counts. So a journey can be deleted from a
+session that has it loaded, and the session goes on with no journey
+([CR253](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md)).
 
 What a deletion does:
 
@@ -435,6 +451,14 @@ remove the one and the others are 30 days old. Both runs name the folder these c
 are really in. In the example `backups/` is a link into a synced folder, so the first
 run also says that the folder is outside the home
 ([Data at rest](#data-at-rest)).
+
+Outside those copies, the words go with the records
+([CR255](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr255-a-deleted-journeys-words-stay-in-the-database-file.md)).
+Mirror overwrites what it deletes in the database file, and builds the memories' search
+index again from the ones that stay, so a copy made afterwards does not hold them. Two
+things can stay for a while. When another window is in the middle of a read, the file is
+overwritten at Mirror's next write. And a fragment that an earlier version left in the
+file's free space is there until SQLite writes over it.
 
 A journey created later under the same slug starts clean: it takes no binding and no
 descriptor from the deleted one
@@ -1244,6 +1268,10 @@ expected filesystem posture is **owner-only**: directories `0700`, data files
     old.
   - Archives are removed 30 days after the date in their name, when the next
     one is made. `mirror backup` makes one whenever you ask.
+- **What is deleted is overwritten** in `memory.db` (CR255). SQLite by itself leaves the
+  text of a deleted row in the file until something else is written there. Every
+  connection Mirror opens sets `secure_delete`, so it does not. A copy made before the
+  deletion holds what it held.
 - **Deletion snapshot:** deleting a journey with its records, from
   `mirror journey delete` or from Mirror Desktop, first copies the whole
   database to `<mirror home>/backups/`

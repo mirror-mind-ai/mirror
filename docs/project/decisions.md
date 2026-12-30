@@ -11,6 +11,46 @@ resolved.
 
 ## Completed Decisions
 
+### A deletion is confirmed by its records and overwrites what it takes, and a record is filed only where a Journey exists when it is written
+
+**Date:** 2026-12-30
+**Reference:** [CR253](refinement/rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md), its plan, review, and evidence, with CR230 and CR254 to CR257
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed CV9.DS11's finished code and then this plan (quality-assurance, security-engineer, database-architect, devops-engineer, engineer, ai-engineer, prompt-engineer, product-designer)
+
+Both plans of CV9.DS11 had been reviewed, and its finished code had not. Reviewed before
+v0.45.0, it held four things nobody had asked about. The Navigator held the release for them.
+
+**Decided:**
+
+1. **A deletion is confirmed by its records, and not by how many there are.** A count
+   refused the person who asked from the Journey's own session, because the end of a turn
+   changes it, and accepted one record in the place of another. Each record is covered whole.
+   What a turn writes is left out, by the closed list of
+   [a turn's statements](#a-turns-writes-are-narrowed-not-snapshotted-and-a-home-is-archived-before-a-write):
+   a conversation may go on between the preview and the confirmation (the Navigator's
+   choice), and goes with what was said in it since.
+2. **A record goes where its conversation is when the record is written.** Asking when the
+   model was asked is too early: a rename, a move or a deletion comes in between. One function
+   answers for the terminal's extraction and Mirror Desktop's learning pass, for the Journey
+   and for the persona.
+3. **What takes a Journey is a closed list, and a test runs all of it.** CV9.DS11 closed the
+   list of places that name a Journey, and left each writer to ask for itself. Seven did not,
+   and one was on record as already asking. A command line or a host call that takes a Journey
+   now fails the test until it says what it does with one that does not exist.
+4. **A Journey's path needs its Journey,** by the rule a persona's briefing has, at the one
+   place that inserts an identity row.
+5. **What Mirror deletes, it overwrites.** SQLite's `secure_delete` is on for every connection:
+   it cost a turn's write nothing that could be measured. A Journey's deletion also builds the
+   search index again, because a deleted memory's words stay in it and go into every later
+   copy. No `VACUUM`: SQLite may renumber the rows of an extension's table that has no key.
+6. **A stop is in the output, and not only in a skill.** Shown a preview that ended with the
+   command, three models with no skill ran it at once in 21 of 30 answers. With one line before
+   it, in none of 30, and after the person's yes in 15 of 15.
+
+**Left as it was:** a foreign key or a trigger on every Journey column would hold decision 2
+against an extension and an older Mirror too. It is a migration, and a preview with one
+[cannot wait for the train](../process/versioning.md#the-release-train).
+
 ### Records under a name no Journey has are filed by the person, a whole name at a time
 
 **Date:** 2026-12-28

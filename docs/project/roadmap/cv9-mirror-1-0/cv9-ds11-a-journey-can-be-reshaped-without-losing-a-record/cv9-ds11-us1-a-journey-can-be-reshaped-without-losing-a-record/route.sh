@@ -377,7 +377,7 @@ cmd_one() {
   run_printed "$ONE" "$command"
   exits 0
   has "the printed command deletes it" "Deleted journey 'ds11-billing'."
-  backup="$(printf '%s\n' "$OUT" | sed -n 's/^Backup: \(.*\) ([0-9.]* MB)$/\1/p')"
+  backup="$(printf '%s\n' "$OUT" | sed -n 's/^Snapshot: \(.*\) ([0-9.]* MB)$/\1/p')"
   [ -n "$backup" ] && [ -f "$backup" ] && ok "the backup it names exists: $(basename "$backup")" || bad "no backup file at '$backup'"
   [ "$(cat "$S/project/notes.md" 2>/dev/null)" = "kept" ] && ok "the project folder and its file are untouched" || bad "the project folder changed"
   run "$ONE" journeys

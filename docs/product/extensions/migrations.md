@@ -117,7 +117,12 @@ A table that files its rows under a journey names it in a column called exactly
 and no other:
 
 - **A deletion** of the journey deletes the rows that name it, and its preview
-  counts them by table first.
+  counts them by table first. The confirmation covers each row whole, so a row that
+  changes after the preview asks for a new one. A table whose rows change on every turn
+  can then be deleted from a terminal, and not from an agent's session. If the table
+  refuses, through a constraint or a trigger, the whole deletion is refused, names the
+  table, and changes nothing. Two linked tables that both name the journey go together,
+  whichever is first by name.
 - **A rename** gives those rows the new slug, in the same transaction as every
   other place that names the journey. If the table refuses the change, through a
   constraint or a trigger, the whole rename is refused, names the table, and

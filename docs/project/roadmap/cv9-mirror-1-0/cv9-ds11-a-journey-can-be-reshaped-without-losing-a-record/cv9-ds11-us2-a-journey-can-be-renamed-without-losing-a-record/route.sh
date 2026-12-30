@@ -642,7 +642,7 @@ cmd_one() {
   has "it lists the probe's row" "  extension 'ds11-probe': 1 row in 'ext_ds11_probe_notes'"
   has "it lists the binding, by extension" "  extension 'ds11-probe': the binding of capability 'context'"
   has "it lists the default journey" "  the default journey (the default persona stays)"
-  has "it names the open session" "1 open session loaded it, and would follow it."
+  has "it names the open session" "1 open session loaded it. What it holds would follow, but an agent there would still have the old slug: tell it the new one."
   has "it names the extension whose own data may still name it" "It may also be named by extension 'ds11-probe'"
   same "the dry run changed nothing" "$before" "$(db state "$home")"
 
@@ -708,7 +708,7 @@ cmd_one() {
     journey rename ds11-billing ds11-kobana
   db orphan "$DB1" ds11-orphan add
   refused "a slug a task holds, with no journey" \
-    "Error: no journey was renamed: 'ds11-orphan' is already in use, though no journey has it: held by 1 task. Choose another slug." \
+    "Error: no journey was renamed: 'ds11-orphan' is already in use, though no journey has it: held by 1 task. Choose another slug, or file them elsewhere first with \`mirror journey refile ds11-orphan --to <slug>\`." \
     journey rename ds11-billing ds11-orphan
   db orphan "$DB1" ds11-orphan remove
   refused "an unknown journey" \
