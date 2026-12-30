@@ -41,6 +41,8 @@ conversation:
    *Recommended: yes, for at most US$0.50.* The first measurement was 130 answers for US$0.46.
    *Alternative:* it ships on a reading of the code, and the record says so.
 
+**Navigator, 2026-12-30:** the plan as reviewed, and the measurement for at most US$0.50.
+
 ### Scope
 
 1. `ts/src/frontDoor/render/journeyDeletion.ts`: the sentence, in the preview alone. The receipt, the
