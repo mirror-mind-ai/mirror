@@ -57,6 +57,7 @@ import {
   PARENT_IN_METADATA,
   PLACE_STATEMENTS,
   placeCounts,
+  withKeysCheckedAtTheEnd,
 } from "#journey/journeyPlaces.ts";
 import { buildJourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
 import { nowIso } from "#util/pyGenerators.ts";
@@ -269,9 +270,11 @@ export function renameJourney(
       );
       const statements = [...PLACE_STATEMENTS, ...extensionStatements(db)];
       const now = nowIso();
-      for (const statement of statements) {
-        statement.move(db, preview.journeyId, preview.newJourneyId, now);
-      }
+      withKeysCheckedAtTheEnd(db, "extension_rows_refused", () => {
+        for (const statement of statements) {
+          statement.move(db, preview.journeyId, preview.newJourneyId, now);
+        }
+      });
       // The check before the commit: nothing left behind, and nothing gained or lost.
       const left = placeCounts(db, preview.journeyId);
       const moved = placeCounts(db, preview.newJourneyId);

@@ -121,8 +121,9 @@ and no other:
   changes after the preview asks for a new one. A table whose rows change on every turn
   can then be deleted from a terminal, and not from an agent's session. If the table
   refuses, through a constraint or a trigger, the whole deletion is refused, names the
-  table, and changes nothing. Two linked tables that both name the journey go together,
-  whichever is first by name.
+  table, and changes nothing. So it is when a row of yours that does not name the
+  journey has a foreign key to a row that would go, one of Mirror's included, unless the
+  key says `ON DELETE CASCADE` or `ON DELETE SET NULL`.
 - **A rename** gives those rows the new slug, in the same transaction as every
   other place that names the journey. If the table refuses the change, through a
   constraint or a trigger, the whole rename is refused, names the table, and

@@ -163,3 +163,132 @@ test("the command says so in one line, exits 1, and names the table", () => {
     "Error: no journey was deleted: the extension that owns 'ext_probe_ledger' refused the change to its rows. That extension has to allow it first.\n",
   );
 });
+
+// --- a foreign key, into the extension's own tables or into Mirror's ---
+
+/** The journey with a conversation and a memory, and the extension's tables made by `ddl`. */
+function pointedAt(ddl: readonly string[]): string {
+  const dbPath = home();
+  add(dbPath, SLUG);
+  write(dbPath, (db) => {
+    db.prepare(
+      "INSERT INTO conversations (id, started_at, interface, journey) VALUES ('c-1', '2026-12-01', 'pi', ?)",
+    ).run(SLUG);
+    db.prepare(
+      "INSERT INTO memories (id, memory_type, title, content, journey, created_at) VALUES ('m-1', 'note', 'x', 'x', ?, '2026-12-01')",
+    ).run(SLUG);
+    for (const statement of ddl) db.exec(statement);
+  });
+  return dbPath;
+}
+
+function refusedAsHeld(dbPath: string, tables: string[]): void {
+  const before = everyRow(dbPath);
+  assert.throws(
+    () => remove(dbPath),
+    (error: unknown) => {
+      assert.ok(error instanceof JourneyCallRejectedError, String(error));
+      assert.equal(error.reason, "extension_rows_held");
+      assert.deepEqual(error.populated, tables);
+      return true;
+    },
+  );
+  assert.equal(everyRow(dbPath), before);
+}
+
+test("a row that names the journey and points at its conversation goes with both", () => {
+  // The natural shape of an extension's table. Mirror's rows went first, and the
+  // extension's own, which was going too, held them.
+  const dbPath = pointedAt([
+    "CREATE TABLE ext_probe_notes (journey TEXT, conversation_id TEXT NOT NULL REFERENCES conversations(id), memory_id TEXT REFERENCES memories(id) ON DELETE RESTRICT)",
+    `INSERT INTO ext_probe_notes VALUES ('${SLUG}', 'c-1', 'm-1')`,
+  ]);
+  remove(dbPath);
+  assert.deepEqual(namedIn(dbPath, SLUG), []);
+});
+
+for (const [kind, clause] of [
+  ["a foreign key", ""],
+  ["one checked at the commit", "DEFERRABLE INITIALLY DEFERRED"],
+  ["one that restricts", "ON DELETE RESTRICT"],
+] as const) {
+  test(`${kind}, from a row that stays into Mirror's, is a refusal that names its table`, () => {
+    refusedAsHeld(
+      pointedAt([
+        `CREATE TABLE ext_probe_marks (memory_id TEXT REFERENCES memories(id) ${clause})`,
+        "INSERT INTO ext_probe_marks VALUES ('m-1')",
+      ]),
+      ["ext_probe_marks"],
+    );
+  });
+
+  test(`${kind}, from a row that stays into another of the extension's, names the table that holds`, () => {
+    refusedAsHeld(
+      pointedAt([
+        "CREATE TABLE ext_probe_notes (id INTEGER PRIMARY KEY, journey TEXT)",
+        `CREATE TABLE ext_probe_marks (note_id INTEGER REFERENCES ext_probe_notes(id) ${clause})`,
+        `INSERT INTO ext_probe_notes VALUES (1, '${SLUG}')`,
+        "INSERT INTO ext_probe_marks VALUES (1)",
+      ]),
+      ["ext_probe_marks"],
+    );
+  });
+}
+
+for (const [operation, prepare, act] of OPERATIONS) {
+  for (const [parent, child] of [
+    ["ext_probe_a", "ext_probe_b"],
+    ["ext_probe_b", "ext_probe_a"],
+  ] as const) {
+    test(`${operation}: ${child} names the journey through ${parent}, and both change together`, () => {
+      const dbPath = home();
+      prepare(dbPath);
+      write(dbPath, (db) => {
+        db.exec(`CREATE TABLE ${parent} (journey TEXT PRIMARY KEY)`);
+        db.exec(
+          `CREATE TABLE ${child} (journey TEXT REFERENCES ${parent}(journey) ON DELETE RESTRICT)`,
+        );
+        for (const table of [parent, child])
+          db.prepare(`INSERT INTO ${table} VALUES (?)`).run(SLUG);
+      });
+      act(dbPath);
+      // A rename keeps the journey's own text, and here its name is its old slug.
+      assert.deepEqual(
+        namedIn(dbPath, SLUG).filter((place) => place.startsWith("ext_")),
+        [],
+      );
+    });
+  }
+}
+
+test("a rename that would leave a row of the extension pointing at nothing names its table", () => {
+  const dbPath = home();
+  add(dbPath, SLUG);
+  write(dbPath, (db) => {
+    db.exec("CREATE TABLE ext_probe_settings (journey TEXT PRIMARY KEY)");
+    db.exec("CREATE TABLE ext_probe_marks (owner TEXT REFERENCES ext_probe_settings(journey))");
+    for (const table of ["ext_probe_settings", "ext_probe_marks"])
+      db.prepare(`INSERT INTO ${table} VALUES (?)`).run(SLUG);
+  });
+  const before = everyRow(dbPath);
+  assert.throws(
+    () => renameJourney(dbPath, { journeyId: SLUG, newJourneyId: "zq-renamed" }),
+    (error: unknown) => {
+      assert.ok(error instanceof JourneyCallRejectedError, String(error));
+      assert.equal(error.reason, "extension_rows_refused");
+      assert.deepEqual(error.populated, ["ext_probe_marks"]);
+      return true;
+    },
+  );
+  assert.equal(everyRow(dbPath), before);
+});
+
+test("a row an extension had already left pointing at nothing holds nothing", () => {
+  const dbPath = pointedAt([
+    "CREATE TABLE ext_probe_marks (memory_id TEXT REFERENCES memories(id))",
+    "PRAGMA foreign_keys = OFF",
+    "INSERT INTO ext_probe_marks VALUES ('gone-long-ago')",
+  ]);
+  remove(dbPath);
+  assert.deepEqual(namedIn(dbPath, SLUG), []);
+});

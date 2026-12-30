@@ -629,7 +629,7 @@ test("a Journey with child Journeys is refused, naming them, and nothing is writ
   assert.deepEqual(backups(dbPath), []);
 });
 
-test("an extension row another row still holds refuses the whole deletion, naming its table", () => {
+test("an extension row another row still holds refuses the whole deletion, naming the table that holds", () => {
   const dbPath = home();
   seed(dbPath);
   const db = raw(dbPath);
@@ -642,7 +642,7 @@ test("an extension row another row still holds refuses the whole deletion, namin
   rejects(
     () => deleteJourneyWithRecords(dbPath, { journeyId: "doomed", expectedDigest: preview.digest }),
     "extension_rows_held",
-    ["ext_maestro_overlays"],
+    ["ext_maestro_notes"],
   );
 
   assert.equal(everyRow(dbPath), before);

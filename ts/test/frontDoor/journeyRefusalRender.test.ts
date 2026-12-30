@@ -80,8 +80,8 @@ test("a deletion's refusals say what to do", () => {
       "Move or delete them first.",
   );
   assert.equal(
-    deleted("extension_rows_held", ["ext_maestro_overlays"]),
-    "Error: no journey was deleted: an extension still refers to its rows in 'ext_maestro_overlays'. " +
+    deleted("extension_rows_held", ["ext_maestro_notes"]),
+    "Error: no journey was deleted: an extension's rows in 'ext_maestro_notes' still point at what would go. " +
       "That extension has to release them first.",
   );
   assert.equal(
