@@ -316,7 +316,9 @@ the same commit.
     the development home, on Pi and on Claude Code, leaves no `refused:` line in its
     `front-door.log`.
     *Changed on 2026-12-09 by the Navigator's decision: a prerelease may carry it before
-    the soak ends (Decisions taken during implementation, 16). A stable release may not.*
+    the soak ends (Decisions taken during implementation, 16). A stable release may not.
+    Closed on 2026-12-30 by his decision, without a day on Claude Code (The soak, closed on
+    2026-12-30).*
 
 ### Validation
 
@@ -1280,6 +1282,35 @@ form a statement through it.
 > Unchanged: every other library call that writes behind the front door's copy keeps
 > it, `deleteConversation`'s named backup among them, and `DESKTOP_API_VERSION` stays 1.
 
+### The soak, closed on 2026-12-30
+
+**Navigator, 2026-12-30: the soak is enough as it ran.** He does not run a day on Claude
+Code, which acceptance 15 asked for beside the one on Pi. Read that day in the development
+home, by counts and names only, since the route on 2026-12-09:
+
+- on Pi, 29 prompts and 28 replies, in 4 conversations on 7 days;
+- on Claude Code, 1 prompt and 1 reply, on the 28th;
+- in `front-door.log`, 193 lines, none of them a `refused:` line, and 7 archives made
+  before a write, none failed.
+
+So for Claude Code the evidence is that one turn, and the route, which logs its turns
+through the hook scripts Claude Code runs.
+
+Checked the same day on `main` at `f168fb69`, because RS012 to RS017 had changed the path
+this CR narrowed, and Mirror Desktop's maintainer
+[asked](https://github.com/mirror-mind-ai/mirror/pull/88#issuecomment-8181124907) whether
+they get in its way:
+
+- [`cr233-route.sh`](cr233-route.sh), 26 checks, all ok;
+- on a scratch home, through `mirror-mind/desktop`, nine turns: a Conversation held to a
+  persona, another persona named for one of its turns and for a Journey's, the folder
+  delivered again after `forgetMirrorContext`, and a turn after a Journey's rename and
+  after a persona's. No statement was refused, and no turn touched the pre-write copy;
+- a Journey's rename and a persona's each took that copy first, as before this CR.
+
+What to watch for, once a stable release carries it, is what decision 16 names.
+
 ## Outcome
 
-Validated on 2026-12-09. Not released.
+Done on 2026-12-30. It has been in the previews since v0.45.0-next.1, and its last change
+since v0.45.0-next.2. Not in a stable release.
