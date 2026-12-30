@@ -184,6 +184,12 @@ const STILL_GOING_ON =
   "If this conversation is one of the journey's, it is deleted too, with whatever is added to it " +
   "before then. So more messages can be deleted than are counted here.";
 
+/**
+ * The same, in the receipt, where the larger count is read. With the preview's sentence
+ * alone, an agent gave the person the reason and added that nothing confirmed it (CR260).
+ */
+const COUNTED_SINCE = "This counts what was added to its conversations after the preview.";
+
 /** What deleting the journey would change, and the command that does exactly that. */
 export function renderJourneyDeletionPreview(
   preview: JourneyDeletionPreview,
@@ -213,6 +219,7 @@ export function renderJourneyDeletionReceipt(receipt: JourneyDeletionReceipt): s
     `Deleted journey ${pyRepr(receipt.journeyId)}.`,
     ...changes(receipt.deleted),
     "",
+    ...(receipt.deleted.records.conversations > 0 ? [COUNTED_SINCE, ""] : []),
     `Snapshot: ${join(receipt.copies.folder, basename(receipt.backup.path))} (${megabytes} MB)`,
     "It is the whole database as it was before the deletion. " +
       "Mirror never removes it: delete the file when you no longer need it.",

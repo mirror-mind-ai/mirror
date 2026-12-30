@@ -425,7 +425,7 @@ the preview. In an agent session, the preview tells the agent to stop, and the
 
 A conversation may go on in between. It is still the same conversation, and it goes with
 what was added to it since, so the receipt can count more messages than the preview did.
-The preview says so ([CR260](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr260-a-deletions-receipt-counts-more-than-its-preview.md)).
+Both say so ([CR260](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr260-a-deletions-receipt-counts-more-than-its-preview.md)).
 So a journey can be deleted from a session that has it loaded, and the session goes on
 with no journey
 ([CR253](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md)).
