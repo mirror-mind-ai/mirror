@@ -132,6 +132,9 @@ and no other:
   has. It gives rows under that name the journey the person chose, or `NULL` when
   they chose none, and is refused in the same way when the table refuses it.
 
+Foreign keys are checked once the whole change is made. Two linked tables that both
+name the journey go together, or move together, whichever is first by name.
+
 Mirror sees no other column, and none of the extension's files. A slug kept
 anywhere else still names the old journey after a rename, and after a deletion it
 names the next journey created under that slug. The rename's output names each
