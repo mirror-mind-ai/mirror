@@ -102,4 +102,5 @@ Measured on 2026-12-30 at `70961d72`, on scratch homes, with Node 26.15.1.
 
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) and validated with
+[CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#validation-2026-12-30). Not released.

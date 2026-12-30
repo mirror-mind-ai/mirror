@@ -179,3 +179,4 @@ evidence stays honest as both cores move.
 - [CR256 · Only the `mm-journey` skill stops an agent at a deletion's preview: the preview itself tells it to go on](cr256-only-the-skill-stops-an-agent-at-a-preview.md)
 - [CR257 · An extension that will not release its rows crashes a journey's deletion, and two linked tables block it for good](cr257-an-extension-that-keeps-its-rows-crashes-a-deletion.md)
 - [CR258 · A journey slug from before the grammar can break the command that deletes or renames it](cr258-an-old-slug-can-break-the-command-mirror-prints.md)
+- [CR259 · A home's database file keeps text that earlier versions freed, and a journey's deletion does not reach it](cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md)

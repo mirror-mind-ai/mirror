@@ -68,4 +68,5 @@ answers cost US$0.46. Rehearsing [the route](cr253-route.sh) in Pi cost about US
 
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) and validated with
+[CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#validation-2026-12-30). Not released.

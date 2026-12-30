@@ -86,8 +86,10 @@ file has it, so both were run:
   for those writes, the 2 come back.
 - **A sweep would clear most.** Filling the free pages with zeros once took 119 ms on that copy, with no
   `VACUUM` and no row renumbered, and left 5 of the 125. The plan sweeps no home, so this was not built.
+  [CR259](cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md) has it, with the production home's numbers.
 - **The index** stored no word that is in no memory, and an archive made next held none of the phrases.
 
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) and validated with
+[CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#validation-2026-12-30). Not released.

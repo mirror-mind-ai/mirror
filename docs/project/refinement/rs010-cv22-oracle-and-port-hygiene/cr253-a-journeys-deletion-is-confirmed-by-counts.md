@@ -367,6 +367,28 @@ next message. The agent showed the preview and stopped. After "Yes, delete it." 
 command once, the journey was gone with the session's own conversation, and `runtime diagnose` reported
 no failing hook.
 
+### Debt found, for the Navigator's decision
+
+1. **Text that earlier versions left in a home's file.** A deletion clears its own records, and an older
+   copy of some of their text can stay readable. Proposed: **a CR of its own**.
+
+Proportionality: 343 lines of source, net, for six defects, and about 1,800 of tests. Much of the tests
+is the closed lists, which fail when a command, a table or a turn's statement is added without an answer.
+
+**Navigator decision, 2026-12-30:** accepted, as
+[CR259](cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md). What departs from the plan stays as built.
+
+### Validation, 2026-12-30
+
+**Accepted by the Navigator on 2026-12-30.** He ran [`cr253-route.sh`](cr253-route.sh) in his own Pi, with
+`claude-opus-5-6`. The agent showed the preview and asked for his word. After it, the journey was gone at
+the first try, with its tasks, its memory and the session's own conversation. No run of `mirror journey`
+had been refused, and the snapshot was there.
+
+The receipt counted 7 messages where the preview had counted 5. His agent told him so, and guessed that
+the other two were what they had said in between. They were: a conversation may go on, by his first
+decision. Neither output says it. Offered to him as a CR of its own at the close.
+
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91), with CR230 and CR254 to CR257. Not released.
