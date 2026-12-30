@@ -73,12 +73,14 @@ export class JourneyCallRejectedError extends Error {
   readonly reason: JourneyCallRejection;
   /**
    * For `journey_not_empty`: the association classes that hold records. For
-   * `journey_has_children`: the child Journeys. For `extension_rows_held` and
-   * `extension_rows_refused`: the table. For `journey_slug_in_use`: each place
-   * that holds the new slug, as `<place>=<rows>`. For `rename_incomplete` and
-   * `refile_incomplete`: the places that did not add up. For a refile's other
-   * refusals: the name, then for `journey_has_its_own` what it clashes with, then
-   * each place in the way, as `<place>=<rows>`.
+   * `journey_has_children`: the child Journeys. For `extension_rows_held`: the
+   * extension's table whose rows another of its tables still points at. For
+   * `extension_rows_refused`: the table that refused, or whose rows would be left
+   * pointing at nothing. For `journey_slug_in_use`: each place that holds the new
+   * slug, as `<place>=<rows>`. For `rename_incomplete` and `refile_incomplete`: the
+   * places that did not add up. For a refile's other refusals: the name, then for
+   * `journey_has_its_own` what it clashes with, then each place in the way, as
+   * `<place>=<rows>`.
    */
   readonly populated: string[];
 

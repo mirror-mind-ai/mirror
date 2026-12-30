@@ -52,6 +52,23 @@ triggers refuse a delete and an update:
 With `ext_lab_a_notes` referenced by `ext_lab_b_items` and one row of each naming the journey:
 "an extension still refers to its rows in 'ext_lab_a_notes'", though the preview listed both.
 
+### Implementation, 2026-12-30
+
+Each case on a home of its own, in `ts/test/journey/extensionKeepsItsRows.test.ts`:
+
+| The extension | The deletion | The rename and the refile |
+|---|---|---|
+| A trigger that says `ABORT`, `FAIL` or `ROLLBACK` | refused, naming the table | the same |
+| A trigger that ignores the delete and says nothing | refused, naming the table | they counted again already |
+| Two linked tables that both name the journey | both go | both move; they used to be refused |
+| A row that names the journey, and points at its conversation or memory | goes with them | moves |
+| A row that does not name it, and points at one that would go | refused, naming the table | the same, for one that would move |
+| The same, with `ON DELETE CASCADE` or `SET NULL` | goes, or lets go, by the extension's own rule | |
+
+A row that stays refuses whether its key is checked at once, at the commit, or restricts. A link that was broken before the deletion refuses nothing. How the keys are checked departs
+from the plan, and [CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#evidence) says why.
+
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) and validated with
+[CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#validation-2026-12-30). Not released.

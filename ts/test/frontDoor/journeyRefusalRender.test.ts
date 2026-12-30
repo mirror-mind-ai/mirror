@@ -183,8 +183,8 @@ test("a rename's refusals name the new slug, and say what holds it in words (CV9
   );
   assert.equal(
     renamed("extension_rows_refused", ["ext_probe_strict"]),
-    "Error: no journey was renamed: the extension that owns 'ext_probe_strict' refused the change " +
-      "to its rows. That extension has to allow it first.",
+    "Error: no journey was renamed: the extension that owns 'ext_probe_strict' refused the change. " +
+      "That extension has to allow it first.",
   );
 });
 

@@ -18,9 +18,14 @@
  *     partial tasks and the file in place. Preserved deliberately;
  *   - `✅ {n} items saved:` is printed even when n is 0 (empty list), but the
  *     absent file prints `No pending items to save.` and writes nothing.
+ *
+ * One thing Python never asked (CR254): the file is read long after `week plan`
+ * wrote it, and a journey can be renamed or deleted in between. The task is the
+ * person's and is kept, under no journey, and its line says so.
  */
 
 import type { WritableDatabase } from "#db/database.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import {
   defaultPendingPath,
   readPendingItems,
@@ -29,6 +34,7 @@ import {
 } from "#planning/weekPending.ts";
 import { createTask } from "#tasks/taskStore.ts";
 import { newId, nowIso } from "#util/pyGenerators.ts";
+import { pyRepr } from "#util/pythonText.ts";
 
 export interface WeekSaveOptions {
   pendingPath?: string;
@@ -85,12 +91,14 @@ export function runWeekSave(db: WritableDatabase, options: WeekSaveOptions = {})
     return { savedCount: 0, hadPendingFile: false };
   }
 
+  const gone = (item: WeekPendingItem): boolean =>
+    item.journey !== null && !journeyExists(db, item.journey);
   const created = pending.map((item) =>
     createTask(
       db,
       {
         title: item.title,
-        journey: item.journey ?? undefined,
+        journey: gone(item) ? undefined : (item.journey ?? undefined),
         dueDate: item.due_date ?? undefined,
         scheduledAt: item.scheduled_at ?? undefined,
         timeHint: item.time_hint ?? undefined,
@@ -107,7 +115,11 @@ export function runWeekSave(db: WritableDatabase, options: WeekSaveOptions = {})
   print(`✅ ${created.length} items saved:`);
   created.forEach((task, index) => {
     const item = pending[index];
-    const journey = task.journey ? ` [${task.journey}]` : "";
+    const journey = task.journey
+      ? ` [${task.journey}]`
+      : gone(item)
+        ? ` (under no journey: ${pyRepr(item.journey ?? "")} does not exist)`
+        : "";
     print(
       `  ○ \`${task.id.slice(0, 8)}\` ${task.title} - ${task.due_date}${timeSuffix(item)}${journey}`,
     );

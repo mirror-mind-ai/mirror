@@ -47,9 +47,12 @@ he asked for before v0.45.0. Selected as Current Focus the same day, batched wit
 recorded here. **The Navigator's decision: v0.45.0 waits** for this CR, for CR254's Explorer and
 Desktop writers, and for CR255. The rest is in the batch because it changes the same functions.
 
-**The plan below was reviewed on 2026-12-30 and awaits his approval.** Nothing is built.
+Plan written, reviewed and approved on 2026-12-30. Driver `@viniciusteles`, Delivery the branch
+`cr253-cr257`.
 
 ### Decisions required at approval
+
+As they were put to the Navigator. His answers follow.
 
 1. **May a conversation go on between the preview and the confirmation?**
    *Recommended: yes.* The confirmation holds while the same records are there. A conversation
@@ -70,6 +73,14 @@ Desktop writers, and for CR255. The rest is in the batch because it changes the 
    run the printed command at once. The line is a safety control, and nothing but a measurement
    says whether a model obeys it.
    *Alternative:* it ships unmeasured, and the record says so.
+
+### Decisions Taken At Approval
+
+1. **Navigator, 2026-12-30.** The three as recommended: a conversation may go on between the preview
+   and the confirmation; CR230 comes in, as a commit of its own; the stop is measured with a model,
+   for at most US$1.
+2. **Navigator.** The rest of the plan as reviewed, the eight changes of the review included, with the
+   Driver, the branch, and the pushes the authority boundaries name.
 
 ### The rules
 
@@ -151,11 +162,11 @@ checkout. Tests first, one commit a step:
 
 1. this plan, with its approval;
 2. CR254's list, failing, and then the writers;
-3. CR230, if it comes in;
+3. CR230;
 4. CR253;
 5. CR257;
 6. CR255;
-7. CR256, and the measurement, if approved;
+7. CR256, and the measurement;
 8. the docs and the routes.
 
 ### Affected files
@@ -305,6 +316,79 @@ commands Pi's extension runs.
   Claude Code's Stop hook, the same skip writes a line in `hooks.log`, and `runtime diagnose` reports
   `hook_failures_recorded`. After `discard-current` it does not.
 
+### Implementation, 2026-12-30
+
+Built on the branch `cr253-cr257` in a worktree of its own, tests first
+([PR #91](https://github.com/mirror-mind-ai/mirror/pull/91)). What each of the others measured is in
+its own record.
+
+**Where it departs from the plan:**
+
+1. **An extension's rows are covered whole, and not by their key** (scope 1). SQLite can give a new row
+   the key of the one just deleted, so one row in the place of another passed. The cost: a journey with
+   an extension table that changes on every turn is deleted from a terminal, and not from an agent's
+   session. In the Navigator's two homes only `ext-session-export` names journeys, and its tables
+   change when he exports a session.
+2. **An extension's foreign keys are checked once the change is whole** (scope 17), where the plan tried
+   held tables again. The first build did as planned, and still ended in SQLite's own error when an
+   extension's row pointed at the journey's conversation or memory. The Driver found it while preparing
+   the validation. It is one rule for the deletion, the rename and the refile. The last two used to
+   refuse two linked tables that could have moved together.
+3. **The refusal's sentence** says "refused the change", where it said "refused the change to its rows":
+   the row an extension holds can be Mirror's.
+
+**The acceptance, item by item:**
+
+| | Held by |
+|---|---|
+| 1. From its own session | `journeyDeletedFromItsOwnSession.test.ts`: both loads, on Pi's logging and on the plugin's hooks. In Pi itself, below |
+| 2 to 4. What the confirmation covers | `journeyDeletionConfirmation.test.ts`: every table a deletion takes, every statement a turn may form, and a snapshot that holds less |
+| 5. The closed list | `journeyTakers.test.ts` |
+| 6. After a rename | `journeyRenameCli.test.ts` |
+| 7. While the model is asked | `filedAsWritten.test.ts`, for the terminal's extraction and for Mirror Desktop's learning pass |
+| 8. The words | `journeyDeletionForgets.test.ts`, and [CR255](cr255-a-deleted-journeys-words-stay-in-the-database-file.md#evidence)'s runs on real data |
+| 9. An extension that refuses | `extensionKeepsItsRows.test.ts` |
+| 10. The stop | `journeyDeletionRender.test.ts`, `journeyRefileCli.test.ts`, and [CR256](cr256-only-the-skill-stops-an-agent-at-a-preview.md#evidence)'s measurement |
+| 11. The host's contract | `DESKTOP_API_VERSION` is 1. No name went and no field changed meaning |
+| 12 and 13. Routes, suite, breaks | Below |
+
+- **DS11's routes:** 98 checks and 132, each on a scratch home and on a copy of a real one.
+- **The suite:** 4,406 tests, 4,403 pass, 3 are skipped, and nothing is left behind. The same with no
+  `mirror` on the PATH.
+- **The repository checks and the smokes** pass. One step of `smoke_claude_plugin.sh` cannot pass on this
+  machine, on `main` either, because a global Mirror is installed beside it
+  ([CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)). It passes in CI, and
+  here with that install hidden from it.
+- **34 rules broken on purpose,** one at a time. A test caught each.
+
+**In Pi,** with [`cr253-route.sh`](cr253-route.sh), a headless Pi, and `claude-haiku-5.5` in the
+Navigator's place. The journey was loaded, its deletion asked for in plain words, and confirmed in the
+next message. The agent showed the preview and stopped. After "Yes, delete it." it ran the printed
+command once, the journey was gone with the session's own conversation, and `runtime diagnose` reported
+no failing hook.
+
+### Debt found, for the Navigator's decision
+
+1. **Text that earlier versions left in a home's file.** A deletion clears its own records, and an older
+   copy of some of their text can stay readable. Proposed: **a CR of its own**.
+
+Proportionality: 343 lines of source, net, for six defects, and about 1,800 of tests. Much of the tests
+is the closed lists, which fail when a command, a table or a turn's statement is added without an answer.
+
+**Navigator decision, 2026-12-30:** accepted, as
+[CR259](cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md). What departs from the plan stays as built.
+
+### Validation, 2026-12-30
+
+**Accepted by the Navigator on 2026-12-30.** He ran [`cr253-route.sh`](cr253-route.sh) in his own Pi, with
+`claude-opus-5-6`. The agent showed the preview and asked for his word. After it, the journey was gone at
+the first try, with its tasks, its memory and the session's own conversation. No run of `mirror journey`
+had been refused, and the snapshot was there.
+
+The receipt counted 7 messages where the preview had counted 5. His agent told him so, and guessed that
+the other two were what they had said in between. They were: a conversation may go on, by his first
+decision. Neither output says it. Offered to him as a CR of its own at the close.
+
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91), with CR230 and CR254 to CR257. Not released.

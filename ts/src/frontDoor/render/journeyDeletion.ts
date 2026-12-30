@@ -34,6 +34,7 @@ import type {
   JourneyOwnRecords,
 } from "#journey/journeyDeletion.ts";
 import { pyRepr } from "#util/pythonText.ts";
+import { AGENT_STOP } from "./agentStop.ts";
 
 export type Noun = readonly [one: string, many: string];
 
@@ -184,6 +185,8 @@ export function renderJourneyDeletionPreview(
     `Mirror first takes a snapshot of the whole database, in ${copies.folder}, and never removes it.`,
     ...(copies.outsideHome ? ["That folder is outside this home: its backups/ leads there."] : []),
     archivesLine(copies),
+    "",
+    AGENT_STOP,
     "",
     "To delete exactly this, run:",
     `  ${command}`,

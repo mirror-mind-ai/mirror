@@ -6,7 +6,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
-import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
+import {
+  createIdentityTable,
+  insertIdentityRow,
+  seedKnownMigrations,
+} from "#helpers/identitySchema.ts";
 
 /**
  * CR073 — `journey update` graded against the Python oracle over the
@@ -47,6 +51,8 @@ function seededDb(): { dbPath: string; cleanup: () => void } {
   const db = openDatabaseCopyForWrite(dbPath);
   createIdentityTable(db);
   seedKnownMigrations(db);
+  // Python wrote the path without asking for its journey, which CR254 asks for.
+  insertIdentityRow(db, "journey", golden.slug);
   const now = new Date().toISOString();
   db.prepare(
     "INSERT INTO identity (id, layer, key, content, version, created_at, updated_at) VALUES (?, 'journey_path', ?, ?, '1.0.0', ?, ?)",

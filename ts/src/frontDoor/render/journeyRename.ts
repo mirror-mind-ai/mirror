@@ -131,17 +131,14 @@ function closing(preview: JourneyRenamePreview, notes: RenameNotes, done: boolea
     done
       ? `Its name is still ${pyRepr(notes.name)}. Mirror Desktop changes a journey's name.`
       : `Its name would stay ${pyRepr(notes.name)}. Mirror Desktop changes a journey's name.`,
+    // What an open session holds follows, and its agent does not: it still has the slug
+    // it loaded, and a command that uses it is refused (CR254). The person can say so.
     ...(open === 0
       ? []
       : [
-          `${counted(open, [
-            done
-              ? "open session loaded it, and follows it"
-              : "open session loaded it, and would follow it",
-            done
-              ? "open sessions loaded it, and follow it"
-              : "open sessions loaded it, and would follow it",
-          ])}.`,
+          `${counted(open, ["open session loaded it", "open sessions loaded it"])}. ` +
+            `What ${open === 1 ? "it holds" : "they hold"} ${done ? "follows" : "would follow"}, but an agent there ` +
+            `${done ? "still has" : "would still have"} the old slug: tell it the new one.`,
         ]),
   ];
 }

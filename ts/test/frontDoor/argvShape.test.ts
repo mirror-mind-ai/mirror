@@ -22,7 +22,11 @@ import { test } from "node:test";
 import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts";
 import { canonicalArgv } from "#frontDoor/argvShape.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
-import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
+import {
+  createIdentityTable,
+  insertIdentityRow,
+  seedKnownMigrations,
+} from "#helpers/identitySchema.ts";
 import { createTasksTable } from "#helpers/tasksSchema.ts";
 
 test("a family's leading options move after its subcommand, in their original order", () => {
@@ -139,6 +143,7 @@ function workspace(): { dbPath: string; cleanup: () => void } {
   const db = openDatabaseCopyForWrite(dbPath);
   createIdentityTable(db);
   seedKnownMigrations(db);
+  insertIdentityRow(db, "journey", "demo");
   createTasksTable(db);
   db.close();
   return { dbPath, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

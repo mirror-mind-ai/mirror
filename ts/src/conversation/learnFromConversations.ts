@@ -29,7 +29,12 @@
 // variable. The write goes behind the front door's snapshot, once per call.
 
 import { metadataDict } from "#conversation/closeTail.ts";
-import { insertMemory, persistExtractedTasks } from "#conversation/extraction.ts";
+import {
+  type Filing,
+  insertMemory,
+  persistExtractedTasks,
+  placeNow,
+} from "#conversation/extraction.ts";
 import { DEFAULT_MAINTENANCE_MAX_EXTRACTIONS } from "#conversation/extractionDriver.ts";
 import { DEFAULT_EXTRACTION_MAX_ATTEMPTS } from "#conversation/extractionRun.ts";
 import { DatabaseNotCurrentError } from "#conversation/hostCalls.ts";
@@ -49,7 +54,7 @@ import {
   type ExtractionMessage,
   extractMemoriesWithStatus,
 } from "#extraction/conversation.ts";
-import { type HeldTerritory, journeyInMotion } from "#extraction/territory.ts";
+import type { HeldTerritory } from "#extraction/territory.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { journeysInMotion } from "#journey/journeyPanorama.ts";
 import { chatLedgerHook, embeddingLedgerHook } from "#observability/ledgerHooks.ts";
@@ -258,23 +263,30 @@ function markThrough(metadata: Record<string, unknown>, piece: readonly StoredMe
   delete metadata.learning_attempts;
 }
 
+/** One piece learned from, or null when its Conversation was deleted while the model was asked. */
 async function learnPiece(
   db: WritableDatabase,
   conversation: Candidate,
   piece: readonly StoredMessage[],
   deps: { llm: LlmProvider; embedding: EmbeddingProvider; now: () => string; userName: string },
-): Promise<{ memories: number; tasks: number }> {
+): Promise<{ memories: number; tasks: number } | null> {
   const context = { conversationId: conversation.id, now: deps.now };
   const messages: ExtractionMessage[] = piece.map((message) => ({
     role: message.role,
     content: message.content.slice(0, LEARNING_MESSAGE_MAX_CHARS),
   }));
   // CR241: a held piece is told the Journeys in motion, read as it starts.
-  const filing =
+  const filing: Filing =
     conversation.held === null
-      ? { journey: conversation.journey }
+      ? {
+          conversationId: conversation.id,
+          journey: conversation.journey,
+          persona: conversation.persona,
+        }
       : {
+          conversationId: conversation.id,
           journey: null,
+          persona: conversation.held,
           territory: { persona: conversation.held, journeys: journeysInMotion(db) },
         };
   const territory: HeldTerritory | null = filing.territory ?? null;
@@ -285,19 +297,10 @@ async function learnPiece(
     onLlmCall: chatLedgerHook(db, "extraction", context),
     ...(territory ? { territory } : {}),
   });
-  // A held piece's memory: under a Journey in motion it names, else none, and
-  // always the held persona's, whatever the model said.
-  const memories = territory
-    ? outcome.memories.map((memory) => ({
-        ...memory,
-        journey: journeyInMotion(territory, memory.journey),
-        persona: territory.persona,
-      }))
-    : outcome.memories;
 
   // Every embedding before any write, as the terminal's extraction does.
   const staged: { memory: ExtractedMemory; embedding: Uint8Array }[] = [];
-  for (const memory of memories) {
+  for (const memory of outcome.memories) {
     const text = `${memory.title}. ${memory.content}${memory.context ? ` Context: ${memory.context}` : ""}`;
     const vector = await generateEmbeddingSafely(deps.embedding, text, {
       onAttempt: embeddingLedgerHook(db, context),
@@ -305,15 +308,22 @@ async function learnPiece(
     staged.push({ memory, embedding: embeddingToBytes(vector) });
   }
 
-  withTransaction(db, () => {
+  // Where each memory goes is asked here, as it is written, by the terminal's own
+  // rule (CR254). Until then a Journey Conversation's memory was filed under any
+  // journey the model named, one that never existed included.
+  const learned = withTransaction(db, () => {
+    if (placeNow(db, filing) === null) return false;
     for (const { memory, embedding } of staged) {
-      insertMemory(db, newId(), conversation.id, memory, embedding, deps.now());
+      const place = placeNow(db, filing, memory);
+      insertMemory(db, newId(), conversation.id, { ...memory, ...place }, embedding, deps.now());
     }
     updateMetadata(db, conversation.id, (metadata) => {
       markThrough(metadata, piece);
       metadata.learning_status = outcome.status.status;
     });
+    return true;
   });
+  if (!learned) return null;
 
   // Best-effort and de-duplicated by title, as on the terminal.
   const tasks = await persistExtractedTasks(db, deps.llm, messages, {
@@ -425,6 +435,11 @@ export async function learnFromConversations(
             now,
             userName,
           });
+          // Gone while the model was asked: its other pieces have nobody to be learned for.
+          if (outcome === null) {
+            done = pieces.length;
+            break;
+          }
           learned.pieces += 1;
           learned.memories += outcome.memories;
           learned.tasks += outcome.tasks;

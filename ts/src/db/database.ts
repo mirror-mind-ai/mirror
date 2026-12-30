@@ -35,6 +35,11 @@ export interface Database {
  * contention waits instead of failing instantly, and `foreign_keys=ON` so FK
  * enforcement never depends on an unasserted driver default. The timeout is
  * configurable only so contention tests can use a short one.
+ *
+ * One is Mirror's own (CR255): `secure_delete=ON`, so what a write frees is
+ * overwritten. Without it SQLite leaves the text of a deleted row readable in the
+ * file until something else is written there, and an ordinary write leaves a copy of
+ * a row it moved. Over 1,500 writes of a turn it changed no time that was measured.
  */
 export interface OpenOptions {
   busyTimeoutMs?: number;
@@ -45,6 +50,7 @@ const DEFAULT_BUSY_TIMEOUT_MS = 30_000;
 function applyConnectionPragmas(driver: DatabaseSync, options: OpenOptions): void {
   driver.exec(`PRAGMA busy_timeout=${options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS}`);
   driver.exec("PRAGMA foreign_keys=ON");
+  driver.exec("PRAGMA secure_delete=ON");
 }
 
 /**
@@ -237,7 +243,11 @@ export function withTransaction<T>(db: WritableDatabase, fn: () => T): T {
     db.exec("COMMIT");
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    // A trigger that says RAISE(ROLLBACK) has already ended the transaction, and the
+    // error of a second rollback would take the place of the one that says why (CR257).
+    try {
+      db.exec("ROLLBACK");
+    } catch {}
     throw error;
   }
 }

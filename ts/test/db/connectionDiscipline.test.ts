@@ -3,9 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sha256File } from "#db/backupGate.ts";
+import { bootstrapDatabase } from "#db/bootstrap.ts";
 import {
   openDatabaseCopyForWrite,
+  openDatabaseForBootstrap,
+  openDatabaseForConversationWrites,
+  openDatabaseForLedgerAppend,
+  openDatabaseForTurnWrites,
+  openDatabaseForWrite,
   openDatabaseReadOnly,
+  snapshotDatabaseTo,
   type WritableDatabase,
   withTransaction,
 } from "#db/database.ts";
@@ -43,6 +51,34 @@ test("opened connections carry Python's pragmas: busy_timeout=30000, foreign_key
     assert.equal(readOnly.prepare("PRAGMA busy_timeout").get()?.timeout, 30000);
     assert.equal(readOnly.prepare("PRAGMA foreign_keys").get()?.foreign_keys, 1);
     readOnly.close();
+  } finally {
+    ws.cleanup();
+  }
+});
+
+test("every connection that can write overwrites what it frees (CR255)", () => {
+  // SQLite leaves deleted text in the file until something else is written over it.
+  const ws = tmpCopyPath();
+  try {
+    bootstrapDatabase(ws.dbPath).close();
+    const backup = `${ws.dbPath}.backup`;
+    snapshotDatabaseTo(ws.dbPath, backup);
+    const record = { path: backup, sha256: sha256File(backup) };
+    for (const [opener, open] of [
+      ["the bootstrap", () => openDatabaseForBootstrap(ws.dbPath)],
+      ["a copy", () => openDatabaseCopyForWrite(ws.dbPath)],
+      ["a routed write", () => openDatabaseForWrite(ws.dbPath, record)],
+      ["a turn", () => openDatabaseForTurnWrites(ws.dbPath)],
+      ["a host's Conversation", () => openDatabaseForConversationWrites(ws.dbPath)],
+      ["the ledger", () => openDatabaseForLedgerAppend(ws.dbPath)],
+    ] as const) {
+      const db = open();
+      // The narrowed ones prepare one SELECT or a statement of their own, and no PRAGMA.
+      const { secure_delete } =
+        db.prepare("SELECT secure_delete FROM pragma_secure_delete").get() ?? {};
+      assert.equal(secure_delete, 1, opener);
+      db.close();
+    }
   } finally {
     ws.cleanup();
   }

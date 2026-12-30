@@ -44,6 +44,12 @@
 //      journey (the mode stays), and an open session's own mode. A closed
 //      session's mode is history and stays as it was written.
 //
+//   7. What goes leaves no words behind in the database (CR255). Every connection
+//      overwrites what it frees. The memories' search index is built again in the
+//      same transaction: a deleted memory is only marked in it, and its words would
+//      stay in the index and in every copy made afterwards. And the log is flushed
+//      into the file once the deletion is committed.
+//
 // `JOURNEY_INVENTORY` (`journeyInventory.ts`) holds every place a Journey is
 // named, each with the decision above that covers it (CV9.DS11.US1) and the
 // rename's (CV9.DS11.US2). Rules 5 and 6 live in
@@ -55,7 +61,17 @@
 // Two calls. `previewJourneyDeletion` reads, and answers every count with a
 // digest. `deleteJourneyWithRecords` takes that digest back and refuses with
 // `journey_changed` when the home no longer matches it, so the act deletes what
-// the person was shown and nothing else. Under one immediate transaction it
+// the person was shown and nothing else.
+//
+// The digest covers the records, not how many there are (CR253). Until then one task
+// in the place of another changed no count, and the old confirmation took it. And
+// from a session filed under the Journey the confirmation never held, because the end
+// of the turn that showed the preview had added a message. So each record is covered
+// whole, but for what a turn writes: which conversations and sessions go is covered,
+// and what they hold is not. A conversation that went on is still that conversation,
+// and goes with what was said in it since; the receipt counts it.
+//
+// Under one immediate transaction it
 // re-reads the preview, takes a backup with a name never reused
 // (`backups/pre-journey-deletion-<id>-<UTC stamp>-<random>.db`, 0600) and
 // verifies that the backup reads as the same preview, and only then deletes.
@@ -90,14 +106,24 @@ import {
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { JourneyCallRejectedError, type JourneyCallResult } from "#journey/journeyCalls.ts";
-import { extensionJourneyTables } from "#journey/journeyInventory.ts";
+import { type ExtensionJourneyTable, extensionJourneyTables } from "#journey/journeyInventory.ts";
 import {
   clearJourneyLiveChoices,
   deleteJourneyMachinery,
   journeyModeSessions,
 } from "#journey/journeyMachinery.ts";
+import {
+  isConstraintError,
+  refuseBroken,
+  withKeysCheckedAtTheEnd,
+} from "#journey/journeyPlaces.ts";
 import { buildJourneyTree, type JourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
-import { GLOBAL_STICKY_DEFAULTS_SESSION_ID } from "#mirror/runtimeSession.ts";
+import {
+  DISCARDED_SESSION,
+  GLOBAL_STICKY_DEFAULTS_SESSION_ID,
+  upsertRuntimeSession,
+} from "#mirror/runtimeSession.ts";
+import { nowIso, pythonJsonDumps } from "#util/pyGenerators.ts";
 
 /** Rule 1: the Journey's own records, deleted with it. */
 export interface JourneyOwnRecords {
@@ -183,7 +209,10 @@ export interface JourneyDeletionPreview {
   bindings: JourneyExtensionBinding[];
   cleared: JourneyClearedChoices;
   kept: JourneyLastingChanges;
-  /** SHA-256 over everything above and the Journey's row. The deletion refuses any other. */
+  /**
+   * SHA-256 over the records themselves, and over the rest of what is above but
+   * `contents`, whose consolidations it covers. The deletion refuses any other.
+   */
   digest: string;
 }
 
@@ -291,26 +320,89 @@ const LEFT_A_CHANGE = `CASE
   )
   ELSE 0 END`;
 
+/** One kind of the Journey's own records: which rows it is, and what of them is confirmed. */
+interface OwnKind {
+  table: string;
+  /** Which rows are the Journey's. The one parameter is its slug. */
+  where: string;
+  /** The confirmation covers these columns alone: the rest is what a turn writes. */
+  only?: readonly string[];
+  /** It covers every column but these: what reading leaves, and what is computed from the text. */
+  but?: readonly string[];
+}
+
+/** Rules 1 and 5, by the kinds the preview counts. */
+const OWN_KINDS: Readonly<Record<keyof JourneyOwnRecords, OwnKind>> = {
+  journey_paths: { table: "identity", where: "layer = 'journey_path' AND key = ?" },
+  scene_orientations: {
+    table: "identity",
+    where: "layer = 'scene_orientation' AND key = 'journey:' || ?",
+  },
+  identity_integrations: {
+    table: "identity_integrations",
+    where: "layer = 'journey' AND key = ?",
+  },
+  conversations: { table: "conversations", where: "journey = ?", only: ["id"] },
+  memories: {
+    table: "memories",
+    where: "journey = ?",
+    but: ["last_accessed_at", "use_count", "embedding"],
+  },
+  tasks: { table: "tasks", where: "journey = ?" },
+  attachments: { table: "attachments", where: "journey_id = ?", but: ["embedding"] },
+  // The default journey's row is cleared (rule 6), not deleted.
+  runtime_sessions: {
+    table: "runtime_sessions",
+    where: `journey = ? AND session_id <> '${GLOBAL_STICKY_DEFAULTS_SESSION_ID}'`,
+    only: ["session_id"],
+  },
+  explorer_stories: { table: "exploratory_stories", where: "journey = ?" },
+  refinement_stories: { table: "builder_refinement_stories", where: "journey = ?" },
+  change_requests: { table: "builder_change_requests", where: "journey = ?" },
+  refinement_cursors: { table: "builder_refinement_cursors", where: "journey = ?" },
+  descriptors: { table: "identity_descriptors", where: "layer = 'journey' AND key = ?" },
+};
+
+/**
+ * The rows `where` picks, each written out by SQLite as literals, in an order of
+ * their own. One read is both the count a person is shown and what the
+ * confirmation covers, so the two cannot disagree. `quote` writes any value, a
+ * blob or an integer JavaScript cannot hold included.
+ */
+function written(
+  db: Database,
+  { table, where, only, but = [] }: OwnKind,
+  ...params: string[]
+): string[] {
+  const quoted = `"${table.replaceAll('"', '""')}"`;
+  const columns =
+    only ??
+    db
+      .prepare(`PRAGMA table_info(${quoted})`)
+      .all()
+      .map((column) => String(column.name))
+      .filter((name) => !but.includes(name));
+  const row = columns.map((name) => `quote("${name.replaceAll('"', '""')}")`).join(" || ',' || ");
+  return db
+    .prepare(`SELECT ${row} AS row FROM ${quoted} WHERE ${where} ORDER BY 1`)
+    .all(...params)
+    .map((found) => String(found.row));
+}
+
 function extensionWhere(columns: readonly string[]): string {
   return columns.map((column) => `"${column}" = ?`).join(" OR ");
 }
 
-function journeyRow(
-  db: Database,
-  journeyId: string,
-): { createdAt: string; updatedAt: string } | undefined {
+function journeyRow(db: Database, journeyId: string): { createdAt: string } | undefined {
   const row = db
-    .prepare("SELECT created_at, updated_at FROM identity WHERE layer = 'journey' AND key = ?")
+    .prepare("SELECT created_at FROM identity WHERE layer = 'journey' AND key = ?")
     .get(journeyId);
-  return row === undefined
-    ? undefined
-    : { createdAt: String(row.created_at), updatedAt: String(row.updated_at) };
+  return row === undefined ? undefined : { createdAt: String(row.created_at) };
 }
 
 /** Read everything the deletion would change. Shared by the preview, the act and the backup check. */
 function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
-  const row = journeyRow(db, journeyId);
-  if (!row) reject("unknown_journey");
+  if (!journeyRow(db, journeyId)) reject("unknown_journey");
   const keys = deletedKeys(db, journeyId);
   const j = journeyId;
   const children = db
@@ -322,59 +414,17 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
     )
     .all(j)
     .map((child) => String(child.key));
-  const records: JourneyOwnRecords = {
-    journey_paths: number(
-      db,
-      "SELECT COUNT(*) AS n FROM identity WHERE layer = 'journey_path' AND key = ?",
-      j,
-    ),
-    scene_orientations: number(
-      db,
-      "SELECT COUNT(*) AS n FROM identity WHERE layer = 'scene_orientation' AND key = 'journey:' || ?",
-      j,
-    ),
-    identity_integrations: number(
-      db,
-      "SELECT COUNT(*) AS n FROM identity_integrations WHERE layer = 'journey' AND key = ?",
-      j,
-    ),
-    conversations: number(db, "SELECT COUNT(*) AS n FROM conversations WHERE journey = ?", j),
-    memories: number(db, "SELECT COUNT(*) AS n FROM memories WHERE journey = ?", j),
-    tasks: number(db, "SELECT COUNT(*) AS n FROM tasks WHERE journey = ?", j),
-    attachments: number(db, "SELECT COUNT(*) AS n FROM attachments WHERE journey_id = ?", j),
-    // The default journey's row is cleared (rule 6), not deleted.
-    runtime_sessions: number(
-      db,
-      "SELECT COUNT(*) AS n FROM runtime_sessions WHERE journey = ? AND session_id <> ?",
-      j,
-      GLOBAL_STICKY_DEFAULTS_SESSION_ID,
-    ),
-    explorer_stories: number(
-      db,
-      "SELECT COUNT(*) AS n FROM exploratory_stories WHERE journey = ?",
-      j,
-    ),
-    refinement_stories: number(
-      db,
-      "SELECT COUNT(*) AS n FROM builder_refinement_stories WHERE journey = ?",
-      j,
-    ),
-    change_requests: number(
-      db,
-      "SELECT COUNT(*) AS n FROM builder_change_requests WHERE journey = ?",
-      j,
-    ),
-    refinement_cursors: number(
-      db,
-      "SELECT COUNT(*) AS n FROM builder_refinement_cursors WHERE journey = ?",
-      j,
-    ),
-    descriptors: number(
-      db,
-      "SELECT COUNT(*) AS n FROM identity_descriptors WHERE layer = 'journey' AND key = ?",
-      j,
-    ),
-  };
+  const own = Object.fromEntries(
+    Object.entries(OWN_KINDS).map(([kind, rows]) => [kind, written(db, rows, j)]),
+  ) as Record<keyof JourneyOwnRecords, string[]>;
+  const records = Object.fromEntries(
+    Object.entries(own).map(([kind, rows]) => [kind, rows.length]),
+  ) as unknown as JourneyOwnRecords;
+  const consolidations = written(
+    db,
+    { table: "consolidations", where: CITES_A_DELETED_MEMORY },
+    keys.memories,
+  );
   const contents: JourneyOwnedContents = {
     messages: number(
       db,
@@ -396,11 +446,7 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
       `SELECT COUNT(*) AS n FROM memory_access_log WHERE memory_id ${IN("?")}`,
       keys.memories,
     ),
-    consolidations: number(
-      db,
-      `SELECT COUNT(*) AS n FROM consolidations WHERE ${CITES_A_DELETED_MEMORY}`,
-      keys.memories,
-    ),
+    consolidations: consolidations.length,
   };
   const kept: JourneyLastingChanges = {
     consolidation_changes: number(
@@ -448,17 +494,16 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
       j,
     ),
   };
-  const extensions = extensionJourneyTables(db)
+  // Whole rows, and not their keys: SQLite gives a new row the key of the last one
+  // deleted, so a row in the place of another would read as the same.
+  const extensionRows = extensionJourneyTables(db)
     .map(({ table, columns, extension }) => ({
       extension,
       table,
-      rows: number(
-        db,
-        `SELECT COUNT(*) AS n FROM "${table}" WHERE ${extensionWhere(columns)}`,
-        ...columns.map(() => j),
-      ),
+      rows: written(db, { table, where: extensionWhere(columns) }, ...columns.map(() => j)),
     }))
-    .filter((entry) => entry.rows > 0);
+    .filter(({ rows }) => rows.length > 0);
+  const extensions = extensionRows.map((entry) => ({ ...entry, rows: entry.rows.length }));
   const bindings: JourneyExtensionBinding[] = db
     .prepare(
       `SELECT extension_id, capability_id FROM _ext_bindings
@@ -484,12 +529,12 @@ function readPreview(db: Database, journeyId: string): JourneyDeletionPreview {
   };
   const body = {
     journeyId,
-    updatedAt: row.updatedAt,
+    journey: written(db, { table: "identity", where: "layer = 'journey' AND key = ?" }, j),
     children,
-    records,
-    contents,
+    own,
+    consolidations,
+    extensionRows,
     detached,
-    extensions,
     bindings,
     cleared,
     kept,
@@ -620,7 +665,9 @@ export function verifiedJourneyDeletionBackup(
   // private to this call, so they are removed to leave one file.
   rmSync(`${path}-wal`, { force: true });
   rmSync(`${path}-shm`, { force: true });
-  if (image?.digest !== expected.digest) return fail();
+  // The whole preview, counts included, and not its digest alone: the caller holds the
+  // write lock, so nothing went on, and a snapshot that holds less is defective.
+  if (JSON.stringify(image) !== JSON.stringify(expected)) return fail();
   return {
     path,
     sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
@@ -628,7 +675,28 @@ export function verifiedJourneyDeletionBackup(
   };
 }
 
-/** Rules 1 to 6, in an order every foreign key accepts. The caller holds the transaction. */
+/**
+ * The Journey's open sessions with a conversation: each outlives it. A session like
+ * this is often the one that asked for the deletion, and the reply that says it was
+ * done is still being written.
+ */
+function sessionsThatGoOn(
+  db: Database,
+  journeyId: string,
+): { sessionId: string; interface: string | null }[] {
+  return db
+    .prepare(
+      `SELECT session_id, interface FROM runtime_sessions
+       WHERE journey = ? AND active = 1 AND conversation_id IS NOT NULL ORDER BY session_id`,
+    )
+    .all(journeyId)
+    .map((row) => ({
+      sessionId: String(row.session_id),
+      interface: typeof row.interface === "string" ? row.interface : null,
+    }));
+}
+
+/** Rules 1 to 6. The caller holds the transaction, and has the foreign keys checked at the end. */
 function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): void {
   const j = preview.journeyId;
   const keys = deletedKeys(db, j);
@@ -647,7 +715,23 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
   // Rule 6, before the Journey's sessions go: the default journey's row is one of them by its
   // `journey` column, and deleting it would take the default persona.
   clearJourneyLiveChoices(db, j);
+  const goingOn = sessionsThatGoOn(db, j);
   run("DELETE FROM runtime_sessions WHERE journey = ?", j);
+  // Its row is gone with what it held, and an empty one says so, as `discard-current`
+  // leaves one (CR253). Without it the Stop hook would call the next reply a lost one,
+  // and `runtime diagnose` would report a failing hook.
+  for (const session of goingOn) {
+    upsertRuntimeSession(
+      db,
+      session.sessionId,
+      {
+        interface: session.interface,
+        active: false,
+        metadata: pythonJsonDumps(DISCARDED_SESSION),
+      },
+      nowIso(),
+    );
+  }
   run("DELETE FROM memories WHERE journey = ?", j);
   // Messages and embeddings go; what still points at the conversation is another Journey's, unlinked.
   for (const conversationId of JSON.parse(keys.conversations) as string[]) {
@@ -680,17 +764,53 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
   // Rule 5.
   deleteJourneyMachinery(db, j);
 
-  // Rule 4. A row another row still holds is the extension's to release, not the core's.
-  for (const { table, columns } of extensionJourneyTables(db)) {
-    try {
-      run(`DELETE FROM "${table}" WHERE ${extensionWhere(columns)}`, ...columns.map(() => j));
-    } catch (error) {
-      if (error instanceof Error && /FOREIGN KEY constraint failed/.test(error.message)) {
-        reject("extension_rows_held", [table]);
-      }
-      throw error;
-    }
+  // Rule 4.
+  for (const entry of extensionJourneyTables(db)) deleteExtensionRows(db, entry, j);
+}
+
+/**
+ * Delete one extension table's rows that name the Journey. The extension can refuse, as it
+ * can a rename: with a trigger that raises, or with one that ignores the delete and says
+ * nothing, whose row would wait for a later Journey of the same name.
+ */
+function deleteExtensionRows(
+  db: WritableDatabase,
+  { table, columns }: ExtensionJourneyTable,
+  journeyId: string,
+): void {
+  const quoted = `"${table.replaceAll('"', '""')}"`;
+  const where = extensionWhere(columns);
+  const slug = columns.map(() => journeyId);
+  try {
+    db.prepare(`DELETE FROM ${quoted} WHERE ${where}`).run(...slug);
+  } catch (error) {
+    if (!isConstraintError(error)) throw error;
+    reject("extension_rows_refused", [table]);
   }
+  const left = number(db, `SELECT COUNT(*) AS n FROM ${quoted} WHERE ${where}`, ...slug);
+  if (left > 0) reject("extension_rows_refused", [table]);
+}
+
+/** Rule 7: the search index, built again from the memories that stay. */
+function forgetTheirWords(db: WritableDatabase): void {
+  db.prepare("INSERT INTO memories_fts(memories_fts) VALUES('rebuild')").run();
+}
+
+/** How long the flush waits for a window that is in the middle of a read. */
+const FLUSH_WAIT_MS = 500;
+
+/**
+ * Rule 7: put what was committed into the database file and empty its log. With
+ * another window open SQLite would do it later, and a small deletion would stay in
+ * the log until then, over a file that still holds what went. A window that is
+ * reading right now keeps the log, and the next flush does this. The deletion is
+ * done, so nothing here may fail it.
+ */
+function flushTheLog(db: WritableDatabase): void {
+  try {
+    db.exec(`PRAGMA busy_timeout=${FLUSH_WAIT_MS}`);
+    db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+  } catch {}
 }
 
 /** Delete `journeyId` and its records, as `previewJourneyDeletion` showed them, behind a named backup. */
@@ -712,18 +832,27 @@ export function deleteJourneyWithRecords(
       if (preview.digest !== expectedDigest) reject("journey_changed");
       if (preview.children.length > 0) reject("journey_has_children", preview.children);
       backup = verifiedJourneyDeletionBackup(dbPath, preview);
-      deleteRecords(db, preview);
+      const broken = withKeysCheckedAtTheEnd(db, () => deleteRecords(db, preview));
+      // A row of the extension's own that another holds is named by its own table.
+      const held = broken.filter(({ into }) => into.startsWith("ext_"));
+      refuseBroken(broken.filter((link) => !held.includes(link)));
+      if (held.length > 0) {
+        reject("extension_rows_held", [...new Set(held.map(({ into }) => into))]);
+      }
+      forgetTheirWords(db);
       return preview;
     });
     committed = true;
     if (!backup) throw new Error("journey deletion committed without a backup");
-    return {
+    const receipt = {
       journeyId,
       tree: readTree(db),
       deleted,
       backup,
       copies: copiesSince(dbPath, began),
     };
+    flushTheLog(db);
+    return receipt;
   } catch (error) {
     // Nothing was deleted: a backup of an unchanged home is only a large file. Once the
     // deletion has committed, the backup is the only way back, whatever fails after it.

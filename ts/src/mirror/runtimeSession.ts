@@ -65,6 +65,19 @@ export function getRuntimeSession(db: Database, sessionId: string): RuntimeSessi
   };
 }
 
+/**
+ * What a session's metadata holds once its conversation was deleted under it, by
+ * `discard-current` or with its journey (CR253). The reply still being written has
+ * nowhere to go, and the Stop hook skips it instead of calling it lost. The next
+ * prompt clears this and opens a conversation.
+ */
+export const DISCARDED_SESSION = { discard_current_conversation: true } as const;
+
+/** Whether the session's conversation was deleted under it, and no prompt came since. */
+export function sessionWasDiscarded(session: RuntimeSessionRow | null): boolean {
+  return Boolean(decodeMetadata(session?.metadata ?? null).discard_current_conversation);
+}
+
 export function upsertRuntimeSession(
   db: WritableDatabase,
   sessionId: string,

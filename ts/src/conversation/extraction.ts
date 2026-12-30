@@ -1,6 +1,7 @@
 import { metadataDict } from "#conversation/closeTail.ts";
+import { heldPersona } from "#conversation/personaSubject.ts";
 import { resolveUserName } from "#conversation/userName.ts";
-import type { WritableDatabase } from "#db/database.ts";
+import { type Database, type WritableDatabase, withTransaction } from "#db/database.ts";
 import { embeddingToBytes } from "#db/decode.ts";
 import { optionalString, requireString } from "#db/rowDecode.ts";
 import {
@@ -16,7 +17,7 @@ import {
   type OnLlmCall,
 } from "#extraction/conversation.ts";
 import { type HeldTerritory, journeyInMotion } from "#extraction/territory.ts";
-import { journeyExists } from "#identity/identityRead.ts";
+import { identityRowExists, journeyExists } from "#identity/identityRead.ts";
 import { createMemoryRow } from "#memory/memoryWrite.ts";
 import { chatLedgerHook, embeddingLedgerHook } from "#observability/ledgerHooks.ts";
 import { resolveExtractionModel } from "#providers/config.ts";
@@ -98,14 +99,10 @@ export async function runConversationExtraction(
       { onLlmCall: ledger?.("curation") },
     );
   }
-  const conversationJourney = conv.journey;
-  extractedMemories = extractedMemories.map((memory) => {
-    const journey = journeyToFile(db, memory.journey, conversationJourney);
-    return journey === memory.journey ? memory : { ...memory, journey };
-  });
 
+  const filing: Filing = { conversationId, journey: conv.journey, persona: conv.persona };
   const taskIds = await persistExtractedTasks(db, options.llm, messages, {
-    journey: conv.journey,
+    ...filing,
     userName,
     now,
     id,
@@ -150,71 +147,110 @@ export async function runConversationExtraction(
     stagedMemories.push({ memory, embedding: embeddingToBytes(embedding) });
   }
 
-  // All embeddings succeeded -- only local writes remain.
-  if (summaryEmbeddingBytes !== null && finalSummary) {
-    db.prepare(
-      `INSERT INTO conversation_embeddings (conversation_id, summary_embedding) VALUES (?, ?) ` +
-        `ON CONFLICT(conversation_id) DO UPDATE SET summary_embedding = excluded.summary_embedding`,
-    ).run(conversationId, summaryEmbeddingBytes);
-    db.prepare("UPDATE conversations SET summary = ? WHERE id = ?").run(
-      finalSummary.slice(0, 1000),
+  // All embeddings succeeded -- only local writes remain. One transaction, so no
+  // rename, move or deletion comes between the question of where a memory goes and
+  // the memory (CR254).
+  return withTransaction(db, () => {
+    // The conversation was deleted while the model was asked. What was learned from
+    // it goes with it, and that is no failure to count against it.
+    if (placeNow(db, filing) === null) return { memoryIds: [], taskIds: [], extracted: 0 };
+    if (summaryEmbeddingBytes !== null && finalSummary) {
+      db.prepare(
+        `INSERT INTO conversation_embeddings (conversation_id, summary_embedding) VALUES (?, ?) ` +
+          `ON CONFLICT(conversation_id) DO UPDATE SET summary_embedding = excluded.summary_embedding`,
+      ).run(conversationId, summaryEmbeddingBytes);
+      db.prepare("UPDATE conversations SET summary = ? WHERE id = ?").run(
+        finalSummary.slice(0, 1000),
+        conversationId,
+      );
+    }
+
+    const memoryIds: string[] = [];
+    for (const { memory, embedding } of stagedMemories) {
+      const memoryId = id();
+      const place = placeNow(db, filing, memory);
+      insertMemory(db, memoryId, conversationId, { ...memory, ...place }, embedding, now());
+      memoryIds.push(memoryId);
+    }
+
+    const metadata = metadataDict(conv.metadata);
+    metadata.extracted = true;
+    metadata.extraction_status = extractionStatus.status;
+    if (
+      extractionStatus.dropped &&
+      Object.values(extractionStatus.dropped).some((count) => count > 0)
+    ) {
+      metadata.extraction_dropped = extractionStatus.dropped;
+    }
+    db.prepare("UPDATE conversations SET metadata = ? WHERE id = ?").run(
+      pythonJsonDumps(metadata),
       conversationId,
     );
-  }
 
-  const memoryIds: string[] = [];
-  for (const { memory, embedding } of stagedMemories) {
-    const memoryId = id();
-    insertMemory(db, memoryId, conversationId, memory, embedding, now());
-    memoryIds.push(memoryId);
-  }
-
-  const metadata = metadataDict(conv.metadata);
-  metadata.extracted = true;
-  metadata.extraction_status = extractionStatus.status;
-  if (
-    extractionStatus.dropped &&
-    Object.values(extractionStatus.dropped).some((count) => count > 0)
-  ) {
-    metadata.extraction_dropped = extractionStatus.dropped;
-  }
-  db.prepare("UPDATE conversations SET metadata = ? WHERE id = ?").run(
-    pythonJsonDumps(metadata),
-    conversationId,
-  );
-
-  return { memoryIds, taskIds, extracted: memoryIds.length };
+    return { memoryIds, taskIds, extracted: memoryIds.length };
+  });
 }
 
 /**
- * The journey a memory or a task the model extracted is filed under: the one the
- * model named when a journey has it, else the conversation's, as when the model
- * names none (CV9.DS11.US2). After a rename, the old slug lives on in the words
- * the model reads, and nothing should be filed under it again.
+ * Where what a model learns from a conversation may be filed: the conversation, with
+ * the journey and the persona it had when the model was asked. A held persona's (CR241)
+ * has no journey, and carries the journeys in motion the answer may name.
  */
-function journeyToFile(
-  db: WritableDatabase,
-  named: string | null,
-  conversationJourney: string,
-): string {
-  return named !== null && (named === conversationJourney || journeyExists(db, named))
-    ? named
-    : conversationJourney;
-}
-
-/**
- * Where the extracted tasks go: a Journey Conversation's, or (CR241) a held
- * Conversation's, whose tasks are filed only under a Journey in motion it names.
- */
-type TaskFiling =
+export type Filing = { conversationId: string; persona: string | null } & (
   | { journey: string; territory?: undefined }
-  | { journey: null; territory: HeldTerritory };
+  | { journey: null; territory: HeldTerritory }
+);
+
+/** What a record belongs to: a journey and a persona, or none. */
+export interface Place {
+  journey: string | null;
+  persona: string | null;
+}
+
+/**
+ * Where one memory or task goes, asked as it is written and never before (CR254).
+ *
+ * The model answers seconds after it was asked, and what it names is a word: by then
+ * the journey may have been renamed, or the conversation moved or deleted, and there
+ * may never have been one. So the journey it names is used when it is another one and
+ * a journey has it (CV9.DS11.US2), and otherwise the record goes where its
+ * conversation is now. The same for the persona (CR230). A held persona's record is
+ * always that persona's, and goes only under a journey in motion that the model named
+ * and that is still there.
+ *
+ * Null when the conversation is gone. Ask inside the transaction that writes.
+ */
+export function placeNow(
+  db: Database,
+  filing: Filing,
+  named: Place = { journey: null, persona: null },
+): Place | null {
+  const conversation = db
+    .prepare("SELECT journey, persona, metadata FROM conversations WHERE id = ?")
+    .get(filing.conversationId);
+  if (conversation === undefined) return null;
+  if (filing.territory) {
+    const inMotion = journeyInMotion(filing.territory, named.journey);
+    return {
+      journey: inMotion !== null && journeyExists(db, inMotion) ? inMotion : null,
+      persona: heldPersona(optionalString(conversation, "metadata")) ?? filing.territory.persona,
+    };
+  }
+  const another = (layer: string, name: string | null, asked: string | null): string | null =>
+    name !== null && name !== asked && identityRowExists(db, layer, name) ? name : null;
+  return {
+    journey:
+      another("journey", named.journey, filing.journey) ?? optionalString(conversation, "journey"),
+    persona:
+      another("persona", named.persona, filing.persona) ?? optionalString(conversation, "persona"),
+  };
+}
 
 export async function persistExtractedTasks(
   db: WritableDatabase,
   llm: LlmProvider,
   messages: readonly ExtractionMessage[],
-  options: TaskFiling & {
+  options: Filing & {
     userName: string;
     now: () => string;
     id: () => string;
@@ -228,43 +264,46 @@ export async function persistExtractedTasks(
       onLlmCall: options.onLlmCall,
       ...(options.territory ? { territory: options.territory } : {}),
     });
-    const inserted: string[] = [];
-    for (const task of tasks) {
-      const journey = options.territory
-        ? journeyInMotion(options.territory, task.journey)
-        : journeyToFile(db, task.journey, options.journey);
-      // `IS`, so a task with no Journey finds its twin: `NULL = NULL` is never true.
-      const existing = db
-        .prepare(
-          "SELECT id FROM tasks WHERE title LIKE ? AND journey IS ? ORDER BY created_at DESC",
-        )
-        .all(`%${task.title}%`, journey);
-      if (existing.length > 0) continue;
-      const taskId = options.id();
-      const now = options.now();
-      db.prepare(
-        `INSERT INTO tasks ` +
-          `(id, journey, title, status, due_date, scheduled_at, time_hint, stage, context, source, created_at, updated_at, completed_at, metadata) ` +
-          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(
-        taskId,
-        journey,
-        task.title,
-        "todo",
-        task.due_date,
-        null,
-        null,
-        task.stage,
-        task.context,
-        "conversation",
-        now,
-        now,
-        null,
-        null,
-      );
-      inserted.push(taskId);
-    }
-    return inserted;
+    return withTransaction(db, () => {
+      const inserted: string[] = [];
+      for (const task of tasks) {
+        const place = placeNow(db, options, { journey: task.journey, persona: null });
+        // The conversation was deleted while the model was asked, and its tasks go with it.
+        if (place === null) break;
+        const { journey } = place;
+        // `IS`, so a task with no Journey finds its twin: `NULL = NULL` is never true.
+        const existing = db
+          .prepare(
+            "SELECT id FROM tasks WHERE title LIKE ? AND journey IS ? ORDER BY created_at DESC",
+          )
+          .all(`%${task.title}%`, journey);
+        if (existing.length > 0) continue;
+        const taskId = options.id();
+        const now = options.now();
+        db.prepare(
+          `INSERT INTO tasks ` +
+            `(id, journey, title, status, due_date, scheduled_at, time_hint, stage, context, source, created_at, updated_at, completed_at, metadata) ` +
+            `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          taskId,
+          journey,
+          task.title,
+          "todo",
+          task.due_date,
+          null,
+          null,
+          task.stage,
+          task.context,
+          "conversation",
+          now,
+          now,
+          null,
+          null,
+        );
+        inserted.push(taskId);
+      }
+      return inserted;
+    });
   } catch {
     return [];
   }

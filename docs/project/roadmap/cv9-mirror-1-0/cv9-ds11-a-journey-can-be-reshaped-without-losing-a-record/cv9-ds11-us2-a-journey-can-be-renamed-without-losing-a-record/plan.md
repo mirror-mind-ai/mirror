@@ -636,6 +636,10 @@ governs.
    - **Already refusing, unchanged:** `build load`, `build show`, `build adopt`,
      `explore load`, `soul <slug>`, `ext bind` (held by its existing test),
      `journey set-path`, `journey update`, and `tasks import` and `sync`.
+     *Corrected on 2026-12-30: `journey update` did not refuse, and a test held that it did
+     not. `explore story`, Mirror Desktop's learning pass and its `deliverMirrorContext` were
+     open too
+     ([CR254](../../../../refinement/rs010-cv22-oracle-and-port-hygiene/cr254-seven-writers-still-file-under-a-journey-that-does-not-exist.md)).*
    - **The check for `mirror load` lives in the CLI route, not in `runMirrorLoad`.** The
      doorman loads through `runMirrorLoad` with the session's own journey. A session
      already filed under a slug that names no journey, as one in the development home

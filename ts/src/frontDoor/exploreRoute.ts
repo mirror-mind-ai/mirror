@@ -57,7 +57,7 @@ import {
   updateExplorerStory,
 } from "#explorer/story.ts";
 import { renderExplorerModeTransition } from "#explorer/transition.ts";
-import { getIdentityContent } from "#identity/identityRead.ts";
+import { getIdentityContent, journeyExists } from "#identity/identityRead.ts";
 import { getProjectPath } from "#journey/journeyStatus.ts";
 import { loadMirrorContext } from "#mirror/context.ts";
 import { persistStickyDefaults } from "#mirror/orchestration.ts";
@@ -66,6 +66,7 @@ import { activateOperatingMode, deactivateOperatingMode } from "#mode/operatingM
 import { newId, nowIso } from "#util/pyGenerators.ts";
 import { optionValue, stripOptionWithValue } from "./args.ts";
 import type { BuildLoadRuntime } from "./buildLoadRuntime.ts";
+import { renderJourneyNotFound } from "./render/journeyRefusal.ts";
 
 /** Python's argparse subcommands for `explore`, by name. */
 export const EXPLORE_SUBCOMMANDS = ["load", "deactivate", "story"] as const;
@@ -268,6 +269,9 @@ async function runLoad(
   return 0;
 }
 
+/** The actions that only read: they answer for any slug, and file nothing under it. */
+const STORY_READS: ReadonlySet<string> = new Set(["show", "list", "snapshot"]);
+
 async function runStory(
   db: WritableDatabase,
   args: readonly string[],
@@ -279,6 +283,13 @@ async function runStory(
   const slug = args[2];
   if (!action) return usageError("explore story requires an action");
   if (!slug) return usageError(`explore story ${action} requires a journey slug`);
+  // A story is filed under a journey only when the journey exists (CR254). After a
+  // rename, a session that still holds the old slug would start a second story
+  // under it, and the card would say that the insight was kept.
+  if (!STORY_READS.has(action) && !journeyExists(db, slug)) {
+    process.stderr.write(`${renderJourneyNotFound(slug)}\n`);
+    return 1;
+  }
 
   // A settable scalar is present-or-absent, never nullish: `--story` given with
   // an empty value CLEARS, while omitting it keeps. `optionValue` returns null

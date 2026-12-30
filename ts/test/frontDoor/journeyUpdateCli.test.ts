@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts";
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
-import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
+import {
+  createIdentityTable,
+  insertIdentityRow,
+  seedKnownMigrations,
+} from "#helpers/identitySchema.ts";
 
 function journeyDbCopy(): { dbPath: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "mirror-core-journeyupdatecli-"));
@@ -15,6 +19,7 @@ function journeyDbCopy(): { dbPath: string; cleanup: () => void } {
   const db = openDatabaseCopyForWrite(dbPath);
   createIdentityTable(db);
   seedKnownMigrations(db);
+  insertIdentityRow(db, "journey", "demo");
   db.close();
   return { dbPath, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -48,19 +53,17 @@ test("front door `journey update` creates then updates journey_path via TS, alwa
   }
 });
 
-test("front door `journey update` does not require the journey slug to already exist", () => {
+test("front door `journey update` refuses a journey that does not exist, and writes nothing (CR254)", () => {
   const { dbPath, cleanup } = journeyDbCopy();
   try {
+    // Until CR254 this wrote a path no journey has, and said it was updated.
     const result = frontDoor(dbPath, ["journey", "update", "no-such-journey", "Some content"]);
-    assert.equal(result.status, 0);
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, "Error: journey 'no-such-journey' not found.\n");
     const db = openDatabaseReadOnly(dbPath);
-    const row = db
-      .prepare(
-        "SELECT content FROM identity WHERE layer = 'journey_path' AND key = 'no-such-journey'",
-      )
-      .get();
+    const row = db.prepare("SELECT content FROM identity WHERE key = 'no-such-journey'").get();
     db.close();
-    assert.equal(row?.content, "Some content");
+    assert.equal(row, undefined);
   } finally {
     cleanup();
   }

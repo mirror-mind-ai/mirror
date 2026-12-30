@@ -35,14 +35,12 @@ export interface JourneyCliWorld {
   paste: (command: string) => FrontDoorResult;
 }
 
-export function journeyCliWorld(prefix: string): JourneyCliWorld {
-  const root = tempDir(prefix);
-  const homePath = join(root, "ana-souza");
-  createHome({ homePath, userName: "ana-souza" });
+/** The environment of a command that can reach `homePath` and no other home on the machine. */
+export function homeEnv(root: string, homePath: string): Record<string, string> {
   const osHome = join(root, "os-home");
   const config = join(root, "config");
-  for (const path of [osHome, config]) mkdirSync(path);
-  const env = {
+  for (const path of [osHome, config]) mkdirSync(path, { recursive: true });
+  return {
     MIRROR_HOME: homePath,
     MIRROR_USER: "",
     // Pinned, not inherited: CI runs the suite under MEMORY_ENV=test, which names
@@ -57,6 +55,13 @@ export function journeyCliWorld(prefix: string): JourneyCliWorld {
     CLAUDE_CODE_SESSION_ID: "",
     CODEX_SESSION_ID: "",
   };
+}
+
+export function journeyCliWorld(prefix: string): JourneyCliWorld {
+  const root = tempDir(prefix);
+  const homePath = join(root, "ana-souza");
+  createHome({ homePath, userName: "ana-souza" });
+  const env = homeEnv(root, homePath);
   return {
     root,
     homePath,

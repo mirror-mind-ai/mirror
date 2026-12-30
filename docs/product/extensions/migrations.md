@@ -117,7 +117,13 @@ A table that files its rows under a journey names it in a column called exactly
 and no other:
 
 - **A deletion** of the journey deletes the rows that name it, and its preview
-  counts them by table first.
+  counts them by table first. The confirmation covers each row whole, so a row that
+  changes after the preview asks for a new one. A table whose rows change on every turn
+  can then be deleted from a terminal, and not from an agent's session. If the table
+  refuses, through a constraint or a trigger, the whole deletion is refused, names the
+  table, and changes nothing. So it is when a row of yours that does not name the
+  journey has a foreign key to a row that would go, one of Mirror's included, unless the
+  key says `ON DELETE CASCADE` or `ON DELETE SET NULL`.
 - **A rename** gives those rows the new slug, in the same transaction as every
   other place that names the journey. If the table refuses the change, through a
   constraint or a trigger, the whole rename is refused, names the table, and
@@ -125,6 +131,9 @@ and no other:
 - **A refile** (`mirror journey refile`) files what is left under a name no journey
   has. It gives rows under that name the journey the person chose, or `NULL` when
   they chose none, and is refused in the same way when the table refuses it.
+
+Foreign keys are checked once the whole change is made. Two linked tables that both
+name the journey go together, or move together, whichever is first by name.
 
 Mirror sees no other column, and none of the extension's files. A slug kept
 anywhere else still names the old journey after a rename, and after a deletion it
