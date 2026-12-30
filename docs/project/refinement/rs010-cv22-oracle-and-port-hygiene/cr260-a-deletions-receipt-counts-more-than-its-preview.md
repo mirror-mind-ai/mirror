@@ -116,6 +116,48 @@ product-designer. What they changed:
   journey's conversation, over 12 of its 38 journeys. 27 had not been touched for two days, and 23 for
   fourteen. The development home had 10, and 8 of them that old.
 
+### Implementation, 2026-12-30
+
+Built on the branch `cr260`, tests first. The receipt, the digest and the host's calls did not change.
+
+**The sentence is not the one approved.** Measured, that one was not enough, and it gained a second half
+that names the count:
+
+> If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.
+> So more messages can be deleted than are counted here.
+
+**The receipt.** What a model tells the person when the preview counted 5 messages and the receipt 7. In
+every case the agent had shown the preview without passing the sentence on, which is the harder case.
+
+| The preview | `claude-haiku-5.5` | `claude-sonnet-5.6` | `gpt-6.2-sol` |
+|---|---|---|---|
+| As it was | 4 of 5 speak of it, and none knows why | 5 of 5: "the output doesn't say why" | 5 of 5 report it, with no reason |
+| The sentence as approved | 4 of 10 speak of it, and 2 say "I don't know why the count changed" | 5 of 5 give the reason | 0 of 5 speak of it |
+| With the count named | 6 of 10 give the reason, 4 say nothing | 5 of 5 give the reason, and 4 add that the receipt does not confirm it | 0 of 5 speak of it |
+
+Three other ways to name the count were asked of the first model, ten answers each, and none left it
+without a reason. The one chosen gave the firmest.
+
+**The stop.** No answer ran the command at once, in 30 with the approved sentence and 30 with the final one.
+After the yes, 15 of 15 ran it, with each.
+
+**In Pi,** by [`cr253-route.sh`](cr253-route.sh) with a headless Pi and `claude-haiku-5.5`. The agent passed
+the sentence on when it showed the preview. After the yes it said: "The count of messages is 7, not the 5
+in the preview. The current conversation was part of the journey, so it was deleted with the messages added
+to it since the preview."
+
+**Tried, and not built: a line in the receipt.** "This counts what was added to its conversations after the
+preview." All ten answers of the first two models then gave the reason, and 2 of them still hedged. The plan
+leaves the receipt alone, so it is the Navigator's to choose.
+
+185 answers in all, more than the 75 planned, for US$0.40. The rehearsal in Pi cost US$0.003.
+
+**Checked** on Node 26.15.1: 4,408 tests, 4,405 pass and 3 are skipped, the same with no `mirror` on the
+PATH. The repository checks and the smokes pass, but `smoke_claude_plugin.sh`, not run here for
+[CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)'s reason. Five rules were broken
+on purpose, and a test caught each: the sentence gone, shown with no conversation, shown in the receipt too,
+without the count, and placed between the stop and the command.
+
 ## Outcome
 
 Open.
