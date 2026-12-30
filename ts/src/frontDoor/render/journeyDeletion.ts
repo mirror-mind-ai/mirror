@@ -172,6 +172,16 @@ function archivesLine({ archives }: JourneyDeletionCopies): string {
     : `${archives} archives made there since this journey began hold it too. Each is ${removed}`;
 }
 
+/**
+ * A conversation may go on until the deletion, and goes with what it gained (CR253), so
+ * the receipt can count more than the preview did (CR260). Said of whoever reads, and
+ * not of how many sessions are open: a home still marks as open many that ended weeks
+ * ago. It stands above the stop, so it has no "you" and no "confirm", which an agent
+ * could take for its own yes.
+ */
+const STILL_GOING_ON =
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.";
+
 /** What deleting the journey would change, and the command that does exactly that. */
 export function renderJourneyDeletionPreview(
   preview: JourneyDeletionPreview,
@@ -182,6 +192,7 @@ export function renderJourneyDeletionPreview(
     `Journey ${pyRepr(preview.journeyId)}: nothing has changed. Deleting it would change this.`,
     ...changes(preview),
     "",
+    ...(preview.records.conversations > 0 ? [STILL_GOING_ON, ""] : []),
     `Mirror first takes a snapshot of the whole database, in ${copies.folder}, and never removes it.`,
     ...(copies.outsideHome ? ["That folder is outside this home: its backups/ leads there."] : []),
     archivesLine(copies),

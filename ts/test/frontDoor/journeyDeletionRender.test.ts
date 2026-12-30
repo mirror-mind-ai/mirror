@@ -129,6 +129,10 @@ No longer naming the journey:
   the modes of 2 open sessions
 `;
 
+/** What the receipt can count and the preview did not (CR260). */
+const GOING_ON =
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.";
+
 test("the preview says what goes, what stays, what is cleared, and the command that does exactly that", () => {
   assert.equal(
     renderJourneyDeletionPreview(FULL, {
@@ -138,6 +142,8 @@ test("the preview says what goes, what stays, what is cleared, and the command t
     `Journey 'billing': nothing has changed. Deleting it would change this.
 
 ${FULL_CHANGES}
+${GOING_ON}
+
 Mirror first takes a snapshot of the whole database, in /home/ana/Dropbox/ana/backups, and never removes it.
 That folder is outside this home: its backups/ leads there.
 7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
@@ -148,6 +154,21 @@ To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
 `,
   );
+});
+
+test("one conversation is enough to say that it may still go on, and a journey's other records are not", () => {
+  const shown = (conversations: number) =>
+    renderJourneyDeletionPreview(
+      preview({ records: { ...FULL.records, conversations }, contents: FULL.contents }),
+      { command: "c", copies: OWN_FOLDER },
+    );
+  assert.equal(shown(1).split(GOING_ON).length - 1, 1);
+  assert.equal(shown(0).includes(GOING_ON), false);
+});
+
+test("what may still go on is said of whoever reads, in no word an agent can take as its own yes", () => {
+  // The stop is the control (CR256), and this stands just above it.
+  assert.doesNotMatch(GOING_ON, /\byou\b|confirm/i);
 });
 
 test("an empty journey's preview lists the journey alone", () => {
