@@ -12,6 +12,16 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-30 — v0.45.0-next.5: A Journey's Records Follow It
+
+A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
+and the updater stay on v0.44.2. It carries what the review of CV9.DS11's finished code found,
+for which the Navigator had held v0.45.0 (CR230, CR253 to CR257): a deletion confirmed by its
+records, from the Journey's own session too, that overwrites what it takes, and no record
+filed under a Journey that does not exist. It also carries CR250's `mirror journey refile`,
+and CR233, now closed. Cut from `main` at the Navigator's word. No schema change, no
+migration; the desktop API version stays 1.
+
 ### 2026-12-28 — v0.45.0-next.4: A New Mirror Starts in My Mirror
 
 A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`

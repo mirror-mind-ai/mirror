@@ -387,7 +387,7 @@ had been refused, and the snapshot was there.
 
 The receipt counted 7 messages where the preview had counted 5. His agent told him so, and guessed that
 the other two were what they had said in between. They were: a conversation may go on, by his first
-decision. Neither output says it. Offered to him as a CR of its own at the close.
+decision. Neither output says it, and [CR260](cr260-a-deletions-receipt-counts-more-than-its-preview.md) has that.
 
 ## Outcome
 
