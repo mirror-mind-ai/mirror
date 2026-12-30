@@ -15,6 +15,7 @@ import { PLACE_STATEMENTS } from "#journey/journeyPlaces.ts";
 import type { PlacesHeld, RefilePreview, UnknownJourneyName } from "#journey/journeyRefile.ts";
 import { clipCodePoints } from "#util/clipCodePoints.ts";
 import { pyRepr, pySplitWhitespace } from "#util/pythonText.ts";
+import { AGENT_STOP } from "./agentStop.ts";
 import { joined, recordsInWords } from "./journeyPlaces.ts";
 
 /** The commands the list ends with, for the home it was asked of. */
@@ -131,6 +132,8 @@ export function renderRefilePreview(preview: RefilePreview, command: string): st
       ? "Afterwards nothing says which name they were under."
       : `Afterwards they are records of ${pyRepr(journeyId)} like any other, and nothing tells them apart.`,
     "Mirror makes an archive of the home first. Restoring it is the way back.",
+    "",
+    AGENT_STOP,
     "",
     "To file them, run:",
     `  ${command}`,

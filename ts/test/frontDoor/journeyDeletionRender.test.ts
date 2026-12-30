@@ -142,6 +142,8 @@ Mirror first takes a snapshot of the whole database, in /home/ana/Dropbox/ana/ba
 That folder is outside this home: its backups/ leads there.
 7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
 
+If you are an agent, stop here: show this to the person, and run the command only when they confirm.
+
 To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
 `,
@@ -161,6 +163,8 @@ Deleted:
 
 Mirror first takes a snapshot of the whole database, in /b, and never removes it.
 No archive there holds this journey.
+
+If you are an agent, stop here: show this to the person, and run the command only when they confirm.
 
 To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
