@@ -278,10 +278,15 @@ async function learnPiece(
   // CR241: a held piece is told the Journeys in motion, read as it starts.
   const filing: Filing =
     conversation.held === null
-      ? { conversationId: conversation.id, journey: conversation.journey }
+      ? {
+          conversationId: conversation.id,
+          journey: conversation.journey,
+          persona: conversation.persona,
+        }
       : {
           conversationId: conversation.id,
           journey: null,
+          persona: conversation.held,
           territory: { persona: conversation.held, journeys: journeysInMotion(db) },
         };
   const territory: HeldTerritory | null = filing.territory ?? null;
@@ -292,14 +297,10 @@ async function learnPiece(
     onLlmCall: chatLedgerHook(db, "extraction", context),
     ...(territory ? { territory } : {}),
   });
-  // A held piece's memory is always the held persona's, whatever the model said.
-  const memories = territory
-    ? outcome.memories.map((memory) => ({ ...memory, persona: territory.persona }))
-    : outcome.memories;
 
   // Every embedding before any write, as the terminal's extraction does.
   const staged: { memory: ExtractedMemory; embedding: Uint8Array }[] = [];
-  for (const memory of memories) {
+  for (const memory of outcome.memories) {
     const text = `${memory.title}. ${memory.content}${memory.context ? ` Context: ${memory.context}` : ""}`;
     const vector = await generateEmbeddingSafely(deps.embedding, text, {
       onAttempt: embeddingLedgerHook(db, context),
@@ -311,11 +312,10 @@ async function learnPiece(
   // rule (CR254). Until then a Journey Conversation's memory was filed under any
   // journey the model named, one that never existed included.
   const learned = withTransaction(db, () => {
-    const place = (named: string | null) => placeNow(db, filing, named);
-    if (place(null) === null) return false;
+    if (placeNow(db, filing) === null) return false;
     for (const { memory, embedding } of staged) {
-      const filed = { ...memory, journey: place(memory.journey)?.journey ?? null };
-      insertMemory(db, newId(), conversation.id, filed, embedding, deps.now());
+      const place = placeNow(db, filing, memory);
+      insertMemory(db, newId(), conversation.id, { ...memory, ...place }, embedding, deps.now());
     }
     updateMetadata(db, conversation.id, (metadata) => {
       markThrough(metadata, piece);

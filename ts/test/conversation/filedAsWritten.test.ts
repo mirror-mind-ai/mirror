@@ -8,6 +8,10 @@
 // existed included. The terminal's extraction and that pass now ask one function
 // (`placeNow`), as they write.
 //
+// A memory's persona was taken from the model's answer the same way (CR230): 61
+// memories of the Navigator's development home are kept under his own name and the
+// product's. It is asked in the same place.
+//
 // The model here is a stub that acts as the person would while it is "thinking",
 // through the calls a host or the CLI makes.
 
@@ -26,6 +30,7 @@ import { createHome } from "#init/createHome.ts";
 import { addJourney } from "#journey/journeyCalls.ts";
 import { deleteJourneyWithRecords, previewJourneyDeletion } from "#journey/journeyDeletion.ts";
 import { renameJourney } from "#journey/journeyRename.ts";
+import { previewPersonaRename, renamePersona } from "#persona/personaRename.ts";
 import type { EmbeddingProvider } from "#providers/embedding.ts";
 import type { LlmProvider, LlmRequest } from "#providers/llm.ts";
 
@@ -35,13 +40,19 @@ const embedding: EmbeddingProvider = {
   embed: async () => ({ vector: Array(1536).fill(0.1), promptTokens: 3 }),
 };
 
-/** A model that answers one memory and one task, and does \`meanwhile\` before its first answer. */
+/** What the model says a memory belongs to. A field left out is one it did not write. */
+interface Named {
+  journey?: string;
+  persona?: string;
+}
+
+/** A model that answers one memory and one task, and does `meanwhile` before its first answer. */
 class SlowModel implements LlmProvider {
   asked = 0;
-  private readonly named: string | undefined;
+  private readonly named: Named;
   private readonly meanwhile: () => void;
 
-  constructor(meanwhile: () => void, named?: string) {
+  constructor(meanwhile: () => void, named: Named = {}) {
     this.meanwhile = meanwhile;
     this.named = named;
   }
@@ -49,13 +60,13 @@ class SlowModel implements LlmProvider {
   async complete(request: LlmRequest) {
     this.asked += 1;
     if (this.asked === 1) this.meanwhile();
-    const journey = this.named === undefined ? {} : { journey: this.named };
+    const named = this.named;
     if (request.role === "extraction") {
       const memory = { title: "The decision", content: "It was made.", memory_type: "decision" };
-      return { content: JSON.stringify([{ ...memory, layer: "ego", ...journey }]) };
+      return { content: JSON.stringify([{ ...memory, layer: "ego", ...named }]) };
     }
     if (request.role === "task_extraction") {
-      return { content: JSON.stringify([{ title: "Follow it up", ...journey }]) };
+      return { content: JSON.stringify([{ title: "Follow it up", ...named }]) };
     }
     return { content: "What was said." };
   }
@@ -66,7 +77,7 @@ interface World {
   conversationId: string;
 }
 
-/** A home with the journeys \`kia\` and \`other\`, and a talk under \`kia\` with six messages. */
+/** A home with the journeys `kia` and `other`, and a talk under `kia` with six messages. */
 function world(): World {
   const homePath = join(tempDir("mirror-filed-as-written-"), "ana-souza");
   createHome({ homePath, userName: "ana-souza" });
@@ -171,13 +182,13 @@ for (const [learner, learn] of LEARNERS) {
 
   test(`${learner}: a journey the model names is used when it is there, and when it is still there`, async () => {
     const named = world();
-    await learn(named, new SlowModel(() => {}, "other"));
+    await learn(named, new SlowModel(() => {}, { journey: "other" }));
     assert.deepEqual(filed(named), { memory: "other", task: "other" });
 
     const gone = world();
     const rename = () =>
       renameJourney(gone.dbPath, { journeyId: "other", newJourneyId: "elsewhere" });
-    await learn(gone, new SlowModel(rename, "other"));
+    await learn(gone, new SlowModel(rename, { journey: "other" }));
     assert.deepEqual(filed(gone), { memory: "kia", task: "kia" });
   });
 
@@ -185,7 +196,7 @@ for (const [learner, learn] of LEARNERS) {
     // Three memories of the Navigator's production home are filed under these words,
     // which the extraction prompt itself uses to say what goes in the field.
     const w = world();
-    await learn(w, new SlowModel(() => {}, "slug or null"));
+    await learn(w, new SlowModel(() => {}, { journey: "slug or null" }));
     assert.deepEqual(filed(w), { memory: "kia", task: "kia" });
   });
 }
@@ -198,7 +209,7 @@ test("a held persona's record goes under a journey in motion only while the jour
     ).run(w.conversationId);
   });
   const rename = () => renameJourney(w.dbPath, { journeyId: "other", newJourneyId: "elsewhere" });
-  const model = new SlowModel(rename, "other");
+  const model = new SlowModel(rename, { journey: "other" });
   await learnFromConversations(
     w.dbPath,
     { interface: HOST, idleMinutes: 30 },
@@ -206,4 +217,71 @@ test("a held persona's record goes under a journey in motion only while the jour
   );
   assert.ok(model.asked > 0, "the held Conversation was learned from");
   assert.deepEqual(filed(w), { memory: null, task: null });
+});
+
+// --- the persona a memory is kept under (CR230) ---
+
+/** The persona the memory is kept under; null for none. */
+function keptUnder({ dbPath }: World): unknown {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return db.prepare("SELECT persona FROM memories WHERE title = 'The decision'").get()?.persona;
+  } finally {
+    db.close();
+  }
+}
+
+/** The talk, answered by `persona`. */
+function answeredBy(persona: string | null): World {
+  const w = world();
+  write(w.dbPath, (db) => {
+    db.prepare("UPDATE conversations SET persona = ? WHERE id = ?").run(persona, w.conversationId);
+  });
+  return w;
+}
+
+function renameTo({ dbPath }: World, persona: string, newPersona: string): void {
+  const request = { persona, newPersona };
+  const { digest } = previewPersonaRename(dbPath, request);
+  renamePersona(dbPath, { ...request, expectedDigest: digest });
+}
+
+for (const [learner, learn] of LEARNERS) {
+  test(`${learner}: a persona the model names is kept only when a persona has it (CR230)`, async () => {
+    const real = answeredBy("coach");
+    await learn(real, new SlowModel(() => {}, { persona: "writer" }));
+    assert.equal(keptUnder(real), "writer");
+
+    // The two the development home holds: the owner's name, and the product's.
+    for (const invented of ["Vinícius", "Mirror"]) {
+      const w = answeredBy("coach");
+      await learn(w, new SlowModel(() => {}, { persona: invented }));
+      assert.equal(keptUnder(w), "coach", invented);
+      const quiet = answeredBy(null);
+      await learn(quiet, new SlowModel(() => {}, { persona: invented }));
+      assert.equal(keptUnder(quiet), null, invented);
+    }
+  });
+
+  test(`${learner}: a persona renamed while the model was asked is followed (CR230)`, async () => {
+    const w = answeredBy("coach");
+    await learn(w, new SlowModel(() => renameTo(w, "coach", "trainer")));
+    assert.equal(keptUnder(w), "trainer");
+  });
+}
+
+test("a held persona renamed while the model was asked keeps its memory (CR230)", async () => {
+  const w = world();
+  write(w.dbPath, (db) => {
+    db.prepare(
+      "UPDATE conversations SET journey = NULL, persona = 'writer', metadata = json_set(COALESCE(metadata, '{}'), '$.held_persona', 'coach') WHERE id = ?",
+    ).run(w.conversationId);
+  });
+  const model = new SlowModel(() => renameTo(w, "coach", "trainer"), { persona: "writer" });
+  await learnFromConversations(
+    w.dbPath,
+    { interface: HOST, idleMinutes: 30 },
+    { providers: { llm: model, embedding }, now: () => NOW },
+  );
+  assert.equal(keptUnder(w), "trainer");
 });

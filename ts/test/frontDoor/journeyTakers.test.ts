@@ -48,7 +48,7 @@ function ghost(): string {
 }
 
 type Does =
-  /** Exit 1, one \`Error:\` line that names the journey, and nothing written. */
+  /** Exit 1, one `Error:` line that names the journey, and nothing written. */
   | "refuses"
   /** Whatever it answers, nothing is filed under the slug. */
   | "leaves nothing";

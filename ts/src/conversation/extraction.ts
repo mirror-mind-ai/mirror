@@ -1,4 +1,5 @@
 import { metadataDict } from "#conversation/closeTail.ts";
+import { heldPersona } from "#conversation/personaSubject.ts";
 import { resolveUserName } from "#conversation/userName.ts";
 import { type Database, type WritableDatabase, withTransaction } from "#db/database.ts";
 import { embeddingToBytes } from "#db/decode.ts";
@@ -16,7 +17,7 @@ import {
   type OnLlmCall,
 } from "#extraction/conversation.ts";
 import { type HeldTerritory, journeyInMotion } from "#extraction/territory.ts";
-import { journeyExists } from "#identity/identityRead.ts";
+import { identityRowExists, journeyExists } from "#identity/identityRead.ts";
 import { createMemoryRow } from "#memory/memoryWrite.ts";
 import { chatLedgerHook, embeddingLedgerHook } from "#observability/ledgerHooks.ts";
 import { resolveExtractionModel } from "#providers/config.ts";
@@ -99,7 +100,7 @@ export async function runConversationExtraction(
     );
   }
 
-  const filing: Filing = { conversationId, journey: conv.journey };
+  const filing: Filing = { conversationId, journey: conv.journey, persona: conv.persona };
   const taskIds = await persistExtractedTasks(db, options.llm, messages, {
     ...filing,
     userName,
@@ -150,10 +151,9 @@ export async function runConversationExtraction(
   // rename, move or deletion comes between the question of where a memory goes and
   // the memory (CR254).
   return withTransaction(db, () => {
-    const place = (named: string | null) => placeNow(db, filing, named);
     // The conversation was deleted while the model was asked. What was learned from
     // it goes with it, and that is no failure to count against it.
-    if (place(null) === null) return { memoryIds: [], taskIds: [], extracted: 0 };
+    if (placeNow(db, filing) === null) return { memoryIds: [], taskIds: [], extracted: 0 };
     if (summaryEmbeddingBytes !== null && finalSummary) {
       db.prepare(
         `INSERT INTO conversation_embeddings (conversation_id, summary_embedding) VALUES (?, ?) ` +
@@ -168,8 +168,8 @@ export async function runConversationExtraction(
     const memoryIds: string[] = [];
     for (const { memory, embedding } of stagedMemories) {
       const memoryId = id();
-      const filed = { ...memory, journey: place(memory.journey)?.journey ?? null };
-      insertMemory(db, memoryId, conversationId, filed, embedding, now());
+      const place = placeNow(db, filing, memory);
+      insertMemory(db, memoryId, conversationId, { ...memory, ...place }, embedding, now());
       memoryIds.push(memoryId);
     }
 
@@ -192,44 +192,58 @@ export async function runConversationExtraction(
 }
 
 /**
- * Where what a model learns from a conversation may be filed. A journey's
- * conversation carries the journey it had when the model was asked. A held persona's
- * (CR241) has none, and carries the journeys in motion its answer may name.
+ * Where what a model learns from a conversation may be filed: the conversation, with
+ * the journey and the persona it had when the model was asked. A held persona's (CR241)
+ * has no journey, and carries the journeys in motion the answer may name.
  */
-export type Filing = { conversationId: string } & (
+export type Filing = { conversationId: string; persona: string | null } & (
   | { journey: string; territory?: undefined }
   | { journey: null; territory: HeldTerritory }
 );
 
+/** What a record belongs to: a journey and a persona, or none. */
+export interface Place {
+  journey: string | null;
+  persona: string | null;
+}
+
 /**
  * Where one memory or task goes, asked as it is written and never before (CR254).
  *
- * The model answers seconds after it was asked, and a journey it names is a word: by
- * then the journey may have been renamed, or the conversation moved or deleted, and
- * there may never have been one. So the journey it names is used when it is another
- * one and a journey has it (CV9.DS11.US2), and otherwise the record goes where its
- * conversation is now. A held persona's goes only under a journey in motion that the
- * model named and that is still there.
+ * The model answers seconds after it was asked, and what it names is a word: by then
+ * the journey may have been renamed, or the conversation moved or deleted, and there
+ * may never have been one. So the journey it names is used when it is another one and
+ * a journey has it (CV9.DS11.US2), and otherwise the record goes where its
+ * conversation is now. The same for the persona (CR230). A held persona's record is
+ * always that persona's, and goes only under a journey in motion that the model named
+ * and that is still there.
  *
  * Null when the conversation is gone. Ask inside the transaction that writes.
  */
 export function placeNow(
   db: Database,
   filing: Filing,
-  named: string | null,
-): { journey: string | null } | null {
+  named: Place = { journey: null, persona: null },
+): Place | null {
   const conversation = db
-    .prepare("SELECT journey FROM conversations WHERE id = ?")
+    .prepare("SELECT journey, persona, metadata FROM conversations WHERE id = ?")
     .get(filing.conversationId);
   if (conversation === undefined) return null;
   if (filing.territory) {
-    const inMotion = journeyInMotion(filing.territory, named);
-    return { journey: inMotion !== null && journeyExists(db, inMotion) ? inMotion : null };
+    const inMotion = journeyInMotion(filing.territory, named.journey);
+    return {
+      journey: inMotion !== null && journeyExists(db, inMotion) ? inMotion : null,
+      persona: heldPersona(optionalString(conversation, "metadata")) ?? filing.territory.persona,
+    };
   }
-  if (named !== null && named !== filing.journey && journeyExists(db, named)) {
-    return { journey: named };
-  }
-  return { journey: typeof conversation.journey === "string" ? conversation.journey : null };
+  const another = (layer: string, name: string | null, asked: string | null): string | null =>
+    name !== null && name !== asked && identityRowExists(db, layer, name) ? name : null;
+  return {
+    journey:
+      another("journey", named.journey, filing.journey) ?? optionalString(conversation, "journey"),
+    persona:
+      another("persona", named.persona, filing.persona) ?? optionalString(conversation, "persona"),
+  };
 }
 
 export async function persistExtractedTasks(
@@ -253,7 +267,7 @@ export async function persistExtractedTasks(
     return withTransaction(db, () => {
       const inserted: string[] = [];
       for (const task of tasks) {
-        const place = placeNow(db, options, task.journey);
+        const place = placeNow(db, options, { journey: task.journey, persona: null });
         // The conversation was deleted while the model was asked, and its tasks go with it.
         if (place === null) break;
         const { journey } = place;
