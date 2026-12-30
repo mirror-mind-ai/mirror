@@ -501,9 +501,10 @@ twice. What a smaller version would drop is the third decision in the inventory,
 the proof that no place is forgotten, or the refusals in words.
 
 **Navigator decision, 2026-12-29:** every proposal accepted. Finding 1 waits for the next
-change to either of the other two routes. For finding 2, the pull request says it, and
-telling Mirror Desktop's maintainer by name waits for the Navigator's word. No action on
-findings 3 and 4.
+change to either of the other two routes. For finding 2, Mirror Desktop's maintainer was
+told on 2026-12-30, at the Navigator's word,
+[on PR #88](https://github.com/mirror-mind-ai/mirror/pull/88#issuecomment-8223755450). No
+action on findings 3 and 4.
 
 ### Validation, 2026-12-29
 
