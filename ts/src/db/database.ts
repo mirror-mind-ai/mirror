@@ -237,7 +237,11 @@ export function withTransaction<T>(db: WritableDatabase, fn: () => T): T {
     db.exec("COMMIT");
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    // A trigger that says RAISE(ROLLBACK) has already ended the transaction, and the
+    // error of a second rollback would take the place of the one that says why (CR257).
+    try {
+      db.exec("ROLLBACK");
+    } catch {}
     throw error;
   }
 }

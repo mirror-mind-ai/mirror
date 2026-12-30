@@ -100,12 +100,13 @@ import {
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveWriteDatabase } from "#frontDoor/liveBackup.ts";
 import { JourneyCallRejectedError, type JourneyCallResult } from "#journey/journeyCalls.ts";
-import { extensionJourneyTables } from "#journey/journeyInventory.ts";
+import { type ExtensionJourneyTable, extensionJourneyTables } from "#journey/journeyInventory.ts";
 import {
   clearJourneyLiveChoices,
   deleteJourneyMachinery,
   journeyModeSessions,
 } from "#journey/journeyMachinery.ts";
+import { isConstraintError } from "#journey/journeyPlaces.ts";
 import { buildJourneyTree, type JourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
 import {
   DISCARDED_SESSION,
@@ -753,17 +754,46 @@ function deleteRecords(db: WritableDatabase, preview: JourneyDeletionPreview): v
   // Rule 5.
   deleteJourneyMachinery(db, j);
 
-  // Rule 4. A row another row still holds is the extension's to release, not the core's.
-  for (const { table, columns } of extensionJourneyTables(db)) {
-    try {
-      run(`DELETE FROM "${table}" WHERE ${extensionWhere(columns)}`, ...columns.map(() => j));
-    } catch (error) {
-      if (error instanceof Error && /FOREIGN KEY constraint failed/.test(error.message)) {
-        reject("extension_rows_held", [table]);
-      }
-      throw error;
+  // Rule 4. A table whose rows another's still hold waits for the next pass: both may be
+  // going, and only their names decide which comes first (CR257). When a whole pass
+  // frees nothing, what holds them stays, and is the extension's to release.
+  let waiting = extensionJourneyTables(db);
+  while (waiting.length > 0) {
+    const held = waiting.filter((entry) => !deleteExtensionRows(db, entry, j));
+    if (held.length === waiting.length) {
+      reject(
+        "extension_rows_held",
+        held.map(({ table }) => table),
+      );
     }
+    waiting = held;
   }
+}
+
+/**
+ * Delete one extension table's rows that name the Journey. False when a foreign key
+ * still holds one. Any other way the extension refuses is `extension_rows_refused`, as
+ * for a rename: a trigger that raises, and one that ignores the delete and says
+ * nothing, whose row would wait for a later Journey of the same name.
+ */
+function deleteExtensionRows(
+  db: WritableDatabase,
+  { table, columns }: ExtensionJourneyTable,
+  journeyId: string,
+): boolean {
+  const quoted = `"${table.replaceAll('"', '""')}"`;
+  const where = extensionWhere(columns);
+  const slug = columns.map(() => journeyId);
+  try {
+    db.prepare(`DELETE FROM ${quoted} WHERE ${where}`).run(...slug);
+  } catch (error) {
+    if (!isConstraintError(error)) throw error;
+    if (error instanceof Error && /FOREIGN KEY constraint failed/.test(error.message)) return false;
+    reject("extension_rows_refused", [table]);
+  }
+  const left = number(db, `SELECT COUNT(*) AS n FROM ${quoted} WHERE ${where}`, ...slug);
+  if (left > 0) reject("extension_rows_refused", [table]);
+  return true;
 }
 
 /** Delete `journeyId` and its records, as `previewJourneyDeletion` showed them, behind a named backup. */

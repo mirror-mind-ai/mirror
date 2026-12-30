@@ -331,7 +331,7 @@ export const PLACE_STATEMENTS: readonly PlaceStatement[] = [
 ];
 
 /** SQLite's constraint family: a foreign key, a check, a uniqueness, or a trigger's RAISE. */
-function isConstraintError(error: unknown): boolean {
+export function isConstraintError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const code = (error as { errcode?: unknown }).errcode;
   return (
