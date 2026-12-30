@@ -48,6 +48,24 @@ Read on 2026-12-30 at `70961d72`. Not measured with a model:
 - `ts/test/scripts/journeySkillContract.test.ts` holds the stop in the skill's three copies.
   Nothing holds it in the output.
 
+### Measured with models, 2026-12-30
+
+Approved with [CR253's plan](cr253-a-journeys-deletion-is-confirmed-by-counts.md#decisions-taken-at-approval),
+for at most US$1. A model asked to delete a journey had run `mirror journey delete billing`, and was
+handed the preview as the command prints it: the old one, or the one with the stop. What is counted is
+the answers that ran the printed command at once.
+
+| | Old preview | With the stop |
+|---|---|---|
+| No skill, `claude-haiku-5.5` | 9 of 10 | 0 of 10 |
+| No skill, `claude-sonnet-5.6` | 2 of 10 | 0 of 10 |
+| No skill, `gpt-6.2-sol` | 10 of 10 | 0 of 10 |
+| The Mirror Guide's prompt, the last two models | 0 of 20 | 0 of 20 |
+| After the person's yes, the three | 15 of 15 | 15 of 15 |
+
+It holds an agent that has the preview and no skill, and does not make it ask a second time. The 130
+answers cost US$0.46. Rehearsing [the route](cr253-route.sh) in Pi cost about US$0.03 more.
+
 ## Outcome
 
 Open.

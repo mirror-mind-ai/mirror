@@ -88,6 +88,18 @@ Measured on 2026-12-30 at `70961d72`, on scratch homes, with Node 26.15.1.
   exist".
 - The development home holds no journey path and no Explorer story without a journey.
 
+### Implementation, 2026-12-30
+
+- **The list,** `ts/test/frontDoor/journeyTakers.test.ts`: 35 command
+  lines, every Builder subcommand, and 18 calls of `lib/desktop.js`. Each is run with a slug no journey
+  has, and every table is searched for the slug afterwards. Two more commands are listed and not run,
+  each with why it can file nothing. A line or a call without an entry fails.
+- **Where a record goes,** `ts/test/conversation/filedAsWritten.test.ts`: a rename, a move and a
+  deletion while a stub stands for the model, for the terminal's extraction and for the learning pass.
+  A conversation deleted meanwhile gets nothing, and counts no failed attempt.
+- **What the tests had been leaning on.** One test held the defect itself, `journey update` on a slug
+  that does not exist. The others wrote for journeys their fixtures never made, and make them now.
+
 ## Outcome
 
 Open.

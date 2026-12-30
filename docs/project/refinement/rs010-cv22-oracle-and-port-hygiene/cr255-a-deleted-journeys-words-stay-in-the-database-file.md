@@ -68,6 +68,26 @@ words, exactly the words of the home's memories.
 - **What overwriting costs everywhere.** With it on every connection, a turn's write takes a
   median of 0.06 ms with it and without it, over 1,500 writes, twice.
 
+### Implementation, 2026-12-30
+
+Run with the finished code on copies of the development home, 62 MB that day. The table above was
+measured on copies rebuilt with `VACUUM INTO`, which leaves the file's old free space out. A home's own
+file has it, so both were run:
+
+| Phrases readable in `memory.db` after the deletion | A rebuilt copy | The file as it is, with 4,705 free pages |
+|---|---|---|
+| The journey of 1,830 messages | 0 of 3,662 | 125 of 3,662 |
+| The small one | 2 of 124 | 0 of 124 |
+
+- **Every one that stayed** was a second copy of the text, at the same place in the file before the
+  deletion. The record's own was gone.
+- **None is this version's.** The same home's 23,900 rows, written one by one through Mirror's own
+  connection with updates in between, then both journeys deleted: 0 of 3,786. With `secure_delete` off
+  for those writes, the 2 come back.
+- **A sweep would clear most.** Filling the free pages with zeros once took 119 ms on that copy, with no
+  `VACUUM` and no row renumbered, and left 5 of the 125. The plan sweeps no home, so this was not built.
+- **The index** stored no word that is in no memory, and an archive made next held none of the phrases.
+
 ## Outcome
 
 Open.

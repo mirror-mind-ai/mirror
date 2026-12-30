@@ -285,6 +285,24 @@ test("a rename that would leave a row of the extension pointing at nothing names
   assert.equal(everyRow(dbPath), before);
 });
 
+for (const [clause, left] of [
+  ["CASCADE", []],
+  ["SET NULL", [null]],
+] as const) {
+  test(`a key that says ON DELETE ${clause} lets a row of Mirror's go, by the extension's own rule`, () => {
+    const dbPath = pointedAt([
+      `CREATE TABLE ext_probe_marks (memory_id TEXT REFERENCES memories(id) ON DELETE ${clause})`,
+      "INSERT INTO ext_probe_marks VALUES ('m-1')",
+    ]);
+    remove(dbPath);
+    const marks = write(dbPath, (db) => db.prepare("SELECT memory_id FROM ext_probe_marks").all());
+    assert.deepEqual(
+      marks.map((row) => row.memory_id),
+      left,
+    );
+  });
+}
+
 test("a row an extension had already left pointing at nothing holds nothing", () => {
   const dbPath = pointedAt([
     "CREATE TABLE ext_probe_marks (memory_id TEXT REFERENCES memories(id))",

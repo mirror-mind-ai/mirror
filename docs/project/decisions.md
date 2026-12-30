@@ -46,6 +46,9 @@ v0.45.0, it held four things nobody had asked about. The Navigator held the rele
 6. **A stop is in the output, and not only in a skill.** Shown a preview that ended with the
    command, three models with no skill ran it at once in 21 of 30 answers. With one line before
    it, in none of 30, and after the person's yes in 15 of 15.
+7. **An extension that keeps its rows is a refusal, never a crash,** and names the table. Its foreign
+   keys are checked once the whole change is made: which of two linked tables comes first is a matter
+   of their names alone.
 
 **Left as it was:** a foreign key or a trigger on every Journey column would hold decision 2
 against an extension and an older Mirror too. It is a migration, and a preview with one

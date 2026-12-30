@@ -316,6 +316,48 @@ commands Pi's extension runs.
   Claude Code's Stop hook, the same skip writes a line in `hooks.log`, and `runtime diagnose` reports
   `hook_failures_recorded`. After `discard-current` it does not.
 
+### Implementation, 2026-12-30
+
+Built on the branch `cr253-cr257` in a worktree of its own, tests first
+([PR #91](https://github.com/mirror-mind-ai/mirror/pull/91)). What each of the others measured is in
+its own record.
+
+**Where it departs from the plan:**
+
+1. **An extension's rows are covered whole, and not by their key** (scope 1). SQLite can give a new row
+   the key of the one just deleted, so one row in the place of another passed. The cost: a journey with
+   an extension table that changes on every turn is deleted from a terminal, and not from an agent's
+   session. In the Navigator's two homes only `ext-session-export` names journeys, and its tables
+   change when he exports a session.
+2. **An extension's foreign keys are checked once the change is whole** (scope 17), where the plan tried
+   held tables again. The first build did as planned, and still ended in SQLite's own error when an
+   extension's row pointed at the journey's conversation or memory. The Driver found it while preparing
+   the validation. It is one rule for the deletion, the rename and the refile. The last two used to
+   refuse two linked tables that could have moved together.
+3. **The refusal's sentence** says "refused the change", where it said "refused the change to its rows":
+   the row an extension holds can be Mirror's.
+
+**The acceptance, item by item:**
+
+| | Held by |
+|---|---|
+| 1. From its own session | `journeyDeletedFromItsOwnSession.test.ts`: both loads, on Pi's logging and on the plugin's hooks. In Pi itself, below |
+| 2 to 4. What the confirmation covers | `journeyDeletionConfirmation.test.ts`: every table a deletion takes, every statement a turn may form, and a snapshot that holds less |
+| 5. The closed list | `journeyTakers.test.ts` |
+| 6. After a rename | `journeyRenameCli.test.ts` |
+| 7. While the model is asked | `filedAsWritten.test.ts`, for the terminal's extraction and for Mirror Desktop's learning pass |
+| 8. The words | `journeyDeletionForgets.test.ts`, and [CR255](cr255-a-deleted-journeys-words-stay-in-the-database-file.md#evidence)'s runs on real data |
+| 9. An extension that refuses | `extensionKeepsItsRows.test.ts` |
+| 10. The stop | `journeyDeletionRender.test.ts`, `journeyRefileCli.test.ts`, and [CR256](cr256-only-the-skill-stops-an-agent-at-a-preview.md#evidence)'s measurement |
+| 11. The host's contract | `DESKTOP_API_VERSION` is 1. No name went and no field changed meaning |
+| 12 and 13. Routes, suite, breaks | @@RUNS@@ |
+
+**In Pi,** with [`cr253-route.sh`](cr253-route.sh), a headless Pi, and `claude-haiku-5.5` in the
+Navigator's place. The journey was loaded, its deletion asked for in plain words, and confirmed in the
+next message. The agent showed the preview and stopped. After "Yes, delete it." it ran the printed
+command once, the journey was gone with the session's own conversation, and `runtime diagnose` reported
+no failing hook.
+
 ## Outcome
 
 Open.

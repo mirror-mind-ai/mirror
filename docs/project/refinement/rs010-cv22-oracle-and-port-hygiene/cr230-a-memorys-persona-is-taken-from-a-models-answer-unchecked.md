@@ -57,6 +57,14 @@ Read on 2026-12-03, at `5a904685`. Not reproduced in a test:
 - The development home, opened read-only: 61 memories whose `persona` has no row in the
   `persona` layer, with the values `Vinícius` and `Mirror`.
 
+### Implementation, 2026-12-30
+
+Built with [CR254](cr254-seven-writers-still-file-under-a-journey-that-does-not-exist.md), by the function
+that answers for the journey: the model's persona when a persona has that name, else the conversation's
+at the moment the record is written. `ts/test/conversation/filedAsWritten.test.ts` holds it for the
+terminal's extraction and for the learning pass, a persona renamed meanwhile included. The 61 memories
+stay as they are.
+
 ## Outcome
 
 Open.
