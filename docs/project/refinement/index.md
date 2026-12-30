@@ -9,7 +9,7 @@ If a linked document and this index disagree, this index wins.
 ## Current Focus
 
 - Refinement Story: RS010
-- Change Request: none
+- Change Request: CR253 (batched with CR254, CR255, CR256 and CR257)
 
 Selecting a focus is an explicit project decision. Reading this file never selects or
 executes work.
@@ -139,6 +139,12 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 110 | [CR246](rs010-cv22-oracle-and-port-hygiene/cr246-a-sessions-end-copies-the-whole-database-before-it-closes-anything.md) | RS010 | A session's end copies the whole database before it closes anything, inside a bound of about a second | captured | — | — |
 | 111 | [CR249](rs010-cv22-oracle-and-port-hygiene/cr249-a-deleted-journeys-words-stay-in-stored-prompts-of-unlinked-calls.md) | RS010 | Where the ledger is set to keep prompts, a deleted journey's words stay in the calls that name no conversation | captured | — | — |
 | 113 | [CR251](rs010-cv22-oracle-and-port-hygiene/cr251-a-builder-session-can-run-without-the-standing-rules-or-the-engineer-persona.md) | RS010 | A Builder session can run without the standing rules or the engineer persona, and nothing says so | captured | — | — |
+| 114 | [CR253](rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md) | RS010 | A journey's deletion is confirmed by how many records it takes, not by which: its own session can never confirm it, and a record nobody saw can go with it | captured | — | — |
+| 115 | [CR254](rs010-cv22-oracle-and-port-hygiene/cr254-seven-writers-still-file-under-a-journey-that-does-not-exist.md) | RS010 | Seven writers still file under a journey that does not exist, `journey update` and Desktop's learning pass among them | captured | — | — |
+| 116 | [CR255](rs010-cv22-oracle-and-port-hygiene/cr255-a-deleted-journeys-words-stay-in-the-database-file.md) | RS010 | A deleted journey's words stay in the database file, and its memories' words in the search index and in every archive made afterwards | captured | — | — |
+| 117 | [CR256](rs010-cv22-oracle-and-port-hygiene/cr256-only-the-skill-stops-an-agent-at-a-preview.md) | RS010 | Only the `mm-journey` skill stops an agent at a deletion's preview: the preview itself tells it to go on | captured | — | — |
+| 118 | [CR257](rs010-cv22-oracle-and-port-hygiene/cr257-an-extension-that-keeps-its-rows-crashes-a-deletion.md) | RS010 | An extension that will not release its rows crashes a journey's deletion, and two linked tables block it for good | captured | — | — |
+| 119 | [CR258](rs010-cv22-oracle-and-port-hygiene/cr258-an-old-slug-can-break-the-command-mirror-prints.md) | RS010 | A journey slug from before the grammar can break the command that deletes or renames it | captured | — | — |
 | — | [CR233](rs010-cv22-oracle-and-port-hygiene/cr233-mirror-copies-the-whole-database-before-every-write-and-archives-at-session-end.md) | RS010 | Mirror copies the whole database before every write, a logged prompt included, and archives a home when a session ends, not once a day | done | @viniciusteles | `main` |
 | — | [CR250](rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md) | RS010 | Records are filed under names no journey has, and nothing shows them or sets them right | done | @viniciusteles | [PR #89](https://github.com/mirror-mind-ai/mirror/pull/89) |
 | — | [CR226](rs010-cv22-oracle-and-port-hygiene/cr226-a-deleted-journeys-memories-stay-cited-and-distilled-in-consolidations.md) | RS010 | A deleted journey's memories stay cited, and distilled, in pending consolidations | done | @viniciusteles | [PR #88](https://github.com/mirror-mind-ai/mirror/pull/88) |
