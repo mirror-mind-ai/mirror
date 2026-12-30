@@ -118,7 +118,7 @@ product-designer. What they changed:
 
 ### Implementation, 2026-12-30
 
-Built on the branch `cr260`, tests first. The receipt, the digest and the host's calls did not change.
+Built on the branch `cr260`, tests first. The digest and the host's calls did not change.
 
 **The sentence is not the one approved.** Measured, that one was not enough, and it gained a second half
 that names the count:
@@ -146,18 +146,31 @@ the sentence on when it showed the preview. After the yes it said: "The count of
 in the preview. The current conversation was part of the journey, so it was deleted with the messages added
 to it since the preview."
 
-**Tried, and not built: a line in the receipt.** "This counts what was added to its conversations after the
-preview." All ten answers of the first two models then gave the reason, and 2 of them still hedged. The plan
-leaves the receipt alone, so it is the Navigator's to choose.
+**The receipt has a line too,** which the review had left out (its sixth change) and the Navigator asked for
+when he accepted:
 
-185 answers in all, more than the 75 planned, for US$0.40. The rehearsal in Pi cost US$0.003.
+> This counts what was added to its conversations after the preview.
 
-**Checked** on Node 26.15.1: 4,408 tests, 4,405 pass and 3 are skipped, the same with no `mirror` on the
+All ten answers of the first two models then gave the reason, and 2 of them still hedged. In Pi the agent
+put it beside the number: "7 messages (2 more than the preview, added to its conversations after it)".
+
+185 answers in all, more than the 75 planned, for US$0.40. The two rehearsals in Pi cost US$0.006.
+
+**Checked** on Node 26.15.1: 4,409 tests, 4,406 pass and 3 are skipped, the same with no `mirror` on the
 PATH. The repository checks and the smokes pass, but `smoke_claude_plugin.sh`, not run here for
-[CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)'s reason. Five rules were broken
-on purpose, and a test caught each: the sentence gone, shown with no conversation, shown in the receipt too,
-without the count, and placed between the stop and the command.
+[CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)'s reason. Seven rules were broken
+on purpose, and a test caught each: the sentence gone, without the count, shown with no conversation, shown
+in the receipt, and placed between the stop and the command; and the receipt's line gone, and shown with no
+conversation.
+
+### Debt and validation, 2026-12-30
+
+**No debt found.** 23 lines of source, notes included.
+
+**Accepted by the Navigator on 2026-12-30.** He was shown the preview and the receipt of a session in Pi, with
+what the agent said of the count, and the second half that the sentence had gained. He asked for the line in
+the receipt, which was built and checked after.
 
 ## Outcome
 
-Open.
+Done on 2026-12-30, delivered by [PR #93](https://github.com/mirror-mind-ai/mirror/pull/93). Not released.
