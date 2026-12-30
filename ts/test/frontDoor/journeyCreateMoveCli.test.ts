@@ -66,6 +66,61 @@ test("`journey create <slug> --description` creates a root journey named from it
   assert.match(w.run("journey", "kobana-mcp").stdout, /^=== journey: kobana-mcp ===\n/u);
 });
 
+test("a journey created under a name that already carried records says what it took (CR250)", () => {
+  const w = world();
+  for (const [table, id] of [
+    ["memories", "m-1"],
+    ["memories", "m-2"],
+    ["tasks", "t-1"],
+  ] as const) {
+    sql(
+      w,
+      table === "tasks"
+        ? "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES (?, 'billing-api', 'x', ?, ?)"
+        : "INSERT INTO memories (id, journey, title, memory_type, content, created_at) VALUES (?, 'billing-api', 'x', 'note', ?, ?)",
+      id,
+      NOW,
+      NOW,
+    );
+  }
+  sql(
+    w,
+    "INSERT INTO _ext_bindings (extension_id, capability_id, target_kind, target_id, created_at) VALUES ('probe', 'context', 'journey', 'billing-api', ?)",
+    NOW,
+  );
+
+  const created = w.run("journey", "create", "billing-api", "--description", DESCRIPTION);
+
+  assert.equal(created.stderr, "");
+  assert.equal(created.status, 0);
+  assert.equal(
+    created.stdout,
+    "Created journey 'billing-api', named 'Billing Api', at the root.\n" +
+      "It took what was already filed under that name: 1 extension binding, 2 memories, and 1 task.\n" +
+      "To give it a project folder, run: mirror journey set-path billing-api /path/to/project\n",
+  );
+});
+
+test("a journey created again after a deletion took nothing: a closed session's mode is history (CR250)", () => {
+  const w = world();
+  add(w, "billing");
+  sql(
+    w,
+    `INSERT INTO runtime_sessions (session_id, active, started_at, updated_at, metadata) VALUES ('s-1', 0, ?, ?, '{"operating_mode": {"mode": "Builder Mode", "active_journey": "billing"}}')`,
+    NOW,
+    NOW,
+  );
+  const command = /mirror journey delete billing --confirm \S+/u.exec(
+    w.bare("journey", "delete", "billing").stdout,
+  )?.[0];
+  assert.equal(w.paste(command as string).status, 0);
+
+  const created = w.run("journey", "create", "billing", "--description", DESCRIPTION);
+
+  assert.equal(created.status, 0, created.stderr);
+  assert.ok(!created.stdout.includes("It took"), created.stdout);
+});
+
 test("`--name`, `--parent` and `--path` are taken as given, and a journey with a folder is told how to load it", () => {
   const w = world();
   add(w, "kobana");

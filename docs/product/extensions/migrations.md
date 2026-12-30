@@ -122,6 +122,9 @@ and no other:
   other place that names the journey. If the table refuses the change, through a
   constraint or a trigger, the whole rename is refused, names the table, and
   changes nothing.
+- **A refile** (`mirror journey refile`) files what is left under a name no journey
+  has. It gives rows under that name the journey the person chose, or `NULL` when
+  they chose none, and is refused in the same way when the table refuses it.
 
 Mirror sees no other column, and none of the extension's files. A slug kept
 anywhere else still names the old journey after a rename, and after a deletion it

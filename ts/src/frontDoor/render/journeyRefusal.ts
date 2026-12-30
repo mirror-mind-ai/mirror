@@ -1,25 +1,29 @@
 // One line for every refusal of a Journey call (CV9.DS11.US1).
 //
-// `mirror journey create`, `move`, and `delete` run the calls Mirror Desktop
-// runs (`#journey/journeyCalls.ts`, `#journey/journeyDeletion.ts`), and a call
-// refuses with a reason code meant for a host. This is the same refusal for a
-// person, or for an agent deciding its next move: it leads with what did not
-// happen, as every `Error:` line of the front door does, then gives the reason
-// and what to do. Nothing was written, whatever the reason.
+// `mirror journey create`, `move`, `rename`, and `delete` run the calls Mirror
+// Desktop runs (`#journey/journeyCalls.ts`, `#journey/journeyRename.ts`,
+// `#journey/journeyDeletion.ts`), `refile` runs one of the same shape
+// (`#journey/journeyRefile.ts`), and a call refuses with a reason code meant for a
+// host. This is the same refusal for a person, or for an agent deciding its next
+// move: it leads with what did not happen, as every `Error:` line of the front door
+// does, then gives the reason and what to do. Nothing was written, whatever the
+// reason.
 //
 // The table is keyed by the reason, so a reason added to the calls does not
 // compile until it has a line here.
 
 import type { JourneyCallRejectedError, JourneyCallRejection } from "#journey/journeyCalls.ts";
+import { journeyPlaces } from "#journey/journeyInventory.ts";
 import { PROGRAM } from "#util/program.ts";
 import { pyRepr } from "#util/pythonText.ts";
 import { shellWord } from "#util/shellWord.ts";
 import { isKebabSlug } from "#util/slug.ts";
-import { counted, type Noun, RECORDS } from "./journeyDeletion.ts";
+import { heldInWords, joined, placesOf } from "./journeyPlaces.ts";
 
 export interface JourneyRefusalContext {
-  /** What the command would have done to a journey. */
-  verb: "created" | "moved" | "deleted" | "renamed";
+  /** What the command would have done to a journey, or for `refile`, to records. */
+  verb: "created" | "moved" | "deleted" | "renamed" | "refiled";
+  /** The journey the command names. For `refile`, the one the records would have gone to. */
   slug: string;
   /** For `rename`: the slug it would have taken. */
   newSlug?: string;
@@ -55,56 +59,51 @@ type Reason = (context: JourneyRefusalContext, populated: readonly string[]) => 
 
 const GRAMMAR = "A slug has 3 to 80 characters: lowercase letters, digits, and single hyphens.";
 
-/** What can hold a slug, by the rename's place, in the words its output uses. */
-const HOLDERS: Readonly<Record<string, Noun>> = {
-  ...RECORDS,
-  children: ["child journey", "child journeys"],
-  bindings: ["extension binding", "extension bindings"],
-  session_ids: ["Builder or Explorer record", "Builder or Explorer records"],
-  open_session_modes: ["open session's mode", "open sessions' modes"],
-  closed_session_modes: ["closed session's mode", "closed sessions' modes"],
-};
-
-/** The places there is only one of. */
-const ONLY: Readonly<Record<string, string>> = {
-  default_journey: "the default journey",
-  operating_mode: "the operating mode",
-};
-
-function joined(items: readonly string[]): string {
-  if (items.length <= 2) return items.join(" and ");
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
-}
+/** The places a refile refuses, by the inventory's decision (CR250). */
+const NOT_REFILED: ReadonlySet<string> = new Set(
+  journeyPlaces()
+    .filter((place) => place.refile === "refused")
+    .map((place) => place.id),
+);
 
 /**
  * A new slug in use, in words (CV9.DS11.US2): what holds it, by the call's
- * `<place>=<rows>`. A slug that is a journey is said so. A child's parent is
- * one thing, though the call counts it in the metadata and in its projection.
+ * `<place>=<rows>`. A slug that is a journey is said so. When only what a refile
+ * moves holds it, the refusal ends with the command that clears it (CR250).
  */
 function inUse(slug: string, populated: readonly string[]): string {
-  const held = new Map(
-    populated.map((entry) => {
-      const at = entry.lastIndexOf("=");
-      return [entry.slice(0, at), Number(entry.slice(at + 1))] as const;
-    }),
-  );
-  if (held.has("journey")) return `${pyRepr(slug)} is already a journey. Choose another slug.`;
-  const column = held.get("children_column");
-  held.delete("children_column");
-  if (column !== undefined && !held.has("children")) held.set("children", column);
-  const words = [...held].map(([place, rows]) => {
-    const only = ONLY[place];
-    if (only !== undefined) return only;
-    const table = place.slice(0, place.lastIndexOf("."));
-    const noun: Noun = HOLDERS[place] ?? [
-      `row of extension table ${pyRepr(table)}`,
-      `rows of extension table ${pyRepr(table)}`,
-    ];
-    return counted(rows, noun);
-  });
+  const places = placesOf(populated);
+  if ("journey" in places) return `${pyRepr(slug)} is already a journey. Choose another slug.`;
+  const held = `held by ${joined(heldInWords(places))}`;
+  const clears = Object.keys(places).every((place) => !NOT_REFILED.has(place));
   return (
-    `${pyRepr(slug)} is already in use, though no journey has it: held by ${joined(words)}. ` +
-    "Choose another slug."
+    `${pyRepr(slug)} is already in use, though no journey has it: ${held}. Choose another slug` +
+    (clears
+      ? `, or file them elsewhere first with \`${PROGRAM} journey refile ${shellWord(slug)} --to <slug>\`.`
+      : ".")
+  );
+}
+
+/** What a journey can have one of, by the place whose key says so (CR250). */
+const ONE_OF: Readonly<Record<string, string>> = {
+  journey_paths: "a journey path",
+  scene_orientations: "a scene orientation",
+  attachments: "an attachment of the same name",
+  explorer_stories: "an active explorer story",
+  refinement_stories: "a refinement story of the same code",
+  change_requests: "a change request of the same code",
+  refinement_cursors: "a refinement cursor",
+  session_ids: "a Builder or Explorer record",
+};
+
+/** What keeps a name from being refiled, and what a person can do about it (CR250). */
+function notRefiled([name = "", ...held]: readonly string[]): string {
+  const places = placesOf(held);
+  return (
+    `${pyRepr(name)} holds ${joined(heldInWords(places))}, which a refile does not move. ` +
+    ("children" in places || "children_column" in places
+      ? `Move the child journey first, with \`${PROGRAM} journey move <child> --parent <slug>\`.`
+      : `\`${PROGRAM} runtime diagnose\` says what to do about it.`)
   );
 }
 
@@ -149,14 +148,38 @@ const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
   rename_incomplete: (_context, populated) =>
     `the rename did not add up at ${populated.join(", ")}, so nothing was changed. ` +
     "This is a defect in Mirror: report it.",
+  name_is_a_journey: (_context, [name = ""]) =>
+    `${pyRepr(name)} is a journey, and its records stay with it. ` +
+    `Run \`${PROGRAM} journey refile\` to list the names no journey has.`,
+  nothing_filed: (_context, [name = ""]) =>
+    `nothing is filed under ${pyRepr(name)}. ` +
+    `Run \`${PROGRAM} journey refile\` to list the names that hold records.`,
+  name_not_refiled: (_context, populated) => notRefiled(populated),
+  needs_a_journey: (_context, [name = "", ...held]) =>
+    `${pyRepr(name)} holds ${joined(heldInWords(placesOf(held)))}, which only a journey can have. ` +
+    "File it under one with --to.",
+  journey_has_its_own: (_context, [name = "", other = "", ...held]) =>
+    `${pyRepr(name)} and ${pyRepr(other)} each have ` +
+    `${joined(Object.keys(placesOf(held)).map((place) => ONE_OF[place] ?? place))}, ` +
+    `and a journey cannot have two. File ${pyRepr(name)} under another journey.`,
+  records_changed: () =>
+    "what is filed under these names changed while the archive was made. Run the command again.",
+  refile_incomplete: (_context, populated) =>
+    `the refile did not add up at ${populated.join(", ")}, so nothing was changed. ` +
+    "This is a defect in Mirror: report it.",
 };
+
+/** What did not happen: `no journey was created`, or for a refile, `nothing was refiled`. */
+export function nothingWas(verb: JourneyRefusalContext["verb"]): string {
+  return verb === "refiled" ? "nothing was refiled" : `no journey was ${verb}`;
+}
 
 /** The refusal as one line, without its newline. */
 export function renderJourneyRefusal(
   error: JourneyCallRejectedError,
   context: JourneyRefusalContext,
 ): string {
-  return `Error: no journey was ${context.verb}: ${REASONS[error.reason](context, error.populated)}`;
+  return `Error: ${nothingWas(context.verb)}: ${REASONS[error.reason](context, error.populated)}`;
 }
 
 /**

@@ -11,6 +11,50 @@ resolved.
 
 ## Completed Decisions
 
+### Records under a name no Journey has are filed by the person, a whole name at a time
+
+**Date:** 2026-12-28
+**Reference:** [CR250](refinement/rs010-cv22-oracle-and-port-hygiene/cr250-records-are-filed-under-names-no-journey-has.md), its plan, review, and evidence
+**Participants:** Vinícius Teles (Navigator); a persona panel that reviewed the plan (database-architect, security-engineer, quality-assurance, product-designer, engineer, devops-engineer, ai-engineer)
+
+A record names its Journey by slug, with no key behind it. Until
+[a slug that names no Journey was refused](#a-journey-is-renamed-with-every-place-that-names-it-and-a-slug-that-names-no-journey-is-refused),
+a memory or a task was filed under whatever a model named, and the Navigator's
+production home holds 458 records under 48 such names. That decision stopped new ones
+and left these: no Journey shows them, a new Journey takes them without a word, and a
+rename to one of the names is refused with no way to clear it.
+
+**Decided:**
+
+1. **A name's records go together, to one place.** `mirror journey refile` moves
+   everything under a name in one transaction, or nothing. A conversation, a merge or a
+   session left behind would file new records under the name again.
+2. **Mirror says where memories came from, and never where they belong.** For 18 of the
+   21 production names with memories, they all came from one Journey's conversations.
+   The list groups them by it and prints the command. It files nothing by it, because a
+   memory is filed under the Journey it is about. A switch that did was in the draft,
+   and went: it also split a name's records.
+3. **What only a Journey can have goes only to a Journey, and not where it clashes.** An
+   extension's binding, a routing descriptor and a child Journey refuse the name: moving
+   a binding would put a mailbox or a drive into another Journey's context.
+   `JOURNEY_INVENTORY` holds this decision beside deletion's and the rename's, and a
+   place without it does not compile.
+4. **It shows first, and files behind a verified archive.** The dry run is the default,
+   as in the home's other repairs. Nothing tells the records apart afterwards, so the
+   archive is the way back.
+5. **`journey create` takes what its name carried, and says so afterwards** (the
+   Navigator's choice). Stopping to ask, with a flag to go on, was recommended and
+   declined.
+6. **`runtime diagnose` says it as a note, with counts and no name,** by
+   [the rule for a note](#mirrors-own-copies-stay-in-backups-wherever-it-leads-and-mirror-says-where-that-is).
+   People paste that report into issues, and a name can be anything a model answered.
+7. **After `--`, a word is a value, for this command alone.** One production name is
+   `--help`, from when a help flag ran the command it followed. Routing still answers a
+   help flag anywhere after any other command, because no other reads `--`.
+
+**Left as it was:** `seed`, `identity set journey`, and Mirror Desktop's `addJourney`
+make a Journey that takes its name's records without saying so.
+
 ### Mirror's own copies stay in `backups/`, wherever it leads, and Mirror says where that is
 
 **Date:** 2026-12-25

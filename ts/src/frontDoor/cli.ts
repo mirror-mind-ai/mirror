@@ -128,6 +128,7 @@ import {
   runJourneyMoveRoute,
   runJourneyRenameRoute,
 } from "./journeyCallsRoute.ts";
+import { runJourneyRefileRoute } from "./journeyRefileRoute.ts";
 import { applyJourneySetPath } from "./journeyWriteRoute.ts";
 import { openLiveTurnDatabase, openLiveWriteDatabase } from "./liveBackup.ts";
 import { findMirrorHomes, homesRoot } from "./mirrorHomes.ts";
@@ -208,6 +209,7 @@ import {
 } from "./tasksWriteRoute.ts";
 import { readStdinText, readTextFile } from "./textInput.ts";
 import { answerUsage, isVersionFlag } from "./usage.ts";
+import { verifiedArchive } from "./verifiedArchive.ts";
 
 /**
  * Resolve the database path for a CLI invocation, mapping a configuration
@@ -926,7 +928,7 @@ function isJourneyUpdateWrite(argv: readonly string[]): boolean {
   return argv[0] === "journey" && argv[1] === "update";
 }
 
-/** The verbs that run a Journey call (CV9.DS11.US1, US2), each with its route. */
+/** The verbs that run a Journey call (CV9.DS11.US1, US2, CR250), each with its route. */
 const JOURNEY_CALL_ROUTES: Readonly<
   Record<string, (args: readonly string[], io: JourneyCallsIo) => JourneyCallsAnswer>
 > = {
@@ -934,6 +936,7 @@ const JOURNEY_CALL_ROUTES: Readonly<
   move: runJourneyMoveRoute,
   delete: runJourneyDeleteRoute,
   rename: runJourneyRenameRoute,
+  refile: runJourneyRefileRoute,
 };
 
 function isJourneyCall(argv: readonly string[]): boolean {
@@ -941,8 +944,8 @@ function isJourneyCall(argv: readonly string[]): boolean {
 }
 
 /**
- * Run `journey create`, `move`, `delete`, or `rename` and print what it answered. The
- * route never runs inside `withLiveWriteDb`: the call opens its own connection
+ * Run `journey create`, `move`, `delete`, `rename`, or `refile` and print what it answered.
+ * The route never runs inside `withLiveWriteDb`: the call opens its own connection
  * (`journeyCallsRoute.ts`).
  */
 function runJourneyCall(argv: readonly string[]): number {
@@ -951,6 +954,7 @@ function runJourneyCall(argv: readonly string[]): number {
   const answer = route(argv.slice(2), {
     resolveDbPath: resolveDbPathForCli,
     ensureReady: (dbPath) => ensureDatabaseReadyForCli(dbPath, "journey"),
+    archive: (dbPath) => verifiedArchive(dbPath),
   });
   process.stdout.write(answer.stdout);
   process.stderr.write(answer.stderr);

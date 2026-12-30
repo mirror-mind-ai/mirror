@@ -10,7 +10,8 @@
 //
 // Positionals are opt-in, for a grammar that takes them (CR154's ids). A token
 // that starts with `-` is never a positional: an option nobody declared is a
-// typo, not a value.
+// typo, not a value. The one way to give such a value is POSIX's: after `--` every
+// token is a positional, whatever it looks like (CR250).
 
 export interface StrictArgsSpec {
   /** Options that stand alone. */
@@ -36,6 +37,10 @@ export function parseArgs(args: readonly string[], spec: StrictArgsSpec): Parsed
   const unrecognized: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string;
+    if (arg === "--" && spec.positionals === true) {
+      positionals.push(...args.slice(index + 1));
+      break;
+    }
     if (spec.flags.includes(arg)) {
       flags.add(arg);
     } else if (spec.valued.includes(arg)) {

@@ -47,6 +47,9 @@ const KEEPS_ITS_ARGV: readonly (readonly string[])[] = [
   ["conversations", "skill-turns", "-h"],
   ["ext", "--help"],
   ["ext", "some-extension", "--help"],
+  // CR250: after `--` it is a name, for the one command that reads `--`.
+  ["journey", "refile", "--to", "kobana", "--", "--help"],
+  ["journey", "refile", "--to-none", "--", "a", "-h"],
 ];
 
 describe("routing answers a help flag after a command", () => {
@@ -178,6 +181,18 @@ describe("routing answers a help flag after a command", () => {
     }
   });
 
+  test("a help flag before `--` is still help, and so is one after it for any other command (CR250)", () => {
+    for (const argv of [
+      ["journey", "refile", "--help"],
+      ["journey", "refile", "--help", "--", "a"],
+      ["journey", "delete", "kobana", "--", "--help"],
+      ["tasks", "delete", "a1b2c3d4", "--", "--help"],
+      ["identity", "set", "ego", "behavior", "--", "-h"],
+    ]) {
+      assert.equal(usageFor(argv)?.exitCode, 0, argv.join(" "));
+    }
+  });
+
   test("the top level is unchanged: `mirror --help` is the usage block, exit 0", () => {
     assert.deepEqual(usageFor(["--help"]), { stream: "stdout", exitCode: 0, text: USAGE });
     assert.deepEqual(usageFor(["-h"]), { stream: "stdout", exitCode: 0, text: USAGE });
@@ -209,7 +224,11 @@ const ROUTE_SOURCES: Readonly<Record<string, readonly string[]>> = {
   "detect-persona": [],
   welcome: ["frontDoor/runtimeRoute.ts"],
   mcp: [],
-  journey: ["frontDoor/cli.ts", "frontDoor/journeyCallsRoute.ts"],
+  journey: [
+    "frontDoor/cli.ts",
+    "frontDoor/journeyCallsRoute.ts",
+    "frontDoor/journeyRefileRoute.ts",
+  ],
   conversations: ["frontDoor/cli.ts"],
   identity: ["frontDoor/cli.ts"],
   extensions: ["extensions/catalogCommands.ts", "frontDoor/extensionCatalogRoute.ts"],

@@ -26,6 +26,7 @@ import test from "node:test";
 import { KNOWN_MIGRATION_IDS } from "#db/schemaState.ts";
 import { checksum } from "#extensions/migrations.ts";
 import { tempDir } from "#helpers/tempDir.ts";
+import { createHome } from "#init/createHome.ts";
 import {
   archiveOverdueFindings,
   backupsLocationNotes,
@@ -42,6 +43,7 @@ import {
   ReplayModelCatalogProvider,
   renderRuntimeDiagnosis,
   rootStateFindings,
+  unknownJourneyNotes,
 } from "#runtime/diagnose.ts";
 import { buildRuntimeStatus, type RuntimeStatusReport } from "#runtime/status.ts";
 
@@ -844,6 +846,49 @@ test("CR227: a home whose backups/ leads outside it is a note that names the fol
         "before a change, and the one before a deletion, which Mirror never removes.",
     },
   ]);
+});
+
+test("CR250: records under names no journey has are one note, with the counts and never a name", () => {
+  const homePath = join(tempDir("diagnose-unknown-names-"), "ana-souza");
+  createHome({ homePath, userName: "ana-souza" });
+  const dbPath = join(homePath, "memory.db");
+  const report = { db_path: dbPath, db_exists: true };
+  assert.deepEqual(unknownJourneyNotes(report), []);
+
+  const db = new DatabaseSync(dbPath);
+  const file = db.prepare(
+    "INSERT INTO tasks (id, journey, title, created_at, updated_at) VALUES (?, ?, 'x', 't', 't')",
+  );
+  file.run("t-1", "a private name");
+  const one = unknownJourneyNotes(report);
+  file.run("t-2", "a private name");
+  file.run("t-3", "another");
+  file.run("t-4", null);
+  db.close();
+
+  assert.deepEqual(one, [
+    {
+      code: "records_under_unknown_journeys",
+      detail: "1 record is filed under 1 name no journey has",
+      meaning:
+        "No journey shows it. `mirror journey refile` lists it, and files it where you choose.",
+    },
+  ]);
+  assert.deepEqual(unknownJourneyNotes(report), [
+    {
+      code: "records_under_unknown_journeys",
+      detail: "3 records are filed under 2 names no journey has",
+      meaning:
+        "No journey shows them. `mirror journey refile` lists them, and files them where you choose.",
+    },
+  ]);
+});
+
+test("CR250: a home with no database, or one that cannot be read, has no note of its names", () => {
+  assert.deepEqual(unknownJourneyNotes({ db_path: null, db_exists: false }), []);
+  const bare = join(tempDir("diagnose-unknown-names-"), "bare.db");
+  new DatabaseSync(bare).close();
+  assert.deepEqual(unknownJourneyNotes({ db_path: bare, db_exists: true }), []);
 });
 
 test("CR227: a home whose backups/ is its own folder, or that has no database, has no note", () => {
