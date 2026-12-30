@@ -350,7 +350,16 @@ its own record.
 | 9. An extension that refuses | `extensionKeepsItsRows.test.ts` |
 | 10. The stop | `journeyDeletionRender.test.ts`, `journeyRefileCli.test.ts`, and [CR256](cr256-only-the-skill-stops-an-agent-at-a-preview.md#evidence)'s measurement |
 | 11. The host's contract | `DESKTOP_API_VERSION` is 1. No name went and no field changed meaning |
-| 12 and 13. Routes, suite, breaks | @@RUNS@@ |
+| 12 and 13. Routes, suite, breaks | Below |
+
+- **DS11's routes:** 98 checks and 132, each on a scratch home and on a copy of a real one.
+- **The suite:** 4,406 tests, 4,403 pass, 3 are skipped, and nothing is left behind. The same with no
+  `mirror` on the PATH.
+- **The repository checks and the smokes** pass. One step of `smoke_claude_plugin.sh` cannot pass on this
+  machine, on `main` either, because a global Mirror is installed beside it
+  ([CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)). It passes in CI, and
+  here with that install hidden from it.
+- **34 rules broken on purpose,** one at a time. A test caught each.
 
 **In Pi,** with [`cr253-route.sh`](cr253-route.sh), a headless Pi, and `claude-haiku-5.5` in the
 Navigator's place. The journey was loaded, its deletion asked for in plain words, and confirmed in the
