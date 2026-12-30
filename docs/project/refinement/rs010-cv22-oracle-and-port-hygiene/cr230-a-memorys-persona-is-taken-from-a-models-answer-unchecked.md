@@ -34,7 +34,16 @@ Captured, unassigned, 2026-12-03, at the Navigator's direction, from
 [CV9.DS11.US2](../../roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/cv9-ds11-us2-a-journey-can-be-renamed-without-losing-a-record/index.md)'s
 Debt Review. Current Focus unchanged.
 
-Not planned.
+Taken up on 2026-12-30 by the Navigator's decision, when its trigger came: the next change to
+extraction is [CR254](cr254-seven-writers-still-file-under-a-journey-that-does-not-exist.md)'s. It is a
+commit of its own in the batch planned in
+[CR253](cr253-a-journeys-deletion-is-confirmed-by-counts.md#plan-or-decision). Driver `@viniciusteles`,
+Delivery the branch `cr253-cr257`. This CR's part of the plan:
+
+- A persona a model names for a memory is kept only when a persona has it. Otherwise the memory takes
+  the conversation's persona, or none.
+- Extraction and Desktop's learning pass ask when they write the memory, by one function.
+- The memories already filed under a name no persona has stay as they are.
 
 ## Evidence
 

@@ -47,9 +47,12 @@ he asked for before v0.45.0. Selected as Current Focus the same day, batched wit
 recorded here. **The Navigator's decision: v0.45.0 waits** for this CR, for CR254's Explorer and
 Desktop writers, and for CR255. The rest is in the batch because it changes the same functions.
 
-**The plan below was reviewed on 2026-12-30 and awaits his approval.** Nothing is built.
+Plan written, reviewed and approved on 2026-12-30. Driver `@viniciusteles`, Delivery the branch
+`cr253-cr257`.
 
 ### Decisions required at approval
+
+As they were put to the Navigator. His answers follow.
 
 1. **May a conversation go on between the preview and the confirmation?**
    *Recommended: yes.* The confirmation holds while the same records are there. A conversation
@@ -70,6 +73,14 @@ Desktop writers, and for CR255. The rest is in the batch because it changes the 
    run the printed command at once. The line is a safety control, and nothing but a measurement
    says whether a model obeys it.
    *Alternative:* it ships unmeasured, and the record says so.
+
+### Decisions Taken At Approval
+
+1. **Navigator, 2026-12-30.** The three as recommended: a conversation may go on between the preview
+   and the confirmation; CR230 comes in, as a commit of its own; the stop is measured with a model,
+   for at most US$1.
+2. **Navigator.** The rest of the plan as reviewed, the eight changes of the review included, with the
+   Driver, the branch, and the pushes the authority boundaries name.
 
 ### The rules
 
@@ -151,11 +162,11 @@ checkout. Tests first, one commit a step:
 
 1. this plan, with its approval;
 2. CR254's list, failing, and then the writers;
-3. CR230, if it comes in;
+3. CR230;
 4. CR253;
 5. CR257;
 6. CR255;
-7. CR256, and the measurement, if approved;
+7. CR256, and the measurement;
 8. the docs and the routes.
 
 ### Affected files
