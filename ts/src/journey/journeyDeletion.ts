@@ -44,6 +44,12 @@
 //      journey (the mode stays), and an open session's own mode. A closed
 //      session's mode is history and stays as it was written.
 //
+//   7. What goes leaves no words behind in the database (CR255). Every connection
+//      overwrites what it frees. The memories' search index is built again in the
+//      same transaction: a deleted memory is only marked in it, and its words would
+//      stay in the index and in every copy made afterwards. And the log is flushed
+//      into the file once the deletion is committed.
+//
 // `JOURNEY_INVENTORY` (`journeyInventory.ts`) holds every place a Journey is
 // named, each with the decision above that covers it (CV9.DS11.US1) and the
 // rename's (CV9.DS11.US2). Rules 5 and 6 live in
@@ -796,6 +802,28 @@ function deleteExtensionRows(
   return true;
 }
 
+/** Rule 7: the search index, built again from the memories that stay. */
+function forgetTheirWords(db: WritableDatabase): void {
+  db.prepare("INSERT INTO memories_fts(memories_fts) VALUES('rebuild')").run();
+}
+
+/** How long the flush waits for a window that is in the middle of a read. */
+const FLUSH_WAIT_MS = 500;
+
+/**
+ * Rule 7: put what was committed into the database file and empty its log. With
+ * another window open SQLite would do it later, and a small deletion would stay in
+ * the log until then, over a file that still holds what went. A window that is
+ * reading right now keeps the log, and the next flush does this. The deletion is
+ * done, so nothing here may fail it.
+ */
+function flushTheLog(db: WritableDatabase): void {
+  try {
+    db.exec(`PRAGMA busy_timeout=${FLUSH_WAIT_MS}`);
+    db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+  } catch {}
+}
+
 /** Delete `journeyId` and its records, as `previewJourneyDeletion` showed them, behind a named backup. */
 export function deleteJourneyWithRecords(
   dbPath: string,
@@ -816,17 +844,20 @@ export function deleteJourneyWithRecords(
       if (preview.children.length > 0) reject("journey_has_children", preview.children);
       backup = verifiedJourneyDeletionBackup(dbPath, preview);
       deleteRecords(db, preview);
+      forgetTheirWords(db);
       return preview;
     });
     committed = true;
     if (!backup) throw new Error("journey deletion committed without a backup");
-    return {
+    const receipt = {
       journeyId,
       tree: readTree(db),
       deleted,
       backup,
       copies: copiesSince(dbPath, began),
     };
+    flushTheLog(db);
+    return receipt;
   } catch (error) {
     // Nothing was deleted: a backup of an unchanged home is only a large file. Once the
     // deletion has committed, the backup is the only way back, whatever fails after it.
