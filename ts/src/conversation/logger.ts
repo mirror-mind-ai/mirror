@@ -28,10 +28,11 @@ import { backfillAssistantMessages } from "#conversation/transcriptBackfill.ts";
 import { narrowToTurnWrites, type WritableDatabase, withTransaction } from "#db/database.ts";
 import { mirrorForm } from "#mirror/mirrorForm.ts";
 import {
+  DISCARDED_SESSION,
   decodeMetadata,
   getRuntimeSession,
-  type RuntimeSessionRow,
   resolveRuntimeSessionId,
+  sessionWasDiscarded,
   upsertRuntimeSession,
 } from "#mirror/runtimeSession.ts";
 import { expandHome } from "#util/paths.ts";
@@ -207,10 +208,6 @@ export function getOrCreateSessionConversation(
   });
 }
 
-function discardMarkerActive(session: RuntimeSessionRow | null): boolean {
-  return Boolean(decodeMetadata(session?.metadata ?? null).discard_current_conversation);
-}
-
 /**
  * What a message row may carry beside its text: the runtime's turn id (US8),
  * written by the prompt and Stop hooks and read by the reply rule, and the
@@ -264,7 +261,7 @@ export function logUserMessage(
 ): void {
   const db = narrowToTurnWrites(handle);
   let existing = getRuntimeSession(db, sessionId);
-  if (discardMarkerActive(existing)) {
+  if (sessionWasDiscarded(existing)) {
     upsertRuntimeSession(
       db,
       sessionId,
@@ -305,7 +302,7 @@ export function logAssistantMessage(
 ): void {
   const db = narrowToTurnWrites(handle);
   const existing = getRuntimeSession(db, sessionId);
-  if (discardMarkerActive(existing)) return;
+  if (sessionWasDiscarded(existing)) return;
   const conversationId = getOrCreateSessionConversation(
     db,
     sessionId,
@@ -530,7 +527,7 @@ export function discardCurrentConversation(
       // delete above already nulled it, so preserve and clear coincide here.
       interface: existingInterface ? existingInterface : options.interface,
       active: false,
-      metadata: pythonJsonDumps({ discard_current_conversation: true }),
+      metadata: pythonJsonDumps(DISCARDED_SESSION),
     },
     deps.nowIso(),
   );
@@ -865,7 +862,7 @@ export function handleStopHook(
     if (!message.trim()) return { action: "skipped", reason: "empty_message" };
 
     const session = getRuntimeSession(db, sessionId);
-    if (discardMarkerActive(session)) return { action: "skipped", reason: "discarded" };
+    if (sessionWasDiscarded(session)) return { action: "skipped", reason: "discarded" };
     const turnId = turnIdOf(payload);
     const commandTurn = (): boolean =>
       Boolean(turnId) && decodeMetadata(session?.metadata ?? null)[SKIPPED_TURN_KEY] === turnId;
