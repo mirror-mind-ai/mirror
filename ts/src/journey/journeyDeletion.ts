@@ -112,7 +112,11 @@ import {
   deleteJourneyMachinery,
   journeyModeSessions,
 } from "#journey/journeyMachinery.ts";
-import { isConstraintError, withKeysCheckedAtTheEnd } from "#journey/journeyPlaces.ts";
+import {
+  isConstraintError,
+  refuseBroken,
+  withKeysCheckedAtTheEnd,
+} from "#journey/journeyPlaces.ts";
 import { buildJourneyTree, type JourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
 import {
   DISCARDED_SESSION,
@@ -828,7 +832,13 @@ export function deleteJourneyWithRecords(
       if (preview.digest !== expectedDigest) reject("journey_changed");
       if (preview.children.length > 0) reject("journey_has_children", preview.children);
       backup = verifiedJourneyDeletionBackup(dbPath, preview);
-      withKeysCheckedAtTheEnd(db, "extension_rows_held", () => deleteRecords(db, preview));
+      const broken = withKeysCheckedAtTheEnd(db, () => deleteRecords(db, preview));
+      // A row of the extension's own that another holds is named by its own table.
+      const held = broken.filter(({ into }) => into.startsWith("ext_"));
+      refuseBroken(broken.filter((link) => !held.includes(link)));
+      if (held.length > 0) {
+        reject("extension_rows_held", [...new Set(held.map(({ into }) => into))]);
+      }
       forgetTheirWords(db);
       return preview;
     });

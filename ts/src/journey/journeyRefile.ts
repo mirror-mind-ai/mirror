@@ -43,6 +43,7 @@ import {
   placeCounts,
   placesByName,
   placesUnder,
+  refuseBroken,
   withKeysCheckedAtTheEnd,
 } from "#journey/journeyPlaces.ts";
 import { nowIso } from "#util/pyGenerators.ts";
@@ -291,7 +292,7 @@ export function refileRecords(
       const own = journeyId === null ? null : placeCounts(db, journeyId);
       const now = nowIso();
       const statements = [...PLACE_STATEMENTS, ...extensionStatements(db)];
-      withKeysCheckedAtTheEnd(db, "extension_rows_refused", () => {
+      const broken = withKeysCheckedAtTheEnd(db, () => {
         for (const { name, places } of names) {
           for (const statement of statements) {
             if (places[statement.place] === undefined) continue;
@@ -300,6 +301,7 @@ export function refileRecords(
           }
         }
       });
+      refuseBroken(broken);
       // The check before the commit: nothing left under a name, and at the Journey
       // what it had and what came.
       const off = new Set(names.flatMap(({ name }) => Object.keys(placesUnder(db, name))));

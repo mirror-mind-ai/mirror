@@ -80,8 +80,8 @@ test("a deletion's refusals say what to do", () => {
       "Move or delete them first.",
   );
   assert.equal(
-    deleted("extension_rows_held", ["ext_maestro_notes"]),
-    "Error: no journey was deleted: an extension's rows in 'ext_maestro_notes' still point at what would go. " +
+    deleted("extension_rows_held", ["ext_maestro_overlays"]),
+    "Error: no journey was deleted: an extension still refers to its rows in 'ext_maestro_overlays'. " +
       "That extension has to release them first.",
   );
   assert.equal(
@@ -183,8 +183,8 @@ test("a rename's refusals name the new slug, and say what holds it in words (CV9
   );
   assert.equal(
     renamed("extension_rows_refused", ["ext_probe_strict"]),
-    "Error: no journey was renamed: the extension that owns 'ext_probe_strict' refused the change " +
-      "to its rows. That extension has to allow it first.",
+    "Error: no journey was renamed: the extension that owns 'ext_probe_strict' refused the change. " +
+      "That extension has to allow it first.",
   );
 });
 

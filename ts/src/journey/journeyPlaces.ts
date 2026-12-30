@@ -339,41 +339,50 @@ export function isConstraintError(error: unknown): boolean {
   );
 }
 
-/** Each extension row that points at a row that is not there: what tells it from another, and its table. */
-function pointingAtNothing(db: Database): Map<string, string> {
+/** A row of an extension's that points at one that is not there. */
+export interface BrokenLink {
+  /** The table it is in. */
+  readonly table: string;
+  /** The table it points into: another of the extension's, or one of Mirror's. */
+  readonly into: string;
+}
+
+/** Every broken link there is, by what tells its row from another. */
+function brokenLinks(db: Database): Map<string, BrokenLink> {
   return new Map(
     db
       .prepare(
-        `SELECT m.name AS "table", json_array(m.name, c."rowid", c.parent, c.fkid) AS row
+        `SELECT m.name AS "table", c.parent AS "into", json_array(m.name, c."rowid", c.fkid) AS id
          FROM sqlite_master AS m, pragma_foreign_key_check(m.name) AS c
          WHERE m.type = 'table' AND m.name LIKE 'ext\\_%' ESCAPE '\\' ORDER BY m.name`,
       )
       .all()
-      .map((row) => [String(row.row), String(row.table)]),
+      .map((row) => [String(row.id), { table: String(row.table), into: String(row.into) }]),
   );
 }
 
 /**
- * Run `change`, with the foreign keys checked once it is whole (CR257). Which of two
- * linked tables comes first is a matter of their names alone, and a key checked at each
- * row refuses rows that all go, or all move, together. A row the change leaves pointing
- * at nothing refuses it as `reason`, with the table that row is in: SQLite says only
- * that some key failed. A row the extension had left so before holds nothing.
+ * Run `change` with the foreign keys checked once it is whole (CR257), and answer the
+ * links of an extension's it broke, for the caller to refuse. Which of two linked tables
+ * comes first is a matter of their names alone, and a key checked at each row refuses
+ * rows that all go, or all move, together. SQLite would refuse the commit too, and say
+ * only that some key failed. A link that was broken before is none of this change's.
  *
  * Runs inside the caller's transaction, whose end puts the keys back as they were.
  */
-export function withKeysCheckedAtTheEnd(
-  db: WritableDatabase,
-  reason: "extension_rows_held" | "extension_rows_refused",
-  change: () => void,
-): void {
-  const before = pointingAtNothing(db);
+export function withKeysCheckedAtTheEnd(db: WritableDatabase, change: () => void): BrokenLink[] {
+  const before = brokenLinks(db);
   db.exec("PRAGMA defer_foreign_keys=ON");
   change();
-  const holding = [...pointingAtNothing(db)]
-    .filter(([row]) => !before.has(row))
-    .map(([, table]) => table);
-  if (holding.length > 0) throw new JourneyCallRejectedError(reason, [...new Set(holding)]);
+  return [...brokenLinks(db)].filter(([id]) => !before.has(id)).map(([, link]) => link);
+}
+
+/** Refuse a change with the extensions' tables whose rows it would leave pointing at nothing. */
+export function refuseBroken(links: readonly BrokenLink[]): void {
+  if (links.length === 0) return;
+  throw new JourneyCallRejectedError("extension_rows_refused", [
+    ...new Set(links.map(({ table }) => table)),
+  ]);
 }
 
 /** Each `ext_*` column that names Journeys, as a place: the extension rule's places in this home. */

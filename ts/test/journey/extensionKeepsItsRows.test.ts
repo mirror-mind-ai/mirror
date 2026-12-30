@@ -160,7 +160,7 @@ test("the command says so in one line, exits 1, and names the table", () => {
   assert.equal(refused.stdout, "");
   assert.equal(
     refused.stderr,
-    "Error: no journey was deleted: the extension that owns 'ext_probe_ledger' refused the change to its rows. That extension has to allow it first.\n",
+    "Error: no journey was deleted: the extension that owns 'ext_probe_ledger' refused the change. That extension has to allow it first.\n",
   );
 });
 
@@ -182,13 +182,13 @@ function pointedAt(ddl: readonly string[]): string {
   return dbPath;
 }
 
-function refusedAsHeld(dbPath: string, tables: string[]): void {
+function refused(dbPath: string, reason: string, tables: string[]): void {
   const before = everyRow(dbPath);
   assert.throws(
     () => remove(dbPath),
     (error: unknown) => {
       assert.ok(error instanceof JourneyCallRejectedError, String(error));
-      assert.equal(error.reason, "extension_rows_held");
+      assert.equal(error.reason, reason);
       assert.deepEqual(error.populated, tables);
       return true;
     },
@@ -213,24 +213,26 @@ for (const [kind, clause] of [
   ["one that restricts", "ON DELETE RESTRICT"],
 ] as const) {
   test(`${kind}, from a row that stays into Mirror's, is a refusal that names its table`, () => {
-    refusedAsHeld(
+    refused(
       pointedAt([
         `CREATE TABLE ext_probe_marks (memory_id TEXT REFERENCES memories(id) ${clause})`,
         "INSERT INTO ext_probe_marks VALUES ('m-1')",
       ]),
+      "extension_rows_refused",
       ["ext_probe_marks"],
     );
   });
 
-  test(`${kind}, from a row that stays into another of the extension's, names the table that holds`, () => {
-    refusedAsHeld(
+  test(`${kind}, from a row that stays into another of the extension's, names the one it holds`, () => {
+    refused(
       pointedAt([
         "CREATE TABLE ext_probe_notes (id INTEGER PRIMARY KEY, journey TEXT)",
         `CREATE TABLE ext_probe_marks (note_id INTEGER REFERENCES ext_probe_notes(id) ${clause})`,
         `INSERT INTO ext_probe_notes VALUES (1, '${SLUG}')`,
         "INSERT INTO ext_probe_marks VALUES (1)",
       ]),
-      ["ext_probe_marks"],
+      "extension_rows_held",
+      ["ext_probe_notes"],
     );
   });
 }

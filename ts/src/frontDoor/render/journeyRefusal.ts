@@ -136,14 +136,14 @@ const REASONS: Readonly<Record<JourneyCallRejection, Reason>> = {
     `${pyRepr(slug)} has child journeys (${populated.map((child) => pyRepr(child)).join(", ")}). ` +
     "Move or delete them first.",
   extension_rows_held: (_context, populated) =>
-    `an extension's rows in ${populated.map((table) => pyRepr(table)).join(", ")} still point at what would go. ` +
+    `an extension still refers to its rows in ${populated.map((table) => pyRepr(table)).join(", ")}. ` +
     "That extension has to release them first.",
   backup_failed: () =>
     "the backup of the database could not be taken or verified. " +
     "Check the free space and the permissions of the home's backups folder.",
   journey_slug_in_use: ({ newSlug }, populated) => inUse(newSlug ?? "", populated),
   extension_rows_refused: (_context, populated) =>
-    `the extension that owns ${populated.map((table) => pyRepr(table)).join(", ")} refused the change to its rows. ` +
+    `the extension that owns ${populated.map((table) => pyRepr(table)).join(", ")} refused the change. ` +
     "That extension has to allow it first.",
   rename_incomplete: (_context, populated) =>
     `the rename did not add up at ${populated.join(", ")}, so nothing was changed. ` +

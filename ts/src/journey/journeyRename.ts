@@ -57,6 +57,7 @@ import {
   PARENT_IN_METADATA,
   PLACE_STATEMENTS,
   placeCounts,
+  refuseBroken,
   withKeysCheckedAtTheEnd,
 } from "#journey/journeyPlaces.ts";
 import { buildJourneyTree, type JourneyTreeRow } from "#journey/journeyTree.ts";
@@ -270,11 +271,12 @@ export function renameJourney(
       );
       const statements = [...PLACE_STATEMENTS, ...extensionStatements(db)];
       const now = nowIso();
-      withKeysCheckedAtTheEnd(db, "extension_rows_refused", () => {
+      const broken = withKeysCheckedAtTheEnd(db, () => {
         for (const statement of statements) {
           statement.move(db, preview.journeyId, preview.newJourneyId, now);
         }
       });
+      refuseBroken(broken);
       // The check before the commit: nothing left behind, and nothing gained or lost.
       const left = placeCounts(db, preview.journeyId);
       const moved = placeCounts(db, preview.newJourneyId);
