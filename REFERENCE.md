@@ -405,7 +405,7 @@ Kept:
 No longer naming the journey:
   the default journey (the default persona stays)
 
-If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.
+If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then. So more messages can be deleted than are counted here.
 
 Mirror first takes a snapshot of the whole database, in /Users/ana/Dropbox/ana/backups, and never removes it.
 That folder is outside this home: its backups/ leads there.

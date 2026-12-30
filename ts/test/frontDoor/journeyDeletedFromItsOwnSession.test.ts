@@ -28,7 +28,7 @@ import { namedIn } from "#helpers/journeyResidue.ts";
 const HOOK_BIN = resolve(import.meta.dirname, "..", "..", "..", "bin", "mirror-hook.js");
 const SESSION = "s-own";
 const DOOMED = "zq-doomed";
-const GOING_ON = /^If this conversation is one of the journey's, it is deleted too, /mu;
+const GOING_ON = /^If this conversation is one of the journey's, .+ counted here\.$/mu;
 
 type Log = (w: JourneyCliWorld, event: "prompt" | "reply", turn: string, words: string) => string;
 

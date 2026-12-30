@@ -131,7 +131,8 @@ No longer naming the journey:
 
 /** What the receipt can count and the preview did not (CR260). */
 const GOING_ON =
-  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.";
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then. " +
+  "So more messages can be deleted than are counted here.";
 
 test("the preview says what goes, what stays, what is cleared, and the command that does exactly that", () => {
   assert.equal(

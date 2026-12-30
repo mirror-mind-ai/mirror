@@ -177,10 +177,12 @@ function archivesLine({ archives }: JourneyDeletionCopies): string {
  * the receipt can count more than the preview did (CR260). Said of whoever reads, and
  * not of how many sessions are open: a home still marks as open many that ended weeks
  * ago. It stands above the stop, so it has no "you" and no "confirm", which an agent
- * could take for its own yes.
+ * could take for its own yes. It names the count, because an agent shown the first
+ * sentence alone could still tell the person it did not know why the count had changed.
  */
 const STILL_GOING_ON =
-  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then.";
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it " +
+  "before then. So more messages can be deleted than are counted here.";
 
 /** What deleting the journey would change, and the command that does exactly that. */
 export function renderJourneyDeletionPreview(
