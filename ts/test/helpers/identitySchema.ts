@@ -35,3 +35,20 @@ export function seedKnownMigrations(db: WritableDatabase): void {
     insert.run(id);
   }
 }
+
+/**
+ * An identity row written as it is, past the rules a new one is held to: a journey a
+ * test needs without a call, or a row an older Mirror left, such as a journey path
+ * whose journey is not there (CR254).
+ */
+export function insertIdentityRow(
+  db: WritableDatabase,
+  layer: string,
+  key: string,
+  content = `# ${key}`,
+): void {
+  const now = "2026-01-01T00:00:00.000000Z";
+  db.prepare(
+    "INSERT INTO identity (id, layer, key, content, version, created_at, updated_at) VALUES (?, ?, ?, ?, '1.0.0', ?, ?)",
+  ).run(`${layer}-${key}`, layer, key, content, now, now);
+}

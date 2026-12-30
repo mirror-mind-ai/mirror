@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import { openDatabaseCopyForWrite, type WritableDatabase } from "#db/database.ts";
 import { createIdentityTable } from "#helpers/identitySchema.ts";
 import { createTasksTable } from "#helpers/tasksSchema.ts";
+import { JOURNEY_PATH_LAYER } from "#identity/identityKey.ts";
 import { upsertIdentity } from "#identity/identityStore.ts";
-import { JOURNEY_PATH_LAYER } from "#journey/journeyStatus.ts";
 import { JOURNEY_LAYER } from "#journey/journeySyncFile.ts";
 import {
   importTasksFromJourneyPath,

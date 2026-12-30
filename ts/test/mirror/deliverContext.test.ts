@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { DatabaseNotCurrentError, ensureConversation } from "#conversation/hostCalls.ts";
 import { openDatabaseReadOnly } from "#db/database.ts";
+import { everyRow } from "#helpers/everyRow.ts";
 import { regressTo016 } from "#helpers/legacyDb.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import { createHome } from "#init/createHome.ts";
@@ -370,4 +371,35 @@ test("the providers a key builds send it, once per call, within 10 s", async () 
     { apiKey: "sk-or-built", path: "/chat/completions", timeoutMs: 10_000, maxRetries: 0 },
     { apiKey: "sk-or-built", path: "/embeddings", timeoutMs: 10_000, maxRetries: 0 },
   ]);
+});
+
+test("a Journey that does not exist is refused before a provider is asked, and nothing is written (CR254)", async () => {
+  // A window open on a Journey renamed elsewhere still names the old slug. Until CR254
+  // the turn was delivered, and the old slug became the default Journey, the operating
+  // mode's and the session's, which the rename back then refused.
+  const { dbPath, journey } = desktopHome();
+  const embedding = new CountingEmbedding();
+  const llm = new QuietReception();
+  const providers = { llm, embedding };
+  const turn = (journeyId: string, prompt: string) =>
+    deliverMirrorContext(dbPath, { sessionId: SESSION, prompt, journeyId }, { providers });
+  const everything = () => everyRow(dbPath);
+  const before = everything();
+  const refused = async (prompt: string) =>
+    assert.rejects(
+      turn("renamed-elsewhere", prompt),
+      (error: unknown) =>
+        error instanceof MirrorContextRejectedError && error.reason === "unknown_journey",
+      prompt,
+    );
+  // A first turn, which delivers the whole context, and a command, which delivers nothing.
+  for (const prompt of ["What do you think of this?", "/mm-journeys"]) await refused(prompt);
+  assert.equal(everything(), before);
+  assert.deepEqual([embedding.calls, llm.calls.length], [0, 0]);
+
+  // And on a session already in Mirror Mode, whose next turn would be a delta.
+  assert.equal((await turn(journey, "What do you think of this?")).kind, "full");
+  const after = everything();
+  await refused("And of that?");
+  assert.equal(everything(), after);
 });

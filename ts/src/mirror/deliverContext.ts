@@ -43,6 +43,7 @@ import { heldPersona } from "#conversation/personaSubject.ts";
 import { type Database, openDatabaseReadOnly } from "#db/database.ts";
 import { inspectMigrationState } from "#db/migrationReport.ts";
 import { openLiveTurnDatabase } from "#frontDoor/liveBackup.ts";
+import { journeyExists } from "#identity/identityRead.ts";
 import type { ProviderConfig } from "#providers/config.ts";
 import { type EmbeddingProvider, LiveEmbeddingProvider } from "#providers/embedding.ts";
 import { LiveLlmProvider, type LlmProvider } from "#providers/llm.ts";
@@ -63,7 +64,9 @@ export type MirrorContextRejection =
   | "invalid_request"
   | "no_key"
   | "persona_mismatch"
-  | "unknown_persona";
+  | "unknown_persona"
+  // CR254: the Journey the request names does not exist.
+  | "unknown_journey";
 
 /** A call's own refusal; nothing was written. */
 export class MirrorContextRejectedError extends Error {
@@ -233,6 +236,11 @@ export async function deliverMirrorContext(
   const read = openDatabaseReadOnly(dbPath);
   let decision: DoormanDecision;
   try {
+    // A window that still shows a renamed Journey's old slug would make it the
+    // default Journey again, and the session's. Asked before any provider is.
+    if (journeyId !== null && !journeyExists(read, journeyId)) {
+      throw new MirrorContextRejectedError("unknown_journey");
+    }
     if (personaId !== null) assertHeldPersona(read, sessionId, personaId);
     if (namedPersona !== null) assertPersonaExists(read, namedPersona);
     decision = decideHostTurn({

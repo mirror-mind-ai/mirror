@@ -45,15 +45,15 @@ import { ensureDatabaseReady } from "#db/readyOnOpen.ts";
 import { assertSchemaState, SchemaStateError } from "#db/schemaState.ts";
 import { allDescriptors, descriptorsByLayer } from "#descriptor/descriptorRead.ts";
 import {
+  JOURNEY_PATH_LAYER,
   newIdentityKeyProblem,
-  ownerlessBriefingProblem,
-  PERSONA_BRIEFING_LAYER,
+  ownerLayerOf,
+  ownerlessProblem,
 } from "#identity/identityKey.ts";
 import { identityRowExists, journeyExists, listIdentityByLayer } from "#identity/identityRead.ts";
 import { listJourneysForListCommand } from "#identity/journeyListing.ts";
 import { listPersonas } from "#identity/personaListing.ts";
 import { setIdentity } from "#identity/setIdentity.ts";
-import { JOURNEY_PATH_LAYER } from "#journey/journeyStatus.ts";
 import { JourneyNotFoundError } from "#journey/journeyWrite.ts";
 import { environmentSessionId } from "#mirror/runtimeSession.ts";
 import {
@@ -838,26 +838,28 @@ async function runExtensionCatalog(argv: readonly string[]): Promise<DispatchOut
  * When the database cannot be resolved or read, the answer is left to the write
  * path, which reports the resolution error and where the store still refuses.
  *
- * A new persona briefing (CR238) is refused the same way when no persona holds
- * its key: a briefing belongs to a persona.
+ * A new row that belongs to another is refused the same way when its owner is not
+ * there: a briefing with no persona (CR238), a journey path with no journey (CR254).
  */
 function refusedNewIdentityKey(args: readonly string[], layer: string, key: string): string | null {
   const problem = newIdentityKeyProblem(layer, key);
-  const briefing = layer === PERSONA_BRIEFING_LAYER;
-  if (problem === null && !briefing) return null;
+  const owner = ownerLayerOf(layer);
+  if (problem === null && owner === null) return null;
   let dbPath: string;
   try {
     dbPath = resolveDbPath(args);
   } catch {
     return null;
   }
-  if (!existsSync(dbPath)) return problem ?? ownerlessBriefingProblem(key);
+  if (!existsSync(dbPath)) return problem ?? ownerlessProblem(layer, key);
   try {
     const db = openDatabaseReadOnly(dbPath);
     try {
       if (identityRowExists(db, layer, key)) return null;
       if (problem !== null) return problem;
-      return identityRowExists(db, "persona", key) ? null : ownerlessBriefingProblem(key);
+      return owner === null || identityRowExists(db, owner, key)
+        ? null
+        : ownerlessProblem(layer, key);
     } finally {
       db.close();
     }
@@ -1079,9 +1081,12 @@ function runJourneyWrite(argv: readonly string[]): number {
  * Route `journey update <slug> <content>` to the TS core (DS7.US1 Slice B).
  * A thin wrapper over the already-ported `setIdentity`: Python's own
  * `set_journey_path` is the SAME upsert-identity primitive with a fixed
- * `journey_path` layer, no created/updated verb distinction (always prints
- * "updated", matching Python exactly), and no check that the journey slug
- * itself exists.
+ * `journey_path` layer and no created/updated verb distinction (always prints
+ * "updated", matching Python exactly).
+ *
+ * CR254: the journey has to exist, which Python never asked. After a rename, a
+ * session that still held the old slug saved where the journey stood under a name
+ * no journey has, and was told it was updated.
  *
  * CR073: the stdin sentinel is exactly `-`. A FLAG-SHAPED argument -- one or
  * two hyphens then a letter -- is a mistyped sentinel (`-stdin`, `--stdin`) or
@@ -1136,6 +1141,10 @@ function runJourneyUpdateWrite(argv: readonly string[]): number {
     return 1;
   }
   return withLiveWriteDb(argv, (db) => {
+    if (!journeyExists(db, slug)) {
+      console.error(renderJourneyNotFound(slug));
+      return 1;
+    }
     setIdentity(db, { id: newId(), layer: JOURNEY_PATH_LAYER, key: slug, content }, nowIso());
     console.error(`Journey path '${slug}' updated.`);
     return 0;

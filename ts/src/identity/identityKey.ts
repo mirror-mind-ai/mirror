@@ -86,18 +86,44 @@ export class InvalidIdentityKeyError extends Error {
   }
 }
 
-/**
- * CR238: a persona's briefing is the row of this layer keyed by the persona's id.
- * It belongs to a persona, so a new one needs a persona that holds the key.
- */
+/** CR238: a persona's briefing is the row of this layer keyed by the persona's id. */
 export const PERSONA_BRIEFING_LAYER = "persona_briefing";
 
-/** Why a new briefing cannot take `key`: no persona holds it. The key is printed escaped. */
-export function ownerlessBriefingProblem(key: string): string {
-  return (
-    `no ${PERSONA_BRIEFING_LAYER} was created: ${pyRepr(key)} names no persona. ` +
-    "A briefing belongs to a persona; use the id of one this home keeps."
-  );
+/** Where a journey stands is the row of this layer keyed by the journey's slug: what `journey update` writes. */
+export const JOURNEY_PATH_LAYER = "journey_path";
+
+/**
+ * The layers whose row belongs to another row under the same key: a persona's
+ * briefing (CR238) and a journey's path (CR254). A new one needs its owner.
+ * Without it the row is shown by nothing and waits for whoever takes the key
+ * next, and a rename back to that key is refused because of it.
+ */
+const OWNERS: ReadonlyMap<string, { layer: string; rule: string }> = new Map([
+  [
+    PERSONA_BRIEFING_LAYER,
+    {
+      layer: "persona",
+      rule: "A briefing belongs to a persona; use the id of one this home keeps.",
+    },
+  ],
+  [
+    JOURNEY_PATH_LAYER,
+    {
+      layer: "journey",
+      rule: "A journey path belongs to a journey; use the slug of one this home has.",
+    },
+  ],
+]);
+
+/** The layer whose row a row of `layer` belongs to, or null when it stands on its own. */
+export function ownerLayerOf(layer: string): string | null {
+  return OWNERS.get(layer)?.layer ?? null;
+}
+
+/** Why a new row in `layer` cannot take `key`: its owner is not there. The key is printed escaped. */
+export function ownerlessProblem(layer: string, key: string): string {
+  const owner = OWNERS.get(layer);
+  return `no ${layer} was created: ${pyRepr(key)} names no ${owner?.layer}. ${owner?.rule}`;
 }
 
 /** Throw `InvalidIdentityKeyError` when a new row in `layer` cannot take `key`. */

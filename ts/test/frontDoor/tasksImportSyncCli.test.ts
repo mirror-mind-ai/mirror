@@ -7,8 +7,8 @@ import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts"
 import { spawnFrontDoor } from "#helpers/frontDoor.ts";
 import { createIdentityTable, seedKnownMigrations } from "#helpers/identitySchema.ts";
 import { createTasksTable } from "#helpers/tasksSchema.ts";
+import { JOURNEY_PATH_LAYER } from "#identity/identityKey.ts";
 import { upsertIdentity } from "#identity/identityStore.ts";
-import { JOURNEY_PATH_LAYER } from "#journey/journeyStatus.ts";
 import { JOURNEY_LAYER } from "#journey/journeySyncFile.ts";
 
 function workspace(): { dir: string; tmpDir: string; dbPath: string; cleanup: () => void } {
@@ -30,10 +30,10 @@ function seedJourneyPathContent(dbPath: string, journey: string, content: string
     upsertIdentity(
       db,
       {
-        id: `id-${journey}`,
-        layer: JOURNEY_PATH_LAYER,
+        id: `id-${journey}-j`,
+        layer: JOURNEY_LAYER,
         key: journey,
-        content,
+        content: `# ${journey}`,
         version: "1.0.0",
         metadata: null,
       },
@@ -42,10 +42,10 @@ function seedJourneyPathContent(dbPath: string, journey: string, content: string
     upsertIdentity(
       db,
       {
-        id: `id-${journey}-j`,
-        layer: JOURNEY_LAYER,
+        id: `id-${journey}`,
+        layer: JOURNEY_PATH_LAYER,
         key: journey,
-        content: `# ${journey}`,
+        content,
         version: "1.0.0",
         metadata: null,
       },

@@ -8,8 +8,8 @@ import type { WritableDatabase } from "#db/database.ts";
 import {
   assertNewIdentityKey,
   InvalidIdentityKeyError,
-  ownerlessBriefingProblem,
-  PERSONA_BRIEFING_LAYER,
+  ownerLayerOf,
+  ownerlessProblem,
 } from "./identityKey.ts";
 
 /** The writable columns of an identity row (version is TEXT, e.g. "1.0.0"). */
@@ -34,8 +34,9 @@ export interface IdentityRow {
  * `InvalidIdentityKeyError` and writes nothing. An UPDATE never checks, because a
  * key that already exists predates the grammar and must stay writable.
  *
- * A persona's briefing (CR238) is held here too: an INSERT into its layer whose
- * key no persona holds throws the same error, whichever route wrote it.
+ * A row that belongs to another is held here too, whichever route writes it: a
+ * persona's briefing needs its persona (CR238), and a journey's path its journey
+ * (CR254). An INSERT whose owner is not there throws the same error.
  */
 export function upsertIdentity(db: WritableDatabase, identity: IdentityRow, nowIso: string): void {
   const existing = db
@@ -55,15 +56,16 @@ export function upsertIdentity(db: WritableDatabase, identity: IdentityRow, nowI
     );
   } else {
     assertNewIdentityKey(identity.layer, identity.key);
+    const owner = ownerLayerOf(identity.layer);
     if (
-      identity.layer === PERSONA_BRIEFING_LAYER &&
-      db.prepare("SELECT 1 FROM identity WHERE layer = 'persona' AND key = ?").get(identity.key) ===
+      owner !== null &&
+      db.prepare("SELECT 1 FROM identity WHERE layer = ? AND key = ?").get(owner, identity.key) ===
         undefined
     ) {
       throw new InvalidIdentityKeyError(
         identity.layer,
         identity.key,
-        ownerlessBriefingProblem(identity.key),
+        ownerlessProblem(identity.layer, identity.key),
       );
     }
     db.prepare(

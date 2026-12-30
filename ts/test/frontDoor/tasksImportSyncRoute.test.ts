@@ -11,10 +11,10 @@ import {
   resolveImportJourneys,
   resolveSyncJourneys,
 } from "#frontDoor/tasksImportSyncRoute.ts";
-import { createIdentityTable } from "#helpers/identitySchema.ts";
+import { createIdentityTable, insertIdentityRow } from "#helpers/identitySchema.ts";
 import { createTasksTable } from "#helpers/tasksSchema.ts";
+import { JOURNEY_PATH_LAYER } from "#identity/identityKey.ts";
 import { upsertIdentity } from "#identity/identityStore.ts";
-import { JOURNEY_PATH_LAYER } from "#journey/journeyStatus.ts";
 import { JOURNEY_LAYER } from "#journey/journeySyncFile.ts";
 import { JourneyNotFoundError } from "#journey/journeyWrite.ts";
 
@@ -69,30 +69,8 @@ test("resolveImportJourneys returns [explicit] when given, else every 'journey'-
 
 test("applyTasksImport only includes journeys that actually created a task", () => {
   withDb((db) => {
-    upsertIdentity(
-      db,
-      {
-        id: "id-a",
-        layer: JOURNEY_PATH_LAYER,
-        key: "a",
-        content: "\n### S\n- [ ] Do it\n",
-        version: "1.0.0",
-        metadata: null,
-      },
-      "2026-01-01T00:00:00.000000Z",
-    );
-    upsertIdentity(
-      db,
-      {
-        id: "id-b",
-        layer: JOURNEY_PATH_LAYER,
-        key: "b",
-        content: "\n### S\nno checkboxes here\n",
-        version: "1.0.0",
-        metadata: null,
-      },
-      "2026-01-01T00:00:00.000000Z",
-    );
+    insertIdentityRow(db, JOURNEY_PATH_LAYER, "a", "\n### S\n- [ ] Do it\n");
+    insertIdentityRow(db, JOURNEY_PATH_LAYER, "b", "\n### S\nno checkboxes here\n");
     const results = applyTasksImport(db, null);
     // Explicit journeys (no "journey"-layer enumeration needed for an explicit call).
     const a = applyTasksImport(db, "a");

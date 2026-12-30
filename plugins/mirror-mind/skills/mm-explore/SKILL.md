@@ -79,6 +79,10 @@ Explorer preserves uncertainty. Builder executes commitment.
 
 While Explorer Mode is active:
 
+- Pass every `explore story` command the slug this session's `explore load` activated.
+  After `mirror journey rename`, the new slug replaces it: the old one names no
+  journey, and the command refuses it. Do not open the story again. Ask the user for
+  the journey's slug, and thicken the story it already has.
 - Treat new substantive material as part of the current Exploratory Story unless the user asks for a clear operational action.
 - Preserve tensions, hypotheses, corrections, and emerging story shape.
 - When an Exploratory Story begins, open it with:

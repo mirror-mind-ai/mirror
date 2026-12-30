@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { everyRow } from "#helpers/everyRow.ts";
 import {
   addJourneyTo as add,
   journeyCliWorld,
@@ -213,11 +214,38 @@ test("the default journey, the operating mode and an open session follow, and th
     "  the default journey (the default persona stays)",
     "  the operating mode's journey",
     "  1 open session's mode",
-    "1 open session loaded it, and follows it.",
+    "1 open session loaded it. What it holds follows, but an agent there still has the old slug: tell it the new one.",
   ]) {
     assert.ok(renamed.stdout.split("\n").includes(line), `${line}\n---\n${renamed.stdout}`);
   }
   assert.match(w.run("mode", "status", "--session-id", "s-1").stdout, /billing/u);
+});
+
+test("a session that still holds the old slug is refused, and the rename back still runs (CR254)", () => {
+  // Until CR254 both commands said it had worked. The insight and the status went
+  // under a name no journey has, and neither the rename back nor a refile could
+  // bring them in, because a journey has one story and one path.
+  const w = world();
+  add(w, "kobana-billing");
+  const story = (action: string, slug: string, text: string) =>
+    w.run("explore", "story", action, slug, "--story", text);
+  assert.equal(story("open", "kobana-billing", "Weeks of thinking").status, 0);
+  assert.equal(w.run("journey", "update", "kobana-billing", "**Stage:** one").status, 0);
+  assert.equal(w.run("journey", "rename", "kobana-billing", "billing").status, 0);
+  const before = everyRow(w.dbPath);
+
+  for (const late of [
+    story("thicken", "kobana-billing", "The insight that mattered"),
+    w.run("journey", "update", "kobana-billing", "**Stage:** two"),
+  ]) {
+    assert.equal(late.status, 1);
+    assert.equal(late.stderr, "Error: journey 'kobana-billing' not found.\n");
+    assert.equal(late.stdout, "");
+  }
+  assert.equal(everyRow(w.dbPath), before, "no row changed");
+
+  assert.equal(story("thicken", "billing", "The insight that mattered").status, 0);
+  assert.equal(w.run("journey", "rename", "billing", "kobana-billing").status, 0);
 });
 
 test("a rename to the slug the journey has says so, exits 0, and writes nothing", () => {

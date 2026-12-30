@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openDatabaseCopyForWrite, type WritableDatabase } from "#db/database.ts";
-import { createIdentityTable } from "#helpers/identitySchema.ts";
+import { createIdentityTable, insertIdentityRow } from "#helpers/identitySchema.ts";
+import { JOURNEY_PATH_LAYER } from "#identity/identityKey.ts";
 import { upsertIdentity } from "#identity/identityStore.ts";
-import { JOURNEY_PATH_LAYER } from "#journey/journeyStatus.ts";
 import {
   getJourneyPath,
   getSyncFile,
@@ -156,18 +156,7 @@ test("setSyncFile starts from an empty object when existing metadata is malforme
 
 test("getJourneyPath falls back to the DB journey_path layer when no sync file is configured", () => {
   withDb((db) => {
-    upsertIdentity(
-      db,
-      {
-        id: "id-1",
-        layer: JOURNEY_PATH_LAYER,
-        key: "cv22",
-        content: "# The Path\n",
-        version: "1.0.0",
-        metadata: null,
-      },
-      "2026-01-01T00:00:00.000000Z",
-    );
+    insertIdentityRow(db, JOURNEY_PATH_LAYER, "cv22", "# The Path\n");
     assert.equal(getJourneyPath(db, "cv22"), "# The Path\n");
   });
 });

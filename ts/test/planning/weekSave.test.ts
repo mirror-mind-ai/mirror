@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { openDatabaseCopyForWrite, openDatabaseReadOnly } from "#db/database.ts";
+import { createIdentityTable, insertIdentityRow } from "#helpers/identitySchema.ts";
 import { createTasksTable } from "#helpers/tasksSchema.ts";
 import { runWeekSave } from "#planning/weekSave.ts";
 
@@ -49,7 +50,11 @@ const golden = JSON.parse(
   ),
 ) as { cases: GoldenCase[] };
 
-function scratch(): { dbPath: string; pendingPath: string; cleanup: () => void } {
+function scratch(journeys: readonly string[] = []): {
+  dbPath: string;
+  pendingPath: string;
+  cleanup: () => void;
+} {
   const dir = mkdtempSync(join(tmpdir(), "mirror-core-weeksave-"));
   // The DS4 copy guard refuses a write target outside a `tmp/` directory.
   const tmpDir = join(dir, "tmp");
@@ -57,6 +62,8 @@ function scratch(): { dbPath: string; pendingPath: string; cleanup: () => void }
   const dbPath = join(tmpDir, "copy.db");
   const db = openDatabaseCopyForWrite(dbPath);
   createTasksTable(db);
+  createIdentityTable(db);
+  for (const journey of new Set(journeys)) insertIdentityRow(db, "journey", journey);
   db.close();
   return {
     dbPath,
@@ -85,7 +92,10 @@ test("week-save golden is well-formed", () => {
 
 for (const c of golden.cases) {
   test(`week save — ${c.label}`, () => {
-    const { dbPath, pendingPath, cleanup } = scratch();
+    // Python filed under any journey the plan named; here each is one the home has.
+    const { dbPath, pendingPath, cleanup } = scratch(
+      (c.pending ?? []).flatMap(({ journey }) => (typeof journey === "string" ? [journey] : [])),
+    );
     try {
       if (c.pending !== null) {
         writeFileSync(pendingPath, `${JSON.stringify(c.pending, null, 2)}\n`, "utf8");
@@ -129,3 +139,37 @@ for (const c of golden.cases) {
     }
   });
 }
+
+test("a journey gone since the plan was made: the task is kept under none, and its line says so (CR254)", () => {
+  const { dbPath, pendingPath, cleanup } = scratch(["billing"]);
+  try {
+    const item = { due_date: "2027-01-05", scheduled_at: null, time_hint: null, context: null };
+    const plan = [
+      { ...item, title: "Call the notary", journey: "kobana-billing" },
+      { ...item, title: "Send the invoice", journey: "billing" },
+      { ...item, title: "Buy toner", journey: null },
+    ];
+    writeFileSync(pendingPath, JSON.stringify(plan), "utf8");
+    const db = openDatabaseCopyForWrite(dbPath);
+    const printed: string[] = [];
+    runWeekSave(db, { pendingPath, print: (line) => printed.push(line) });
+    const filed = db.prepare("SELECT title, journey FROM tasks ORDER BY title").all();
+    db.close();
+
+    assert.deepEqual(filed, [
+      { title: "Buy toner", journey: null },
+      { title: "Call the notary", journey: null },
+      { title: "Send the invoice", journey: "billing" },
+    ]);
+    assert.deepEqual(
+      printed.slice(1).map((line) => line.replace(/`\w+`/u, "<id>")),
+      [
+        "  ○ <id> Call the notary - 2027-01-05 (under no journey: 'kobana-billing' does not exist)",
+        "  ○ <id> Send the invoice - 2027-01-05 [billing]",
+        "  ○ <id> Buy toner - 2027-01-05",
+      ],
+    );
+  } finally {
+    cleanup();
+  }
+});

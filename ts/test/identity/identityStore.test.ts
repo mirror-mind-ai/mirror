@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openDatabaseCopyForWrite, type WritableDatabase } from "#db/database.ts";
-import { createIdentityTable } from "#helpers/identitySchema.ts";
+import { createIdentityTable, insertIdentityRow } from "#helpers/identitySchema.ts";
 import { InvalidIdentityKeyError } from "#identity/identityKey.ts";
 import { updateIdentityMetadata, upsertIdentity } from "#identity/identityStore.ts";
 
@@ -221,6 +221,44 @@ test("CR104: a kebab-case key is created, and other layers keep any key", () => 
     upsertIdentity(db, row("persona", "ai-engineer"), NOW);
     upsertIdentity(db, row("ego", "Anything Goes"), NOW);
     assert.deepEqual(keys(db), ["ego/Anything Goes", "journey/mixed-case", "persona/ai-engineer"]);
+  } finally {
+    db.close();
+    cleanup();
+  }
+});
+
+test("CR254: a new row that belongs to another needs its owner, and one already there stays writable", () => {
+  const { dbPath, cleanup } = tempCopy();
+  const db = openDatabaseCopyForWrite(dbPath);
+  try {
+    seed(db);
+    const refused = (layer: string, key: string, message: string) =>
+      assert.throws(
+        () => upsertIdentity(db, row(layer, key), NOW),
+        (error: unknown) => error instanceof InvalidIdentityKeyError && error.message === message,
+      );
+    const noJourney =
+      "no journey_path was created: 'kia' names no journey. " +
+      "A journey path belongs to a journey; use the slug of one this home has.";
+    refused("journey_path", "kia", noJourney);
+    refused(
+      "persona_briefing",
+      "coach",
+      "no persona_briefing was created: 'coach' names no persona. " +
+        "A briefing belongs to a persona; use the id of one this home keeps.",
+    );
+    // A persona of that name is no journey.
+    upsertIdentity(db, row("persona", "kia"), NOW);
+    refused("journey_path", "kia", noJourney);
+
+    upsertIdentity(db, row("journey", "kia"), NOW);
+    upsertIdentity(db, row("journey_path", "kia"), NOW);
+
+    // What an older Mirror wrote for a journey that is not there can still be edited.
+    insertIdentityRow(db, "journey_path", "stray", "old");
+    upsertIdentity(db, row("journey_path", "stray", "new"), LATER);
+    const stray = db.prepare("SELECT content FROM identity WHERE key = 'stray'").get();
+    assert.equal(stray?.content, "new");
   } finally {
     db.close();
     cleanup();

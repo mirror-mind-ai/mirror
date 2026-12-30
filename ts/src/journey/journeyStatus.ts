@@ -5,12 +5,11 @@
 import { readFileSync } from "node:fs";
 import type { Database } from "#db/database.ts";
 import { optionalString, requireString } from "#db/rowDecode.ts";
+import { JOURNEY_PATH_LAYER } from "#identity/identityKey.ts";
 import { getIdentityContent, getIdentityMetadata } from "#identity/identityRead.ts";
 import { expandHome } from "#util/paths.ts";
 
 const JOURNEY_LAYER = "journey";
-/** The `journey_path` identity layer, also the write target of `journey update`. */
-export const JOURNEY_PATH_LAYER = "journey_path";
 
 export interface JourneyStatusMemoryRow {
   created_at: string;
