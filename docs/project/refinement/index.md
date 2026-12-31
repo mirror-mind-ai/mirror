@@ -9,7 +9,7 @@ If a linked document and this index disagree, this index wins.
 ## Current Focus
 
 - Refinement Story: RS010
-- Change Request: none
+- Change Request: CR261
 
 Selecting a focus is an explicit project decision. Reading this file never selects or
 executes work.
@@ -140,6 +140,7 @@ Open work is ordered intentionally. Terminal history follows open work.
 | 113 | [CR251](rs010-cv22-oracle-and-port-hygiene/cr251-a-builder-session-can-run-without-the-standing-rules-or-the-engineer-persona.md) | RS010 | A Builder session can run without the standing rules or the engineer persona, and nothing says so | captured | — | — |
 | 119 | [CR258](rs010-cv22-oracle-and-port-hygiene/cr258-an-old-slug-can-break-the-command-mirror-prints.md) | RS010 | A journey slug from before the grammar can break the command that deletes or renames it | captured | — | — |
 | 120 | [CR259](rs010-cv22-oracle-and-port-hygiene/cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md) | RS010 | A home's database file keeps text that earlier versions freed, and a journey's deletion does not reach it | captured | — | — |
+| 121 | [CR261](rs010-cv22-oracle-and-port-hygiene/cr261-the-updater-cannot-read-npm-12.md) | RS010 | On npm 12, `runtime update` finds no version to update to, and nothing says that there is one | captured | — | — |
 | — | [CR260](rs010-cv22-oracle-and-port-hygiene/cr260-a-deletions-receipt-counts-more-than-its-preview.md) | RS010 | A deletion's receipt counts messages its preview did not, and neither says why | done | @viniciusteles | [PR #93](https://github.com/mirror-mind-ai/mirror/pull/93) |
 | — | [CR230](rs010-cv22-oracle-and-port-hygiene/cr230-a-memorys-persona-is-taken-from-a-models-answer-unchecked.md) | RS010 | A memory's persona is taken from a model's answer without checking that a persona has it | done | @viniciusteles | [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) |
 | — | [CR253](rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md) | RS010 | A journey's deletion is confirmed by how many records it takes, not by which: its own session can never confirm it, and a record nobody saw can go with it | done | @viniciusteles | [PR #91](https://github.com/mirror-mind-ai/mirror/pull/91) |
