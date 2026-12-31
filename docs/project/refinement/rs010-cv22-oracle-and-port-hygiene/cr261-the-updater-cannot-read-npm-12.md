@@ -51,6 +51,9 @@ says which one it is.
    [CV9.DS16](../../roadmap/cv9-mirror-1-0/index.md#delivery-stories), and not built here.*
    *Alternative:* it stays a thing the Driver does by hand, when he remembers.
 
+**Navigator, 2026-12-31:** the plan as reviewed, with all of the review's changes. Decision 1: yes, as
+[CR262](cr262-no-release-proves-that-the-one-before-it-can-update-to-it.md).
+
 ### Scope
 
 1. `ts/src/runtime/npmAnswers.ts`, new: what `npm view --json` and `npm pack --json` answer, in both formats.
