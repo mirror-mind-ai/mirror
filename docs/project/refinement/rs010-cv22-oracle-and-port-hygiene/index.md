@@ -184,3 +184,4 @@ evidence stays honest as both cores move.
 - [CR261 · On npm 12, `runtime update` finds no version to update to, and nothing says that there is one](cr261-the-updater-cannot-read-npm-12.md)
 - [CR262 · No release proves that an install of the one before it can update to it](cr262-no-release-proves-that-the-one-before-it-can-update-to-it.md)
 - [CR263 · The status line shows `✓` when Mirror could not check for an update](cr263-the-status-line-says-up-to-date-when-nothing-answered.md)
+- [CR264 · Nothing says how to change a journey's name or description from the terminal, and `journey update`, which sounds like it, writes its path](cr264-the-terminal-does-not-say-how-to-change-a-journeys-name.md)
