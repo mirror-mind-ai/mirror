@@ -377,9 +377,15 @@ else
   # The npm shim: answers the updater's three questions from the scratch
   # prefix and the smoke's own files, records every call, and fails on
   # anything else -- a `publish` above all.
-  cat > "$WORK/dist-tags.json" <<TAGS
-{"stable": "$VERSION_B", "main": "$VERSION_B"}
-TAGS
+  # npm 11 answers `view --json` with the tags and npm 12 with a list that holds
+  # them (CR261): the lane asks for a version in both, updates as npm 12, and is
+  # refused the downgrade as npm 11.
+  registry_as() { # npm's major, then the versions of stable and main
+    local tags="{\"stable\": \"$2\", \"main\": \"$3\"}"
+    if [ "$1" = 12 ]; then tags="[$tags]"; fi
+    printf '%s\n' "$tags" > "$WORK/dist-tags.json"
+  }
+  registry_as 11 "$VERSION_B" "$VERSION_B"
   # CR135: the shim also records the directory each call ran in. npm reads the
   # project config of that directory, so every call must run in the install's
   # own tree -- its root, or for the apply the parent of node_modules -- never
@@ -461,6 +467,9 @@ SHIM
     "$REAL_GIT" fetch -q origin
   )
   for DIR in "$PKG_HOME" "$UNRELATED"; do
+    # Each directory hears from another npm, and never the verdict the other cached.
+    if [ "$DIR" = "$UNRELATED" ]; then registry_as 12 "$VERSION_B" "$VERSION_B"; fi
+    rm -f "$PKG_MIRROR_HOME/runtime/update-check.json"
     OUT="$(run_pkg_from "$DIR" welcome 2>&1 || true)"
     case "$OUT" in *"Version $VERSION_A · channel stable"*) ok "the card names the package and its channel, from $(basename "$DIR")" ;; *) bad "the card's version line, from $(basename "$DIR"): $(echo "$OUT" | sed -n 2p)" ;; esac
     case "$OUT" in *"✨ New Version Available: v$VERSION_B"*) ok "the card announces the channel's v$VERSION_B, from $(basename "$DIR")" ;; *) bad "the card missed the registry's version, from $(basename "$DIR"): $OUT" ;; esac
@@ -491,11 +500,14 @@ SHIM
   check "an unknown channel is refused with exit 2" "$CODE" "2"
   check "and nothing was written" "$(cat "$PKG_HOME/.config/mirror/update-channel")" "main"
 
-  # check: the registry's answer, through the shim
-  OUT="$(run_pkg runtime update --check 2>&1 || true)"
-  case "$OUT" in *"Availability: update_available"*) ok "--check reports update_available" ;; *) bad "--check: $OUT" ;; esac
-  case "$OUT" in *"Channel version: $VERSION_B"*) ok "--check names the channel's version" ;; *) bad "--check lacks the channel version" ;; esac
-  case "$OUT" in *"Update channel: main"*) ok "--check reads the channel it was set to" ;; *) bad "--check read the wrong channel" ;; esac
+  # check: the registry's answer, through the shim, as each npm words it
+  for NPM in 11 12; do
+    registry_as "$NPM" "$VERSION_B" "$VERSION_B"
+    OUT="$(run_pkg runtime update --check 2>&1 || true)"
+    case "$OUT" in *"Availability: update_available"*) ok "--check reports update_available (npm $NPM)" ;; *) bad "--check (npm $NPM): $OUT" ;; esac
+    case "$OUT" in *"Channel version: $VERSION_B"*) ok "--check names the channel's version (npm $NPM)" ;; *) bad "--check lacks the channel version (npm $NPM)" ;; esac
+    case "$OUT" in *"Update channel: main"*) ok "--check reads the channel it was set to (npm $NPM)" ;; *) bad "--check read the wrong channel (npm $NPM)" ;; esac
+  done
 
   # dry run: nothing moves
   BEFORE_LEDGER="$(pkg_ledger)"
@@ -535,9 +547,7 @@ SHIM
   case "$OUT" in *"Availability: up_to_date"*) ok "--check now reports up_to_date" ;; *) bad "--check after update: $OUT" ;; esac
 
   # the refused downgrade: stable falls behind the install
-  cat > "$WORK/dist-tags.json" <<TAGS
-{"stable": "$VERSION_A", "main": "$VERSION_B"}
-TAGS
+  registry_as 11 "$VERSION_A" "$VERSION_B"
   run_pkg runtime channel stable >/dev/null 2>&1
   OUT="$(run_pkg runtime update --check 2>&1 || true)"
   case "$OUT" in *"Availability: channel_behind"*) ok "--check reports the channel behind the install" ;; *) bad "--check downgrade: $OUT" ;; esac

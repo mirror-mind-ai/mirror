@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
 import { assertNamesNoInterpreter } from "#helpers/noInterpreter.ts";
+import { eachNpm, NEWEST_NPM, type NpmFormat } from "#helpers/npmFormats.ts";
 import {
   applyCwd,
   checkPackageUpdateAvailability,
@@ -18,6 +19,7 @@ import {
   npmInvocation,
   npmRootGlobal,
   packageStrategy,
+  packTarball,
   readDistTags,
   renderPackageUpdateAvailability,
 } from "#runtime/strategies/package.ts";
@@ -29,20 +31,23 @@ const INSTALL = {
 };
 const STABLE = { value: "stable", note: null };
 
-function npmAnswering(tags: Record<string, string> | null): NpmRunner {
+function npmAnswering(
+  tags: Record<string, string> | null,
+  format: NpmFormat = NEWEST_NPM,
+): NpmRunner {
   return (args) => {
     if (args[0] === "view" && tags !== null) {
-      return { code: 0, stdout: JSON.stringify(tags), stderr: "" };
+      return { code: 0, stdout: format.view(tags), stderr: "" };
     }
     return { code: 1, stdout: "", stderr: "npm ERR! code ENOTFOUND\n" };
   };
 }
 
-test("a channel ahead of the install is an available update, named by version", () => {
+eachNpm("a channel ahead of the install is an available update, named by version", (format) => {
   const report = checkPackageUpdateAvailability(
     INSTALL,
     STABLE,
-    npmAnswering({ stable: "0.32.0", main: "0.33.0" }),
+    npmAnswering({ stable: "0.32.0", main: "0.33.0" }, format),
   );
   assert.equal(report.status, "update_available");
   assert.equal(report.resolved, "0.32.0");
@@ -58,11 +63,11 @@ test("a channel ahead of the install is an available update, named by version", 
   assertNamesNoInterpreter(render);
 });
 
-test("a channel at the installed version is up to date", () => {
+eachNpm("a channel at the installed version is up to date", (format) => {
   const report = checkPackageUpdateAvailability(
     INSTALL,
     STABLE,
-    npmAnswering({ stable: "0.31.14" }),
+    npmAnswering({ stable: "0.31.14" }, format),
   );
   assert.equal(report.status, "up_to_date");
   const render = renderPackageUpdateAvailability(report);
@@ -90,8 +95,8 @@ test("a channel behind the install is named as behind, with the channel that car
   assert.doesNotMatch(render, /^Update:$/m, "a behind channel is never offered as an update");
 });
 
-test("an unreachable registry or an unknown tag is unresolved, with the reason", () => {
-  const offline = checkPackageUpdateAvailability(INSTALL, STABLE, npmAnswering(null));
+eachNpm("an unreachable registry or an unknown tag is unresolved, with the reason", (format) => {
+  const offline = checkPackageUpdateAvailability(INSTALL, STABLE, npmAnswering(null, format));
   assert.equal(offline.status, "unresolved");
   assert.equal(offline.resolved, null);
   assert.match(renderPackageUpdateAvailability(offline), /^Channel version: unresolved$/m);
@@ -100,7 +105,7 @@ test("an unreachable registry or an unknown tag is unresolved, with the reason",
   const untagged = checkPackageUpdateAvailability(
     INSTALL,
     STABLE,
-    npmAnswering({ main: "0.33.0" }),
+    npmAnswering({ main: "0.33.0" }, format),
   );
   assert.equal(untagged.status, "unresolved");
   assert.match(untagged.note ?? "", /no dist-tag 'stable'/);
@@ -108,7 +113,7 @@ test("an unreachable registry or an unknown tag is unresolved, with the reason",
   const notAVersion = checkPackageUpdateAvailability(
     INSTALL,
     STABLE,
-    npmAnswering({ stable: "file:/tmp/x" }),
+    npmAnswering({ stable: "file:/tmp/x" }, format),
   );
   assert.equal(notAVersion.status, "unresolved");
   assert.match(notAVersion.note ?? "", /is not a version/);
@@ -149,7 +154,7 @@ test("every npm call runs where it is told, so a project's .npmrc cannot answer 
   // project can carry an `.npmrc` that names another registry or prefix, so
   // the package's own calls run in the install's own tree: its root, or for
   // the apply the parent of node_modules (the test above).
-  const view = recording(JSON.stringify({ stable: "0.32.0" }));
+  const view = recording(NEWEST_NPM.view({ stable: "0.32.0" }));
   checkPackageUpdateAvailability(INSTALL, STABLE, view.runner);
   assert.deepEqual(view.calls, [
     { args: ["view", "mirror-mind", "dist-tags", "--json"], call: { cwd: INSTALL.root } },
@@ -169,14 +174,14 @@ test("every npm call runs where it is told, so a project's .npmrc cannot answer 
 });
 
 test("readDistTags bounds the read and drops npm's retries only when asked (CR135)", () => {
-  const plain = recording(JSON.stringify({ stable: "0.32.0" }));
+  const plain = recording(NEWEST_NPM.view({ stable: "0.32.0" }));
   readDistTags("mirror-mind", plain.runner, { cwd: "/x" });
   assert.deepEqual(plain.calls[0], {
     args: ["view", "mirror-mind", "dist-tags", "--json"],
     call: { cwd: "/x" },
   });
 
-  const bounded = recording(JSON.stringify({ stable: "0.32.0" }));
+  const bounded = recording(NEWEST_NPM.view({ stable: "0.32.0" }));
   const read = readDistTags("mirror-mind", bounded.runner, {
     cwd: "/x",
     timeoutMs: 1234,
@@ -187,6 +192,39 @@ test("readDistTags bounds the read and drops npm's retries only when asked (CR13
     args: ["view", "mirror-mind", "dist-tags", "--json", "--fetch-retries=0"],
     call: { cwd: "/x", timeoutMs: 1234 },
   });
+});
+
+test("an answer with no tag in it is called that, not a channel that is missing (CR261)", () => {
+  // A published package always has `latest`. Read as a missing `stable`, npm 12's
+  // answer sent people to look at a network that was fine.
+  for (const stdout of ["{}", "[]", "[{}]", "null", '"0.32.0"', '{"tags":{"stable":"0.32.0"}}']) {
+    const read = readDistTags("mirror-mind", recording(stdout).runner, { cwd: "/x" });
+    assert.deepEqual(read, { ok: false, detail: "npm view returned no dist-tags" }, stdout);
+  }
+});
+
+eachNpm("a packed tarball is a bare file name in the directory it was asked for", (format) => {
+  // The name comes from the registry's side: with a path in it, it would be read
+  // from somewhere this process did not choose.
+  const packed = (filename: unknown) =>
+    packTarball(
+      "mirror-mind",
+      "0.32.0",
+      INSTALL.root,
+      "/dest",
+      recording(format.pack("mirror-mind", { filename })).runner,
+    );
+  assert.deepEqual(packed("mirror-mind-0.32.0.tgz"), {
+    ok: true,
+    path: join("/dest", "mirror-mind-0.32.0.tgz"),
+  });
+  for (const filename of ["../mirror-mind-0.32.0.tgz", "/tmp/x.tgz", "", 32, null]) {
+    assert.deepEqual(
+      packed(filename),
+      { ok: false, detail: "npm pack named no tarball" },
+      String(filename),
+    );
+  }
 });
 
 test("the channel's own note travels with the report", () => {

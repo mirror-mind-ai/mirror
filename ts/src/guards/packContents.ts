@@ -15,6 +15,7 @@
 // feeds it `npm pack --dry-run --json`.
 
 import { INTERPRETER_INVOCATIONS } from "#guards/retiredSurfaces.ts";
+import { packAnswer } from "#runtime/npmAnswers.ts";
 import { PACKAGE_NAME } from "#runtime/packageIdentity.ts";
 
 /** Directory prefixes (with trailing slash) and exact files the tarball may contain. */
@@ -116,28 +117,16 @@ export interface PackInventory {
 }
 
 /**
- * The file list in `npm pack --dry-run --json`'s output, whichever shape npm
- * printed it in: npm 11 prints an array of packed packages, npm 12 an object
- * keyed by package name. The release workflow's first run (2026-10-10) met
- * the second with a reader written for the first and graded an EMPTY
- * inventory -- every required file "missing" -- which is at least loud; an
- * inventory with no files is never a valid answer, so it throws rather than
- * letting a future reader grade nothing as clean.
+ * The file list in `npm pack --dry-run --json`'s output, in whichever format npm
+ * printed it (`npmAnswers.ts`). The release workflow's first run (2026-10-10)
+ * met npm 12 with a reader written for npm 11 and graded an EMPTY inventory --
+ * every required file "missing" -- which is at least loud; an inventory with no
+ * files is never a valid answer, so it throws rather than letting a future
+ * reader grade nothing as clean.
  */
 export function parsePackDryRun(raw: string): string[] {
-  const parsed: unknown = JSON.parse(raw);
-  const entries: unknown[] = Array.isArray(parsed)
-    ? parsed
-    : parsed !== null && typeof parsed === "object"
-      ? Object.values(parsed)
-      : [];
-  const first = entries[0];
-  const files =
-    first !== null &&
-    typeof first === "object" &&
-    Array.isArray((first as { files?: unknown }).files)
-      ? ((first as { files: { path?: unknown }[] }).files ?? [])
-      : [];
+  const listed = packAnswer(JSON.parse(raw))?.files;
+  const files: { path?: unknown }[] = Array.isArray(listed) ? listed : [];
   const paths = files
     .map((entry) => entry.path)
     .filter((path): path is string => typeof path === "string");
