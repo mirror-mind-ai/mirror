@@ -52,16 +52,16 @@ Mirror Mind 1.0 is the point where the project promises that Mirror does not los
 misfile, or leak what a person tells it, says what it sends where, and names what it
 keeps stable. Done: Distribution & Tooling (E3), Documentation & Polish (E4, whose audit
 predates the TypeScript rewrite), Process & Versioning Alignment (E5), the conversation
-metadata lifecycle (DS7, 2026-09-26), the one doorman (DS8, 2026-10-25, Pi at L4), and
-the extraction model chosen by measurement (DS9, 2026-10-28, Claude Haiku 5.5 at
-reasoning off). Boundary Hardening (E1) was superseded by CV22, Stabilization (E2) closed
-as a container, and the web surface (E6) was retired. The way to 1.0 is Delivery Stories
-DS10 to DS19, in the [CV9 index](cv9-mirror-1-0/index.md), whose done condition is a
-table of claims: journeys that can be reshaped without losing a record, conversations
-recorded where they belong, failures that never lose an entry, a page on what leaves the
-machine, a first run that uses the home it is given, a release the project can vouch for,
-a statement of what 1.x keeps stable, a docs re-audit, and a rehearsal of a stranger's
-first week.
+metadata lifecycle (DS7, 2026-09-26), the one doorman (DS8, 2026-10-25, Pi at L4), the
+extraction model chosen by measurement (DS9, 2026-10-28, Claude Haiku 5.5 at reasoning
+off), and journeys reshaped without losing a record (DS11, 2026-12-31). Boundary
+Hardening (E1) was superseded by CV22, Stabilization (E2) closed as a container, and the
+web surface (E6) was retired. What is left of the way to 1.0 is Delivery Stories DS12 to
+DS19, in the [CV9 index](cv9-mirror-1-0/index.md), whose done condition is a table of
+claims: conversations recorded where they belong, failures that never lose an entry, a
+page on what leaves the machine, a first run that uses the home it is given, a release
+the project can vouch for, a statement of what 1.x keeps stable, a docs re-audit, and a
+rehearsal of a stranger's first week.
 
 ---
 

@@ -12,6 +12,20 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-31 — CV9.DS11 closed: A Journey Can Be Reshaped Without Losing a Record
+
+No release: v0.45.0 carries it. The Navigator reorganized his production home with the
+commands of v0.45.1, installed from npm, which was the Delivery Story's validation. One journey
+was moved, an empty one was deleted after its preview and his yes, and another was renamed to
+the slug that this one had held. Its conversations, tasks, sessions, child journeys and an
+extension's rows followed, and the home lost no record. The claim is now among those already
+true in [CV9's done condition](../project/roadmap/cv9-mirror-1-0/index.md#done-condition), and
+DS12 to DS19 are what is left of the way to 1.0. Found in the validation and captured: nothing
+says how to change a journey's name from the terminal
+([CR264](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr264-the-terminal-does-not-say-how-to-change-a-journeys-name.md)).
+Record:
+[CV9.DS11](../project/roadmap/cv9-mirror-1-0/cv9-ds11-a-journey-can-be-reshaped-without-losing-a-record/index.md#closed-2026-12-31).
+
 ### 2026-12-31 — v0.45.1: The Updater Reads npm 12
 
 Patch release of
