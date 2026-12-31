@@ -146,6 +146,33 @@ Measured on 2026-12-31, on macOS with Node 26.15.1.
   check, the pending notes and the welcome card named v0.45.0, and the update went through. On npm 12.2.3, a
   task written before the update was there after it.
 
+### Implementation, 2026-12-31
+
+Built on the branch `cr261`, tests first. Without the fix, 26 of the 95 tests in the five files that ask npm and
+in the new one fail, and 26 of the updater smoke's 107 checks. With it, all pass.
+
+**The real npm, on both versions.** A package built from the branch at `a0768f78`, labelled 0.44.3, on npm
+11.21.3 and on 12.2.3, against the registry and with the demo home:
+
+- the check, the pending notes, the welcome card and the status line named v0.45.0;
+- `runtime update` passed its 8 stages and installed it;
+- the 90 rows of the home's 28 tables were the same before and after.
+
+**The tests answer as npm 12, and as both where the answer is the subject.** To run every one of them twice would
+have re-indented twelve tests that all read through one function. Each of the four files the plan names asks both
+at least once, and a test holds the two formats to what npm really printed.
+
+**The updater smoke had a check that could not fail.** Its second welcome card, from another directory, was
+served by the verdict that the first had cached. The cache is cleared between the two now.
+
+**The gate,** on Node 26.15.1: 4,426 tests, 4,423 pass and 3 are skipped, the same with no `mirror` on the PATH.
+The repository checks, the custody proofs and the smokes pass, but `smoke_claude_plugin.sh`, not run here for
+[CR172](cr172-the-claude-plugin-smoke-fails-beside-a-global-mirror-hook.md)'s reason. Thirteen rules were broken
+on purpose, and a test caught each: either format of either answer not read, a list inside the list taken for the
+tags, an answer with no tag read as a missing channel, the new line gone, without the backup, or naming `stable`
+on `main`, a tag that is not a version, a file name with a path, an empty inventory graded, and a stand-in that
+stops answering as npm 12.
+
 ## Outcome
 
 Open.
