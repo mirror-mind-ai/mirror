@@ -182,3 +182,4 @@ evidence stays honest as both cores move.
 - [CR259 · A home's database file keeps text that earlier versions freed, and a journey's deletion does not reach it](cr259-a-homes-file-keeps-text-that-earlier-versions-freed.md)
 - [CR260 · A deletion's receipt counts messages its preview did not, and neither says why](cr260-a-deletions-receipt-counts-more-than-its-preview.md)
 - [CR261 · On npm 12, `runtime update` finds no version to update to, and nothing says that there is one](cr261-the-updater-cannot-read-npm-12.md)
+- [CR262 · No release proves that an install of the one before it can update to it](cr262-no-release-proves-that-the-one-before-it-can-update-to-it.md)
