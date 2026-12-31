@@ -12,6 +12,21 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-31 — v0.45.1: The Updater Reads npm 12
+
+Patch release of
+[CR261](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr261-the-updater-cannot-read-npm-12.md),
+released on its own and not with the next train. On npm 12, no install made with npm could update
+itself, in every version since v0.32.1. It was found by updating a scratch v0.44.2 to v0.45.0 after
+that was public, which no step of the release does
+([CR262](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr262-no-release-proves-that-the-one-before-it-can-update-to-it.md),
+captured for CV9.DS16). One module reads both formats of npm's answers, and the tests' npm answers as
+npm 12. On the real npm 11.21.3 and 12.2.3, a package built from the change updated itself to v0.45.0.
+An install of v0.45.0 or earlier on npm 12 updates once by hand. The status line's `✓` with no answer
+is captured as
+[CR263](../project/refinement/rs010-cv22-oracle-and-port-hygiene/cr263-the-status-line-says-up-to-date-when-nothing-answered.md).
+No schema change, no migration, and no model or prompt change.
+
 ### 2026-12-31 — v0.45.0: A Journey Can Be Reshaped Without Losing a Record
 
 The stable release that closes the train of v0.45.0-next.1 to next.5, with everything merged
