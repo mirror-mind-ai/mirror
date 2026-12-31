@@ -16,6 +16,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { runRuntimeReadRoute } from "#frontDoor/runtimeRoute.ts";
+import { eachNpm, NEWEST_NPM, type NpmFormat } from "#helpers/npmFormats.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import type { InstallKind } from "#runtime/installKind.ts";
 import type { NpmRunner } from "#runtime/strategies/package.ts";
@@ -281,12 +282,13 @@ function fakeNpm(
   tgz: string | null,
   calls: NpmCall[],
   destinations: string[],
+  format: NpmFormat = NEWEST_NPM,
 ): NpmRunner {
   return (args, call) => {
     calls.push({ args: [...args], cwd: call?.cwd });
     if (args[0] === "view") {
       if ("fail" in tags) return { code: 1, stdout: "", stderr: `${tags.fail}\n` };
-      return { code: 0, stdout: JSON.stringify(tags), stderr: "" };
+      return { code: 0, stdout: format.view(tags), stderr: "" };
     }
     if (args[0] === "pack") {
       if (tgz === null) return { code: 1, stdout: "", stderr: "npm error 404 Not Found\n" };
@@ -294,7 +296,7 @@ function fakeNpm(
       destinations.push(destination);
       const filename = `${(args[1] as string).replace("@", "-")}.tgz`;
       copyFileSync(tgz, join(destination, filename));
-      return { code: 0, stdout: JSON.stringify([{ filename }]), stderr: "" };
+      return { code: 0, stdout: format.pack("mirror-mind", { filename }), stderr: "" };
     }
     return { code: 1, stdout: "", stderr: `unexpected npm call: ${args.join(" ")}\n` };
   };
@@ -372,11 +374,17 @@ test("a package whose channel is current or behind downloads nothing and has non
   }
 });
 
-test("a package compares against --from when it is given", async () => {
+eachNpm("a package compares against --from when it is given", async (format) => {
   const w = world();
   try {
     const install = packageInstall(w, "0.11.0");
-    const npm = fakeNpm({ stable: "0.11.0" }, tarball(w, ["0.9.0", "0.10.0", "0.11.0"]), [], []);
+    const npm = fakeNpm(
+      { stable: "0.11.0" },
+      tarball(w, ["0.9.0", "0.10.0", "0.11.0"]),
+      [],
+      [],
+      format,
+    );
     const run = await pending(w, w.plain, install, ["--from", "0.10.0"], npm);
     assert.equal(run.code, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /^Current version: v0\.10\.0$/m);

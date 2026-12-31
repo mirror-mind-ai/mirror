@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import { assertNamesNoInterpreter } from "#helpers/noInterpreter.ts";
+import { eachNpm, NEWEST_NPM } from "#helpers/npmFormats.ts";
 import type { GitRunner } from "#runtime/git.ts";
 import type { InstallKind } from "#runtime/installKind.ts";
 import type { NpmRunner } from "#runtime/strategies/package.ts";
@@ -340,7 +341,7 @@ test("a package update runs npm in the install's own tree, never the cwd (CR135)
   // a process whose cwd is inside that directory holds it against the rename
   // (EBUSY on every update, 4 of 4 runs 0.33.4 -> 0.35.0).
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.3.0" }) },
+    "view mirror-core dist-tags": { stdout: NEWEST_NPM.view({ stable: "1.3.0" }) },
     "install -g": { stdout: "added 1 package\n" },
   });
   const result = runUpdate(deps({ install: PACKAGE, channel: "stable", npm: npm.runner }));
@@ -352,11 +353,11 @@ test("a package update runs npm in the install's own tree, never the cwd (CR135)
   assert.deepEqual(npm.cwds, [PACKAGE.root, "/usr/local/lib"]);
 });
 
-test("a package install resolves the dist-tag and installs an EXACT version", () => {
+eachNpm("a package install resolves the dist-tag and installs an EXACT version", (format) => {
   // Never `npm install -g name@stable`: a bare tag installs whatever it
   // pointed at in that instant and reports nothing about what arrived.
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.3.0", main: "1.4.0" }) },
+    "view mirror-core dist-tags": { stdout: format.view({ stable: "1.3.0", main: "1.4.0" }) },
     "install -g": { stdout: "added 1 package\n" },
   });
   const result = runUpdate(deps({ install: PACKAGE, channel: "stable", npm: npm.runner }));
@@ -370,9 +371,9 @@ test("a package install resolves the dist-tag and installs an EXACT version", ()
   );
 });
 
-test("a package already on the tag's version does nothing at all", () => {
+eachNpm("a package already on the tag's version does nothing at all", (format) => {
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.2.3" }) },
+    "view mirror-core dist-tags": { stdout: format.view({ stable: "1.2.3" }) },
   });
   let backups = 0;
   const result = runUpdate(
@@ -395,7 +396,7 @@ test("a failed install names the captured version as the way back", () => {
   // `npm install -g` is not atomic: a failure can leave a broken tree, and a
   // pinned reinstall is the only rollback there is.
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.3.0" }) },
+    "view mirror-core dist-tags": { stdout: NEWEST_NPM.view({ stable: "1.3.0" }) },
     "install -g": { code: 1, stderr: "npm ERR! code EACCES\n" },
   });
   const result = runUpdate(deps({ install: PACKAGE, channel: "stable", npm: npm.runner }));
@@ -410,6 +411,7 @@ test("a failed install names the captured version as the way back", () => {
 test("an unreadable dist-tag answer fails at plan, before any backup", () => {
   for (const answer of [
     { stdout: "not json" },
+    { stdout: "[]" },
     { stdout: JSON.stringify({ latest: "9.9.9" }) },
     { code: 1, stderr: "npm ERR! network\n" },
   ]) {
@@ -429,6 +431,23 @@ test("an unreadable dist-tag answer fails at plan, before any backup", () => {
     assert.equal(result.success, false, JSON.stringify(answer));
     assert.equal(backups, 0, "nothing is archived before the plan is known");
     assert.ok(!npm.calls.some((call) => call[0] === "install"));
+  }
+});
+
+test("a channel that cannot be resolved names the route that needs no updater (CR261)", () => {
+  // An installed updater cannot be mended from outside: whoever has one that npm
+  // has outgrown hears of the other route from it, or not at all.
+  for (const channel of ["stable", "main"]) {
+    const npm = scriptNpm({ "view mirror-core dist-tags": { stdout: "{}" } });
+    const result = runUpdate(deps({ install: PACKAGE, channel, npm: npm.runner }));
+    assert.deepEqual(stageNames(result), ["status gate=pass", "capture=pass", "plan=fail"]);
+    assert.equal(result.stages.at(-1)?.detail, "npm view returned no dist-tags");
+    assert.ok(
+      result.recovery.includes(
+        `If it still fails, update with npm itself: mirror runtime backup --verify, then npm install -g mirror-core@${channel}`,
+      ),
+      JSON.stringify(result.recovery),
+    );
   }
 });
 
@@ -457,7 +476,7 @@ test("a channel behind the installed version is refused at plan: migrations do n
   // refused with 'database schema is newer than this TS core', on a database
   // the old code already owned. An induced failure the plan can see coming.
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.1.0", main: "1.2.3" }) },
+    "view mirror-core dist-tags": { stdout: NEWEST_NPM.view({ stable: "1.1.0", main: "1.2.3" }) },
     "install -g": { stdout: "added 1 package\n" },
   });
   let backups = 0;
@@ -495,7 +514,7 @@ test("a dist-tag whose value is not a version is refused at plan, before any ins
   // is a boundary; its answer is checked before it is printed or used.
   for (const value of ["file:/tmp/x", "latest", "^1.2.3", "1.2.3-beta.1", "v1.3.0"]) {
     const npm = scriptNpm({
-      "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: value }) },
+      "view mirror-core dist-tags": { stdout: NEWEST_NPM.view({ stable: value }) },
       "install -g": { stdout: "added 1 package\n" },
     });
     const result = runUpdate(deps({ install: PACKAGE, channel: "stable", npm: npm.runner }));
@@ -571,9 +590,9 @@ test("the repair lane's gate is the tree itself, checked before anything is read
   assert.ok(!git.calls.some((call) => call[0] === "merge"));
 });
 
-test("a package has no tree, so its repair lane forgoes the gate and installs", () => {
+eachNpm("a package has no tree, so its repair lane forgoes the gate and installs", (format) => {
   const npm = scriptNpm({
-    "view mirror-core dist-tags": { stdout: JSON.stringify({ stable: "1.3.0" }) },
+    "view mirror-core dist-tags": { stdout: format.view({ stable: "1.3.0" }) },
     "install -g": { stdout: "added 1 package\n" },
   });
   const result = runUpdate(

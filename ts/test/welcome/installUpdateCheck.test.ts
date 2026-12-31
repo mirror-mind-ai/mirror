@@ -25,6 +25,7 @@ import {
 import { join } from "node:path";
 import test from "node:test";
 import { runWelcomeRoute } from "#frontDoor/runtimeRoute.ts";
+import { eachNpm, NEWEST_NPM, type NpmFormat } from "#helpers/npmFormats.ts";
 import { tempDir } from "#helpers/tempDir.ts";
 import type { InstallKind } from "#runtime/installKind.ts";
 import type { NpmRunner } from "#runtime/strategies/package.ts";
@@ -175,12 +176,15 @@ interface NpmCall {
 }
 
 /** A registry that answers `tags`, or fails when `tags` is null, and records every call. */
-function registry(tags: Record<string, string> | null): { runner: NpmRunner; calls: NpmCall[] } {
+function registry(
+  tags: Record<string, string> | null,
+  format: NpmFormat = NEWEST_NPM,
+): { runner: NpmRunner; calls: NpmCall[] } {
   const calls: NpmCall[] = [];
   const runner: NpmRunner = (args, call) => {
     calls.push({ args: [...args], cwd: call?.cwd, timeoutMs: call?.timeoutMs });
     if (tags === null) return { code: 1, stdout: "", stderr: "npm error code ENOTFOUND\n" };
-    return { code: 0, stdout: JSON.stringify(tags), stderr: "" };
+    return { code: 0, stdout: format.view(tags), stderr: "" };
   };
   return { runner, calls };
 }
@@ -236,13 +240,13 @@ function awareness(fields: Partial<UpdateAwareness>): UpdateAwareness {
 
 // ------------------------------------------------------------------ package
 
-test("a package's card asks the registry for its own channel, from any directory", () => {
+eachNpm("a package's card asks the registry for its own channel, from any directory", (format) => {
   const w = world();
   try {
     const install = packageInstall(w);
     const results = fromEach([w.outside, w.unrelated], () => {
       const home = freshHome(w);
-      const npm = registry({ latest: "1.1.0", stable: "1.1.0" });
+      const npm = registry({ latest: "1.1.0", stable: "1.1.0" }, format);
       const render = composeWelcome({
         mirrorHome: home,
         install,
@@ -293,7 +297,7 @@ test("a package's card asks the registry for its own channel, from any directory
   }
 });
 
-test("a package at its channel's version caches up_to_date and announces nothing", () => {
+eachNpm("a package at its channel's version caches up_to_date and announces nothing", (format) => {
   const w = world();
   try {
     const install = packageInstall(w);
@@ -305,7 +309,7 @@ test("a package at its channel's version caches up_to_date and announces nothing
         env: CHECKING,
         version: "1.0.0",
         osHome: w.osHome,
-        npm: registry({ stable: "1.0.0" }).runner,
+        npm: registry({ stable: "1.0.0" }, format).runner,
       });
       assert.doesNotMatch(render.card, /New Version Available/);
       assert.equal(render.check?.verdict, "up_to_date");
@@ -317,7 +321,7 @@ test("a package at its channel's version caches up_to_date and announces nothing
   }
 });
 
-test("a channel behind the install, and a registry that fails, cache nothing", () => {
+eachNpm("a channel behind the install, and a registry that fails, cache nothing", (format) => {
   const w = world();
   try {
     const install = packageInstall(w);
@@ -333,7 +337,7 @@ test("a channel behind the install, and a registry that fails, cache nothing", (
           env: CHECKING,
           version: "1.0.0",
           osHome: w.osHome,
-          npm: registry(tags).runner,
+          npm: registry(tags, format).runner,
         });
         assert.doesNotMatch(render.card, /New Version Available/);
         assert.equal(render.check?.verdict, verdict);
@@ -399,7 +403,7 @@ test("npm runs in the install's own directory, so a project's .npmrc cannot answ
     const install = packageInstall(w);
     const cwds = join(w.root, "npm-cwds");
     const argv = join(w.root, "npm-argv");
-    const npm = `#!/bin/sh\npwd -P >> "${cwds}"\necho "$*" >> "${argv}"\necho '{"stable":"1.1.0"}'\n`;
+    const npm = `#!/bin/sh\npwd -P >> "${cwds}"\necho "$*" >> "${argv}"\necho '${NEWEST_NPM.view({ stable: "1.1.0" })}'\n`;
     const render = withPathShims(w, { npm }, () =>
       fromEach([w.unrelated], () =>
         composeWelcome({

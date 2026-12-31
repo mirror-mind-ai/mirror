@@ -11,6 +11,7 @@ import {
   parsePackDryRun,
   REQUIRED_FILES,
 } from "#guards/packContents.ts";
+import { NPM_FORMATS } from "#helpers/npmFormats.ts";
 import { packedContents, packInventory } from "../../scripts/checkPackContents.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -194,10 +195,10 @@ test("the pack inventory is read from both shapes npm prints: npm 11's array, np
   // guard read `parsed[0]` of an object. An empty inventory must never read as
   // "clean" either, so the parser throws rather than returning [].
   const files = [{ path: "package.json" }, { path: "bin/mirror.js" }];
-  const eleven = JSON.stringify([{ name: "mirror-mind", files }]);
-  const twelve = JSON.stringify({ "mirror-mind": { name: "mirror-mind", files } });
-  assert.deepEqual(parsePackDryRun(eleven), ["package.json", "bin/mirror.js"]);
-  assert.deepEqual(parsePackDryRun(twelve), ["package.json", "bin/mirror.js"]);
+  for (const format of NPM_FORMATS) {
+    const raw = format.pack("mirror-mind", { name: "mirror-mind", files });
+    assert.deepEqual(parsePackDryRun(raw), ["package.json", "bin/mirror.js"], format.npm);
+  }
   for (const raw of ["[]", "{}", '{"mirror-mind":{}}', '[{"files":[]}]', "null"]) {
     assert.throws(() => parsePackDryRun(raw), /no files/, raw);
   }

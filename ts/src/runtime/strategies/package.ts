@@ -13,6 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { packAnswer, viewAnswer } from "#runtime/npmAnswers.ts";
 import { type ApplyStrategy, KNOWN_CHANNELS } from "#runtime/updatePipeline.ts";
 import { compareSemver, isPlainSemver } from "#util/semver.ts";
 
@@ -147,12 +148,14 @@ export function readDistTags(name: string, npm: NpmRunner, read: DistTagRead): D
   } catch {
     return { ok: false, detail: "npm view returned unreadable JSON" };
   }
-  if (typeof parsed !== "object" || parsed === null) {
-    return { ok: false, detail: "npm view returned no dist-tags" };
-  }
   const tags: Record<string, string> = {};
-  for (const [tag, value] of Object.entries(parsed as Record<string, unknown>)) {
+  for (const [tag, value] of Object.entries(viewAnswer(parsed) ?? {})) {
     if (typeof value === "string") tags[tag] = value;
+  }
+  // A published package always has `latest`: an answer with no tag in it is one
+  // that could not be read, and not a channel that is missing (CR261).
+  if (Object.keys(tags).length === 0) {
+    return { ok: false, detail: "npm view returned no dist-tags" };
   }
   return { ok: true, tags };
 }
@@ -369,7 +372,7 @@ export function packTarball(
     return { ok: false, detail: firstLine(result.stderr) || "npm pack failed" };
   let filename: unknown;
   try {
-    filename = (JSON.parse(result.stdout) as Array<{ filename?: unknown }>)[0]?.filename;
+    filename = packAnswer(JSON.parse(result.stdout))?.filename;
   } catch {
     return { ok: false, detail: "npm pack returned unreadable JSON" };
   }
@@ -425,6 +428,9 @@ export function packageStrategy(
             recovery: [
               `Could not resolve the '${channel}' dist-tag for ${install.name}.`,
               "Check network access to the npm registry, then retry runtime update.",
+              // An installed updater cannot be mended from outside, so the way
+              // around it has to be in the one that is stuck (CR261).
+              `If it still fails, update with npm itself: mirror runtime backup --verify, then npm install -g ${install.name}@${channel}`,
             ],
           };
         case "current":
