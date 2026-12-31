@@ -12,6 +12,16 @@ Scaling rule: keep this as a single file through the 1.0 readiness cycle. After
 
 ## Done
 
+### 2026-12-31 — v0.45.0: A Journey Can Be Reshaped Without Losing a Record
+
+The stable release that closes the train of v0.45.0-next.1 to next.5, with everything merged
+since v0.44.2. For everyone: CV9.DS11's `mirror journey create`, `move`, `rename`, `delete` and
+`refile`; CR233, a turn that copies no database and a home archived about once a day; and RS018,
+a new Mirror that starts in My Mirror. For a host: a persona beside the Journeys (RS012 to
+RS017). Since next.5, CR260: a deletion's preview and receipt say why their counts can differ.
+No schema change, no migration; the desktop API version stays 1. CV9.DS11 stays open for its
+validation, the Navigator's reorganization of his own home, which needs this release there.
+
 ### 2026-12-30 — v0.45.0-next.5: A Journey's Records Follow It
 
 A preview under npm's `next`, for Nautilus for Mirror (the release train); `stable`, `latest`
