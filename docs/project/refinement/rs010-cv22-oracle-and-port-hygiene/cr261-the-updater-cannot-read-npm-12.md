@@ -173,6 +173,16 @@ tags, an answer with no tag read as a missing channel, the new line gone, withou
 on `main`, a tag that is not a version, a file name with a path, an empty inventory graded, and a stand-in that
 stops answering as npm 12.
 
+### Debt and validation, 2026-12-31
+
+1. **The status line shows `✓` when no check got an answer.** Captured as
+   [CR263](cr263-the-status-line-says-up-to-date-when-nothing-answered.md).
+2. **`release:promote` says `packed`, and never the tarball and its number of files.** npm prints them to stderr,
+   which the npm runner drops when the command succeeds. Left as it is: only who releases Mirror sees it.
+
+**Accepted by the Navigator on 2026-12-31,** on what the Driver reported of the real updater on both versions of
+npm. Nothing needed his eyes.
+
 ## Outcome
 
-Open.
+Done on 2026-12-31, delivered by [PR #95](https://github.com/mirror-mind-ai/mirror/pull/95), for v0.45.1.
