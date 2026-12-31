@@ -172,6 +172,24 @@ function archivesLine({ archives }: JourneyDeletionCopies): string {
     : `${archives} archives made there since this journey began hold it too. Each is ${removed}`;
 }
 
+/**
+ * A conversation may go on until the deletion, and goes with what it gained (CR253), so
+ * the receipt can count more than the preview did (CR260). Said of whoever reads, and
+ * not of how many sessions are open: a home still marks as open many that ended weeks
+ * ago. It stands above the stop, so it has no "you" and no "confirm", which an agent
+ * could take for its own yes. It names the count, because an agent shown the first
+ * sentence alone could still tell the person it did not know why the count had changed.
+ */
+const STILL_GOING_ON =
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it " +
+  "before then. So more messages can be deleted than are counted here.";
+
+/**
+ * The same, in the receipt, where the larger count is read. With the preview's sentence
+ * alone, an agent gave the person the reason and added that nothing confirmed it (CR260).
+ */
+const COUNTED_SINCE = "This counts what was added to its conversations after the preview.";
+
 /** What deleting the journey would change, and the command that does exactly that. */
 export function renderJourneyDeletionPreview(
   preview: JourneyDeletionPreview,
@@ -182,6 +200,7 @@ export function renderJourneyDeletionPreview(
     `Journey ${pyRepr(preview.journeyId)}: nothing has changed. Deleting it would change this.`,
     ...changes(preview),
     "",
+    ...(preview.records.conversations > 0 ? [STILL_GOING_ON, ""] : []),
     `Mirror first takes a snapshot of the whole database, in ${copies.folder}, and never removes it.`,
     ...(copies.outsideHome ? ["That folder is outside this home: its backups/ leads there."] : []),
     archivesLine(copies),
@@ -200,6 +219,7 @@ export function renderJourneyDeletionReceipt(receipt: JourneyDeletionReceipt): s
     `Deleted journey ${pyRepr(receipt.journeyId)}.`,
     ...changes(receipt.deleted),
     "",
+    ...(receipt.deleted.records.conversations > 0 ? [COUNTED_SINCE, ""] : []),
     `Snapshot: ${join(receipt.copies.folder, basename(receipt.backup.path))} (${megabytes} MB)`,
     "It is the whole database as it was before the deletion. " +
       "Mirror never removes it: delete the file when you no longer need it.",

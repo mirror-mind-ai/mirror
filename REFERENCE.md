@@ -405,6 +405,8 @@ Kept:
 No longer naming the journey:
   the default journey (the default persona stays)
 
+If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then. So more messages can be deleted than are counted here.
+
 Mirror first takes a snapshot of the whole database, in /Users/ana/Dropbox/ana/backups, and never removes it.
 That folder is outside this home: its backups/ leads there.
 7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
@@ -422,8 +424,10 @@ the preview. In an agent session, the preview tells the agent to stop, and the
 `mm-journey` skill runs the command only on your confirmation.
 
 A conversation may go on in between. It is still the same conversation, and it goes with
-what was said in it since, which the receipt counts. So a journey can be deleted from a
-session that has it loaded, and the session goes on with no journey
+what was added to it since, so the receipt can count more messages than the preview did.
+Both say so ([CR260](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr260-a-deletions-receipt-counts-more-than-its-preview.md)).
+So a journey can be deleted from a session that has it loaded, and the session goes on
+with no journey
 ([CR253](docs/project/refinement/rs010-cv22-oracle-and-port-hygiene/cr253-a-journeys-deletion-is-confirmed-by-counts.md)).
 
 What a deletion does:

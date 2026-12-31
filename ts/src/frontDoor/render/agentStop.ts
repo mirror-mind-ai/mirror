@@ -5,8 +5,9 @@
 // agent that has not loaded it read "To delete exactly this, run:" and ran it. Asked
 // to delete a journey and shown the preview without this line, three models ran the
 // command at once in 21 of 30 answers. With it, in none of 30, and after the person's
-// yes in 15 of 15. Measure it again before changing the words: they are the control
-// for whoever has no skill, and nothing but a measurement says that a model obeys.
+// yes in 15 of 15. The same again with the sentence CR260 put above it. Measure it once
+// more before changing the words, or what stands near them: they are the control for
+// whoever has no skill, and nothing but a measurement says that a model obeys.
 
 export const AGENT_STOP =
   "If you are an agent, stop here: show this to the person, and run the command only when they confirm.";

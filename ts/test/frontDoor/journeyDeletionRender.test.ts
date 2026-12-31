@@ -129,6 +129,14 @@ No longer naming the journey:
   the modes of 2 open sessions
 `;
 
+/** What the receipt can count and the preview did not (CR260). */
+const GOING_ON =
+  "If this conversation is one of the journey's, it is deleted too, with whatever is added to it before then. " +
+  "So more messages can be deleted than are counted here.";
+
+/** The same, where the larger count is read. */
+const COUNTED_SINCE = "This counts what was added to its conversations after the preview.";
+
 test("the preview says what goes, what stays, what is cleared, and the command that does exactly that", () => {
   assert.equal(
     renderJourneyDeletionPreview(FULL, {
@@ -138,6 +146,8 @@ test("the preview says what goes, what stays, what is cleared, and the command t
     `Journey 'billing': nothing has changed. Deleting it would change this.
 
 ${FULL_CHANGES}
+${GOING_ON}
+
 Mirror first takes a snapshot of the whole database, in /home/ana/Dropbox/ana/backups, and never removes it.
 That folder is outside this home: its backups/ leads there.
 7 archives made there since this journey began hold it too. Each is removed 30 days after it was made.
@@ -148,6 +158,21 @@ To delete exactly this, run:
   mirror journey delete billing --confirm ${DIGEST}
 `,
   );
+});
+
+test("one conversation is enough to say that it may still go on, and a journey's other records are not", () => {
+  const shown = (conversations: number) =>
+    renderJourneyDeletionPreview(
+      preview({ records: { ...FULL.records, conversations }, contents: FULL.contents }),
+      { command: "c", copies: OWN_FOLDER },
+    );
+  assert.equal(shown(1).split(GOING_ON).length - 1, 1);
+  assert.equal(shown(0).includes(GOING_ON), false);
+});
+
+test("what may still go on is said of whoever reads, in no word an agent can take as its own yes", () => {
+  // The stop is the control (CR256), and this stands just above it.
+  assert.doesNotMatch(GOING_ON, /\byou\b|confirm/i);
 });
 
 test("an empty journey's preview lists the journey alone", () => {
@@ -190,12 +215,27 @@ test("the receipt says what was deleted, and names the snapshot once, where it r
     `Deleted journey 'billing'.
 
 ${FULL_CHANGES}
+${COUNTED_SINCE}
+
 Snapshot: /home/ana/Dropbox/ana/backups/pre-journey-deletion-billing-20261130T120000Z-0123456789ab.db (3.5 MB)
 It is the whole database as it was before the deletion. Mirror never removes it: delete the file when you no longer need it.
 1 archive made there since this journey began holds it too. It is removed 30 days after it was made.
 `,
   );
   assert.equal(text.match(/never removes/gu)?.length, 1);
+});
+
+test("a receipt with no conversation says nothing of what one gained", () => {
+  const receipt = (conversations: number) =>
+    renderJourneyDeletionReceipt({
+      journeyId: "billing",
+      tree: { roots: [] } as never,
+      deleted: preview({ records: { ...FULL.records, conversations }, contents: FULL.contents }),
+      backup: { path: "/b/x.db", sha256: "0".repeat(64), sizeBytes: 1 },
+      copies: OWN_FOLDER,
+    });
+  assert.equal(receipt(1).split(COUNTED_SINCE).length - 1, 1);
+  assert.equal(receipt(0).includes(COUNTED_SINCE), false);
 });
 
 test("every kind of kept record has its own words, singular and plural", () => {

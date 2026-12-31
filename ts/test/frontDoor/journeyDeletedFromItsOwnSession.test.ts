@@ -28,6 +28,8 @@ import { namedIn } from "#helpers/journeyResidue.ts";
 const HOOK_BIN = resolve(import.meta.dirname, "..", "..", "..", "bin", "mirror-hook.js");
 const SESSION = "s-own";
 const DOOMED = "zq-doomed";
+const COUNTED_SINCE = /^This counts what was added to its conversations after the preview\.$/mu;
+const GOING_ON = /^If this conversation is one of the journey's, .+ counted here\.$/mu;
 
 type Log = (w: JourneyCliWorld, event: "prompt" | "reply", turn: string, words: string) => string;
 
@@ -87,6 +89,8 @@ for (const [runtime, log] of RUNTIMES) {
       log(w, "prompt", "t-1", "Delete this journey.");
       const shown = w.run("journey", "delete", DOOMED);
       assert.match(shown.stdout, /^ {2}1 conversation$/mu, "the session's talk is the journey's");
+      assert.match(shown.stdout, /^ {2}1 message$/mu);
+      assert.match(shown.stdout, GOING_ON, "and it may still go on (CR260)");
       const command = shown.stdout.match(/^ {2}(mirror journey delete .+)$/mu)?.[1] ?? "";
       log(w, "reply", "t-1", "This is what it takes. Shall I?");
       log(w, "prompt", "t-2", "Yes.");
@@ -96,6 +100,8 @@ for (const [runtime, log] of RUNTIMES) {
       assert.equal(deleted.stderr, "");
       assert.equal(deleted.status, 0);
       assert.match(deleted.stdout, /^ {2}3 messages$/mu, "the receipt counts what was said since");
+      assert.match(deleted.stdout, COUNTED_SINCE, "and says so");
+      assert.doesNotMatch(deleted.stdout, GOING_ON, "and nothing goes on after it");
       assert.deepEqual(namedIn(w.dbPath, DOOMED), []);
 
       // The reply that says so has no conversation to go to, and is not a lost one.
